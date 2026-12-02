@@ -334,6 +334,8 @@ function rbox(w,h,d,r,mat,x=0,y=0,z=0,parent=PARENT,cast=true){
 const CYC = {};
 function cylGeo(r1,r2,h,seg){ const k = `${r1}_${r2}_${h}_${seg}`; return CYC[k] || (CYC[k] = new THREE.CylinderGeometry(r1,r2,h,seg)); }
 function mcyl(r,h,seg,mat,parent=PARENT,r2=r){ const m = new THREE.Mesh(cylGeo(r,r2,h,seg),mat); m.castShadow = m.receiveShadow = true; parent.add(m); return m; }
+// bord met twee voorkanten (zo staat de tekst aan beide kanten goed, nooit in spiegelbeeld)
+function sign2(w, h, map, opts = {}){ const g = new THREE.Group(), m = new THREE.MeshStandardMaterial(Object.assign({map}, opts)), geo = new THREE.PlaneGeometry(w, h); const a = new THREE.Mesh(geo, m), b = new THREE.Mesh(geo, m); b.rotation.y = Math.PI; a.position.z = .006; b.position.z = -.006; g.add(a, b); return g; }
 function tube(a,b,r,mat,parent=PARENT,seg=10){
   const d = V3().copy(b).sub(a); const len = d.length();
   const m = new THREE.Mesh(cylGeo(r,r,len,seg), mat);
@@ -432,7 +434,7 @@ const adjacentPlots = (a,b) => ((a.x1 === b.x0 || b.x1 === a.x0) && a.z0 === b.z
 let hallG = null, hallBody = null, OWNED = [], SLOTS = [], docks = [], BAYS = [];
 const ownedAt = (x,z) => OWNED.find(p => x >= p.x0 && x < p.x1 && z >= p.z0 && z < p.z1);
 const inHall = (x,z) => !!ownedAt(x,z);
-const inSite = (x,z) => x > -42 && x < 49 && z > (x < 0 ? -16 : -4) && z < (x < 0 ? 62 : 38);
+const inSite = (x,z) => x > -42 && x < 49 && z > (x < 0 ? -16 : -4) && z < 62;
 const hallKey = () => OWNED.map(p => p.id).sort().join(',');
 // oude opslag (vakjes) -> vrije posities
 const gridX0 = pl => pl.x0 + (16 - 4*BAY)/2, gridZ0 = pl => pl.z0 + .6;
@@ -492,6 +494,10 @@ function vnoise(x, z){
 }
 const fbm = (x, z) => vnoise(x/46, z/46)*.55 + vnoise(x/19, z/19)*.3 + vnoise(x/7, z/7)*.15;
 const POND = {x:96, z:34, r:15};
+// het dorp: dwarsstraten, twee zijstraten, winkels van je klanten op vaste kavels
+const TOWN_Z = [230, 290, 350, 410], TOWN_W = -72, TOWN_E = 6;
+const SHOP_SLOTS = []; for (const zs of TOWN_Z){ for (const x of [-21, -9, 15]) SHOP_SLOTS.push({x, zs, east:true}); for (const x of [-51, -62, -84]) SHOP_SLOTS.push({x, zs, east:false}); }
+const SHOPS = {}; CUSTOMERS.forEach((c, i) => { const s = SHOP_SLOTS[i % SHOP_SLOTS.length]; SHOPS[c.id] = {x:s.x, zs:s.zs, east:s.east, lotZ:s.east ? s.zs + 9.5 : s.zs - 9.5, stopZ:s.east ? s.zs + 1.6 : s.zs - 1.6}; });
 const FLATS = [{x0:-124, x1:-40, z0:-58, z1:-22}, {x0:58, x1:130, z0:58, z1:94}];
 function terrainH(x, z){
   const dx = Math.max(-48 - x, 0, x - 58), dz = Math.max(-118 - z, 0, z - 100);
@@ -552,7 +558,7 @@ function fence(x0,z0,x1,z1){
   fixedBox(len/2,1.2,.05,(x0+x1)/2,1.2,(z0+z1)/2,.5,ang);
 }
 // poorten noord en zuid voor de doorgaande vrachtwagenweg
-fence(-.6,-4,49,-4); fence(-.6,38,49,38); fence(49,-4,49,38); fence(-44,-4,-44,38);   // het vrachtwagenterrein is noord en zuid open
+fence(-.6,-4,49,-4); fence(-.6,62,49,62); fence(49,-4,49,62); fence(-44,-4,-44,38);   // het vrachtwagenterrein is noord en zuid open
 {
   const HOUSES = [];
   const freeSpot = (x, z) => !(x > -29 && x < 52 && z > -7 && z < 41) && !(x > -46 && x < 12 && z > -86 && z < 100) && Math.abs(x + 33) > 10
@@ -649,14 +655,34 @@ fence(-.6,-4,49,-4); fence(-.6,38,49,38); fence(49,-4,49,38); fence(-44,-4,-44,3
     }
     HOUSES.push([ax === 'z' ? c : m, ax === 'z' ? m : c, 4]);
   }
-  // het stadje ten zuiden van de loods: een rij langs de grote weg, een straat erachter, dwarsstraten
+  // het dorp ten zuiden van de loods: dwarsstraten over de grote weg, zijstraten, huizen en de winkels van je klanten
   {
-    const TOWN = new THREE.Group(), CROSS = [250, 330, 410];
-    street(TOWN, 'z', -72, 196, 476);
-    for (const cz of CROSS) street(TOWN, 'x', cz, -69, -39.5);
-    const row = (x, ry) => { for (let z = 204; z < 472; z += rand(13.5, 15.5)){ if (CROSS.some(c => Math.abs(z - c) < 8)) continue; niceHouse(TOWN, x, z, ry, randHouse()); } };
-    row(-52.5, Math.PI/2); row(-62, -Math.PI/2); row(-84, Math.PI/2);
+    const TOWN = new THREE.Group();
+    for (const zs of TOWN_Z) for (const [a0, a1] of [[-75, -43.4], [-27.2, 9]]) street(TOWN, 'x', zs, a0, a1);
+    street(TOWN, 'z', TOWN_W, 196, 470); street(TOWN, 'z', TOWN_E, 196, 470);
+    const shopAt = new Set(); for (const c of CUSTOMERS){ const s = SHOPS[c.id]; shopAt.add(s.x + ',' + s.lotZ); }
+    for (const zs of TOWN_Z) for (const x of [-84, -62, -51, -21, -9, 15]) for (const side of [-1, 1]){
+      const z = zs + side*9.5; if (shopAt.has(x + ',' + z)) continue;
+      niceHouse(TOWN, x, z, side > 0 ? Math.PI : 0, randHouse());
+    }
+    for (const zm of [201, 260, 320, 380, 441]) for (const [x, ry] of [[-84, Math.PI/2], [-61, -Math.PI/2], [-51, Math.PI/2], [-19, -Math.PI/2], [-3, Math.PI/2], [15, -Math.PI/2]]) niceHouse(TOWN, x, zm, ry, randHouse());
     scene.add(bakeGroup(TOWN));
+    // winkels
+    CUSTOMERS.forEach((c, i) => {
+      const s = SHOPS[c.id], x = s.x, z = s.lotZ, g = new THREE.Group(); g.position.set(x, terrainH(x, z) - .05, z); g.rotation.y = s.east ? Math.PI : 0; scene.add(g);
+      const wall = [0xf4e3c1, 0xf2f2f2, 0xdfe9f2, 0xf2d9c8, 0xe9f2df][i % 5], colr = new THREE.Color(c.col).getHex();
+      mbox(11.6, .4, 8.6, M(0x9a9a92), 0, .2, 0, g);
+      mbox(11, 4.6, 8, M(wall,{roughness:.8}), 0, 2.7, 0, g);
+      mbox(11.4, .5, 8.4, M(colr), 0, 5.2, 0, g);
+      const aw = mbox(11.2, .12, 1.6, M(colr,{roughness:.6}), 0, 3.3, 4.6, g); aw.rotation.x = .25;
+      const sg = new THREE.Mesh(new THREE.PlaneGeometry(9, 1.4), new THREE.MeshStandardMaterial({map:signTex(c.name, c.col, '#fff', 1024, 170, c.name.length > 20 ? 56 : 72)})); sg.position.set(0, 4.15, 4.02); g.add(sg);
+      for (const sx of [-3.5, 3.5]) mbox(2.6, 2.2, .1, M(0x9fd3f2,{roughness:.2, emissive:0x223344}), sx, 1.6, 4.02, g, false);
+      mbox(1.6, 2.4, .1, M(0x6d4c2e), 0, 1.4, 4.02, g, false);
+      HOUSES.push([x, z, 9]);
+      // afleverplek op straat voor de winkel
+      const dp = new THREE.Mesh(new THREE.PlaneGeometry(10, 2.6), new THREE.MeshBasicMaterial({map:ctex(512, 128, (gg, w, h) => { gg.clearRect(0,0,w,h); gg.strokeStyle = '#ffd400'; gg.lineWidth = 8; gg.strokeRect(6,6,w-12,h-12); textOn(gg, 'DELIVERY · ' + c.name.toUpperCase(), w/2, h/2, 34, '#ffd400'); }), transparent:true}));
+      dp.rotation.x = -Math.PI/2; if (!s.east) dp.rotation.z = Math.PI; dp.position.set(x, .06, s.stopZ); scene.add(dp);
+    });
   }
   // twee buurtjes in het groen: een straatje met aan weerskanten huizen
   for (const [ax, c, a0, a1] of [['x', -40, -118, -42], ['x', 75, 62, 126]]){
@@ -685,50 +711,6 @@ fence(-.6,-4,49,-4); fence(-.6,38,49,38); fence(49,-4,49,38); fence(-44,-4,-44,3
     for (let k=0; k<4; k++){ const arm = new THREE.Group(); arm.rotation.z = k*Math.PI/2; blades.add(arm); mbox(.9, 7, .12, M(0xf7f3ea), 0, 3.6, 0, arm, true); }
     const spin = mbox(.01, .01, .01, M(0xffffff), 0, 0, 0, hub, false); spin.onBeforeRender = () => { blades.rotation.z += .006; };
     HOUSES.push([x, z, 6]); }
-  // ---- de bedrijven waar je producten vandaan komen, langs de weg ----
-  const signFor = (txt, bg) => new THREE.MeshStandardMaterial({map:signTex(txt, bg, '#fff', 1024, 200, txt.length > 16 ? 70 : 90), roughness:.5});
-  const supplier = (x, z, face, name, bg, extraFn) => {
-    const y = terrainH(x, z), g = new THREE.Group(); g.position.set(x, y - .3, z); g.rotation.y = face; scene.add(g);
-    mbox(16, .6, 12, M(0x9a9a92), 0, .3, 0, g);
-    mbox(13, 6, 9, M(0xf1ede4,{roughness:.8}), 0, 3.6, -.5, g);
-    mbox(13.4, .5, 9.4, M(bg), 0, 6.8, -.5, g);
-    const sg = new THREE.Mesh(new THREE.PlaneGeometry(10, 1.9), signFor(name, '#' + bg.toString(16).padStart(6, '0'))); sg.position.set(0, 5.2, 4.02); g.add(sg);
-    for (const sx of [-4, 4]) mbox(2.4, 2.4, .1, M(0x9fd3f2,{roughness:.2, emissive:0x223344}), sx, 2.2, 4.02, g, false);
-    mbox(2.4, 3.2, .1, M(0x6d7680,{metalness:.4}), 0, 2.2, 4.02, g, false);
-    if (extraFn) extraFn(g);
-    HOUSES.push([x, z, 13]);
-  };
-  const tank = (g, x, z, r, h, col2) => { const t = mcyl(r, h, 14, M(col2,{metalness:.6, roughness:.3}), g); t.position.set(x, h/2 + .6, z); const top = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 6, 0, Math.PI*2, 0, Math.PI/2), M(col2,{metalness:.6, roughness:.3})); top.position.set(x, h + .6, z); g.add(top); };
-  const crates = (g, x, z, col2) => { for (let a=0;a<3;a++) for (let b=0;b<2;b++) for (let c2=0;c2<2;c2++) mbox(1.1, 1, 1.1, M(col2,{roughness:.9}), x + a*1.2, 1.1 + c2*1.02, z + b*1.2, g); };
-  const W = -52, E = -14;   // westkant en oostkant van de weg
-  supplier(W, -112, Math.PI/2, 'Green Valley Farm', 0x3f8f37, g => { for (let a=0;a<5;a++) for (let b=0;b<4;b++){ const tr = new THREE.Mesh(new THREE.IcosahedronGeometry(1.1, 0), M(0x4c9a34,{flatShading:true})); tr.position.set(-12 - b*3, 2.4, -6 + a*3); tr.castShadow = true; g.add(tr); mcyl(.15, 1.6, 5, M(0x7a5233), g).position.set(-12 - b*3, 1.4, -6 + a*3); for (let f=0;f<3;f++){ const ap = new THREE.Mesh(new THREE.SphereGeometry(.16, 6, 4), M(0xd2342c)); ap.position.set(-12 - b*3 + Math.cos(f*2)*.8, 2.3 + f*.2, -6 + a*3 + Math.sin(f*2)*.8); g.add(ap); } } });
-  supplier(E, -122, -Math.PI/2, 'Tinny & Sons', 0xc0392b, g => { mcyl(.7, 14, 10, M(0x8a4a3a), g).position.set(-5, 7.6, -3); });
-  supplier(W, -150, Math.PI/2, 'Bubble Brewery', 0xf2b705, g => { tank(g, -10, -3, 1.6, 6, 0xd8dde3); tank(g, -10, 1, 1.6, 6, 0xd8dde3); tank(g, -10, 5, 1.6, 6, 0xd8dde3); });
-  supplier(E, -165, -Math.PI/2, 'Java Import', 0x8b5a2b, g => { for (let k=0;k<3;k++) mbox(6, 2.6, 2.4, M([0x2f6fb8, 0xd23b3b, 0x26a048][k],{roughness:.7}), -11, 1.9 + (k===2 ? 2.6 : 0), -3 + (k===2 ? 1.2 : k*2.6), g); });
-  supplier(W, 82, Math.PI/2, 'Nordvik Imports', 0x1f4f9a, g => { mbox(13.4, .9, 9.4, M(0xffc61a), 0, 6.3, -.5, g); });
-  supplier(E, 92, -Math.PI/2, 'BuildPro Supply', 0xf08a1a, g => { for (let k=0;k<4;k++) mbox(3.6, .5, 1.2, M(0xc8a06a), -11, .9 + k*.5, -3 + (k%2)*.1, g); crates(g, -12, 2, 0x9b7446); });
-  supplier(W, 120, Math.PI/2, 'RoadGrip Tyres', 0x333333, g => { for (let a=0;a<3;a++) for (let k=0;k<5;k++){ const t = new THREE.Mesh(new THREE.TorusGeometry(.42, .2, 8, 16), M(0x161616)); t.rotation.x = Math.PI/2; t.position.set(-11 + a*1.4, .85 + k*.4, 3); g.add(t); } });
-  supplier(E, 132, -Math.PI/2, 'Steelworks', 0x6d7680, g => { mcyl(.9, 16, 10, M(0x555b63), g).position.set(-4, 8.6, -3); mcyl(.9, 13, 10, M(0x555b63), g).position.set(-1.5, 7.1, -3); });
-  supplier(W, 160, Math.PI/2, 'ChemCo', 0xc62828, g => { tank(g, -11, -2, 2.2, 5, 0xeeeeee); tank(g, -11, 3.5, 2.2, 5, 0xeeeeee); });
-  supplier(E, 172, -Math.PI/2, 'Harbor Crating', 0xb8860b, g => { crates(g, -13, -3, 0xb8864a); crates(g, -13, 1.5, 0xa0743e); });
-  // ---- winkels van je klanten, met een inham om te lossen ----
-  CUSTOMERS.forEach((c, i) => {
-    const z = 210 + i*16, x = -9.5, y = terrainH(x, z), g = new THREE.Group(); g.position.set(x, y - .3, z); g.rotation.y = -Math.PI/2; scene.add(g);
-    const wall = [0xf4e3c1, 0xf2f2f2, 0xdfe9f2, 0xf2d9c8, 0xe9f2df][i % 5], colr = new THREE.Color(c.col).getHex();
-    mbox(13, .6, 11, M(0x9a9a92), 0, .3, 0, g);
-    mbox(11, 5, 8, M(wall,{roughness:.8}), 0, 3.1, -.5, g);
-    mbox(11.4, .4, 8.4, M(colr), 0, 5.8, -.5, g);
-    const aw = mbox(11.2, .12, 1.6, M(colr,{roughness:.6}), 0, 3.5, 4.2, g); aw.rotation.x = .25;
-    const sg = new THREE.Mesh(new THREE.PlaneGeometry(9, 1.5), new THREE.MeshStandardMaterial({map:signTex(c.name, c.col, '#fff', 1024, 170, c.name.length > 20 ? 56 : 72)})); sg.position.set(0, 4.5, 3.52); g.add(sg);
-    for (const sx of [-3.5, 3.5]) mbox(2.6, 2.2, .1, M(0x9fd3f2,{roughness:.2, emissive:0x223344}), sx, 1.7, 3.52, g, false);
-    mbox(1.6, 2.4, .1, M(0x6d4c2e), 0, 1.5, 3.52, g, false);
-    HOUSES.push([x, z, 9]);
-    // inham met afleverpunt
-    const lb = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 18), new THREE.MeshStandardMaterial({map:asphaltTex, roughness:.92})); lb.rotation.x = -Math.PI/2; lb.position.set(-24.4, -.02, z + .5); lb.receiveShadow = true; scene.add(lb);
-    const dp = new THREE.Mesh(new THREE.PlaneGeometry(3, 11), new THREE.MeshBasicMaterial({map:ctex(128, 384, (gg, w, h) => { gg.clearRect(0,0,w,h); gg.strokeStyle = '#ffd400'; gg.lineWidth = 8; gg.strokeRect(6,6,w-12,h-12); gg.save(); gg.translate(w/2, h/2); gg.rotate(-Math.PI/2); textOn(gg, 'DELIVERY', 0, 0, 40, '#ffd400'); gg.restore(); }), transparent:true}));
-    dp.rotation.x = -Math.PI/2; dp.position.set(-24.4, -.01, z + 1); scene.add(dp);
-    const path = new THREE.Mesh(new THREE.PlaneGeometry(10, 2.4), M(0xbdbab2,{roughness:.95})); path.rotation.x = -Math.PI/2; path.position.set(-17.5, -.015, z + 1); scene.add(path);
-  });
   // ---- straatlantaarns langs de weg buiten het terrein ----
   const lampMat = M(0x3a3f47,{metalness:.6, roughness:.4}), bulbMat = new THREE.MeshStandardMaterial({color:0xfff3c4, emissive:0xffe29a, emissiveIntensity:1.2});
   for (let z = -300; z <= 300; z += 22){ if (z > -88 && z < 62) continue; for (const x0 of [-40.5, -25.5]){ const x = x0 < -33 && z > 62 ? -44.6 : x0; mcyl(.09, 5.5, 8, lampMat, scene).position.set(x, 2.75, z); mbox(.9, .1, .1, lampMat, x + (x < -33 ? .45 : -.45), 5.45, z, scene); mbox(.35, .14, .25, bulbMat, x + (x < -33 ? .9 : -.9), 5.35, z, scene, false); } }
@@ -743,7 +725,7 @@ fence(-.6,-4,49,-4); fence(-.6,38,49,38); fence(49,-4,49,38); fence(-44,-4,-44,3
     HOUSES.push([18, -11, 15]);
     for (let x = 4; x < 46; x += 7){ const g = new THREE.Group(); g.position.set(x, 0, -5.2); scene.add(g); rbox(2.2, .5, .8, .05, M(0x8b6240,{roughness:.9}), 0, .25, 0, g); for (let f=0; f<7; f++){ const fl = new THREE.Mesh(new THREE.IcosahedronGeometry(.17, 0), M(pick([0xff6b9a, 0xffe14d, 0xffffff, 0xb57dff, 0xff8a3d]),{flatShading:true})); fl.position.set(-.9 + f*.3, .62 + (f%2)*.08, (f%3 - 1)*.18); g.add(fl); } }
     { const g = new THREE.Group(); g.position.set(32, 0, -15.5); scene.add(g); const wd = M(0x8b6240,{roughness:.9}); mbox(2, .08, .5, wd, 0, .5, 0, g); mbox(2, .5, .08, wd, 0, .8, -.22, g); for (const sx of [-.85, .85]) mbox(.08, .5, .45, M(0x333333), sx, .25, 0, g); }
-    const post = (x, z, txt, bg, ry) => { mcyl(.07, 2.6, 8, lampMat, scene).position.set(x, 1.3, z); const b = new THREE.Mesh(new THREE.PlaneGeometry(2.6, .7), new THREE.MeshStandardMaterial({map:signTex(txt, bg, '#fff', 512, 140, 60), side:THREE.DoubleSide})); b.position.set(x, 2.3, z); b.rotation.y = ry; scene.add(b); };
+    const post = (x, z, txt, bg, ry) => { mcyl(.07, 2.6, 8, lampMat, scene).position.set(x, 1.3, z); const b = sign2(2.6, .7, signTex(txt, bg, '#fff', 512, 140, 60)); b.position.set(x, 2.3, z); b.rotation.y = ry; scene.add(b); };
     post(-26.8, -12, 'SUPPLIERS', '#26a048', Math.PI/2); post(-39.3, -12, 'CUSTOMERS', '#2f6fb8', Math.PI/2);
   }
 
@@ -1083,7 +1065,7 @@ function drawScreen(){
 function forSale(pl){
   const cx = (pl.x0+pl.x1)/2, cz = (pl.z0+pl.z1)/2;
   const t = ctex(512,256,(g,w,h)=>{ g.fillStyle='#fff'; g.fillRect(0,0,w,h); g.fillStyle='#d23b3b'; g.fillRect(0,0,w,80); textOn(g,'FOR SALE',w/2,42,56,'#fff'); textOn(g,pl.name,w/2,130,34,'#222',800); textOn(g,'€' + pl.price.toLocaleString('en-US'),w/2,195,52,'#1f8f4a'); });
-  const b = new THREE.Mesh(new THREE.PlaneGeometry(2.4,1.2), new THREE.MeshStandardMaterial({map:t, side:THREE.DoubleSide})); b.position.set(cx,2.2,cz); b.rotation.y = Math.PI/2; hallG.add(b);
+  const b = sign2(2.4, 1.2, t); b.position.set(cx,2.2,cz); b.rotation.y = Math.PI/2; hallG.add(b);
   for (const dz of [-1,1]){ mcyl(.05,2.8,8,M(0x8b5a2b)).position.set(cx,1.4,cz+dz); fixedCyl(.06,1.4,cx,1.4,cz+dz); }
 }
 const spotTexCache = {};
@@ -1519,21 +1501,27 @@ const OWN_MAX = 3;
 for (let i=1;i<=OWN_MAX;i++){ const z = 29 + i*9; STATIONS.push({id:'V'+i, name:'Company vehicle spot ' + i, kind:'own', door:{x:0, z:z - 4}, at:{x:PAD_X, z}, dir:{x:-1, z:0}, lane:LANE_OUT, col:'#ffc61a', load:'side', truck:null}); }
 const OWN_TYPES = {van:{price:9000, name:'Company van'}, medium:{price:18000, name:'Company box truck'}};
 const OWN_BONUS = 1.25;
-// winkels van de klanten in het stadje, langs de weg naar het zuiden, met een inham om te lossen
-const SHOP_Z0 = 210, SHOP_DZ = 16, LAYBY_X = -24.4;
-const shopZ = custId => SHOP_Z0 + Math.max(0, CUSTOMERS.findIndex(c => c.id === custId))*SHOP_DZ;
+// route van de eigen wagen door het dorp: naar de winkel (stoppen op straat ervoor) en terug naar zijn plek
+const shopStop = T => { const s = SHOPS[T.dest], dir = s.east ? 1 : -1, bx = s.east ? -26 : -44; let x = s.x - dir*T.L/2; x = s.east ? Math.max(x, bx + .5) : Math.min(x, bx - .5); return {x, z:s.stopZ, dir}; };
 function deliveryPath(T){
-  const g = stationGeom(T.dock), z = shopZ(T.dest), lane = T.dock.lane;
-  const head = g.exit.pts.slice(0, -1);   // van de plek naar de weg
-  const a = {x:lane, z:z - 22}, b = {x:LAYBY_X, z:z - 7}, c = {x:LAYBY_X, z:z + 8}, d = {x:lane, z:z + 22};
-  const pts = [...head, a, ...bez(a, vadd(a, {x:0, z:1}, 7), vadd(b, {x:0, z:-1}, 7), b), c, ...bez(c, vadd(c, {x:0, z:1}, 7), vadd(d, {x:0, z:-1}, 7), d), {x:lane, z:900}];
-  const P = mkPath(pts); P.stopU = P.cum[head.length + 26]; return P;
+  const g = stationGeom(T.dock), s = SHOPS[T.dest], lane = T.dock.lane, head = g.exit.pts.slice(0, -1), st = shopStop(T);
+  let turn;
+  if (s.east){ const a = {x:lane, z:s.zs - 13}, b = {x:-26, z:s.stopZ}; turn = [a, ...bez(a, vadd(a, {x:0, z:1}, 8), vadd(b, {x:-1, z:0}, 7), b)]; }
+  else { const a = {x:lane, z:s.zs - 11}, b = {x:-44, z:s.stopZ}; turn = [a, ...bez(a, vadd(a, {x:0, z:1}, 6), vadd(b, {x:1, z:0}, 5), b)]; }
+  const pts = [...head, ...turn, {x:st.x, z:st.z}, {x:st.x + st.dir*40, z:st.z}];
+  const P = mkPath(pts); P.stopU = P.cum[pts.length - 2]; return P;
 }
-// terugweg uit het stadje: keren bij de winkel, over de terugweg langs de weg naar het noorden, dan van de andere kant achteruit inparkeren
+// terugweg: keren op straat, terug naar de grote weg, de terugweg naar het noorden op, dan van de andere kant achteruit inparkeren
 function returnGeom(st){ const g = stationGeom(st), A = {x:RET_X, z:g.D.z - 13}; return {A, tail:[A, ...bez(A, vadd(A, {x:0, z:1}, 8), vadd(g.Q, st.dir, 8), g.Q), g.D]}; }
 function returnPath(T){
-  const z = shopZ(T.dest), b = {x:LAYBY_X, z:z - 7}, c = {x:LAYBY_X, z:z + 8}, g = {x:-41.5, z:z + 9}, h = {x:-41.5, z:74}, k = {x:RET_X, z:60}, A = returnGeom(T.dock).A;
-  return mkPath([b, c, ...bez(c, vadd(c, {x:0, z:1}, 9), vadd(g, {x:0, z:1}, 9), g), h, ...bez(h, vadd(h, {x:0, z:-1}, 7), vadd(k, {x:0, z:1}, 7), k), A]);
+  const s = SHOPS[T.dest], st = shopStop(T), d = st.dir, z1 = s.stopZ, z2 = s.east ? s.zs - 1.6 : s.zs + 1.6;
+  const u0 = {x:st.x + d*(T.L + 3), z:z1}, u1 = {x:u0.x, z:z2};
+  const pts = [{x:st.x, z:z1}, u0, ...bez(u0, vadd(u0, {x:d, z:0}, 5), vadd(u1, {x:d, z:0}, 5), u1)];
+  const c = {x:s.east ? -30 : -46, z:z2}, e = {x:-41.5, z:s.zs - 8};
+  pts.push(c, ...bez(c, vadd(c, {x:-d, z:0}, 5), vadd(e, {x:0, z:1}, 5), e));
+  const h = {x:-41.5, z:74}, k = {x:RET_X, z:60}, A = returnGeom(T.dock).A;
+  pts.push(h, ...bez(h, vadd(h, {x:0, z:-1}, 7), vadd(k, {x:0, z:1}, 7), k), A);
+  return mkPath(pts);
 }
 const stationActive = st => st.kind === 'own' ? !!(company && company.vehicles && company.vehicles.some(v => v.spot === st.id)) : (!st.needs || (!!company && company.plots.includes(st.needs) && !!company.sideDoor));
 const stations = () => STATIONS.filter(stationActive);
@@ -1647,6 +1635,10 @@ function truckCfg(T, load){
 }
 // deuren/zeil dicht tijdens het rijden; pas als hij stilstaat gaan ze (geanimeerd) open
 const DOOR_TIME = 1.4;
+function dockBarStep(){
+  if (!dockBar) return; const T = dockBar.st.truck, open = !!T && T.state === 'parked' && (T.dF || 0) > .97;
+  if (dockBar.isEnabled() === open) dockBar.setEnabled(!open);
+}
 function truckDoors(T){
   if (!T.cNear) return;
   const open = T.state === 'parked' || T.state === 'delivering';
@@ -1797,11 +1789,11 @@ function pathBlocked(T){
   for (const x of [LANE_IN + 2.6, LANE_OUT - 2.6]){ const l = new THREE.Mesh(new THREE.PlaneGeometry(.14, 600), white); l.rotation.x = -Math.PI/2; l.position.set(x, -.008, 0); scene.add(l); }
 }
 // ---------- laadkuilen: gat in de grond, betonnen kuil met oprit, en een laadbrug bij de deur ----------
-let groundBody = null, pitG = null;
+let groundBody = null, pitG = null, dockBar = null;
 function buildGround(){
   if (groundBody) world.removeRigidBody(groundBody);
   if (pitG) scene.remove(pitG);
-  groundBody = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
+  groundBody = world.createRigidBody(RAPIER.RigidBodyDesc.fixed()); dockBar = null;
   pitG = new THREE.Group(); scene.add(pitG);
   const holes = stations().filter(st => st.pit).map(st => {
     const a = vadd(st.door, st.dir, .6), b = vadd(st.door, st.dir, PIT_LEN);
@@ -1832,7 +1824,7 @@ function buildGround(){
     const box = new THREE.MeshBasicMaterial({color:0xf2f2f2});
     for (const [w, d, x, z] of [[19.5, .12, g0.D.x - 9.75, g0.D.z - 1.45], [19.5, .12, g0.D.x - 9.75, g0.D.z + 1.45]]){ const e = new THREE.Mesh(new THREE.PlaneGeometry(w, d), box); e.rotation.x = -Math.PI/2; e.position.set(x, -.003, z); pitG.add(e); }
     const lt = signTex(st.name.toUpperCase(), st.col, '#fff', 1024, 160, 84);
-    const lbl = new THREE.Mesh(new THREE.PlaneGeometry(5.6, .9), new THREE.MeshBasicMaterial({map:lt, transparent:true})); lbl.rotation.x = -Math.PI/2; lbl.position.set(g0.D.x - 9, -.002, (zMin + g0.D.z - 1.45)/2); pitG.add(lbl);
+    const lbl = new THREE.Mesh(new THREE.PlaneGeometry(5.6, .9), new THREE.MeshBasicMaterial({map:lt, transparent:true})); lbl.rotation.set(-Math.PI/2, -Math.PI/2, 0, 'YXZ'); lbl.position.set(g0.D.x - 9, -.002, (zMin + g0.D.z - 1.45)/2); pitG.add(lbl);
   }
   // rijbaan voor heftrucks langs de loods (tussen de gevel en de vrachtwagens)
   { const side = stations().filter(st => !st.pit), z0 = Math.min(...side.map(st => padRect(st).z0)), z1 = Math.max(...side.map(st => padRect(st).z1)), xa = PAD_X + .4;
@@ -1850,6 +1842,8 @@ function buildGround(){
     const rampMid = vadd(st.door, along, .6 + flatLen + PIT_RAMP/2), ang = Math.atan2(PD, PIT_RAMP), rl = Math.hypot(PD, PIT_RAMP);
     const rq = new THREE.Quaternion().setFromAxisAngle(along.x ? V3(0,0,1) : V3(1,0,0), along.x ? (along.x < 0 ? -ang : ang) : (along.z > 0 ? ang : -ang));
     world.createCollider(RAPIER.ColliderDesc.cuboid(along.x ? rl/2 : PIT_W/2, .25, along.x ? PIT_W/2 : rl/2).setTranslation(rampMid.x, -PD/2 - .25*Math.cos(ang), rampMid.z).setRotation({x:rq.x, y:rq.y, z:rq.z, w:rq.w}).setFriction(.85), groundBody);
+    // afzetting: je rijdt hier niet naar buiten de kuil in, behalve als er een vrachtwagen met open deuren staat
+    { const bp = vadd(st.door, along, .75); dockBar = world.createCollider(RAPIER.ColliderDesc.cuboid(along.x ? .08 : PIT_W/2 + .3, 1.3, along.x ? PIT_W/2 + .3 : .08).setTranslation(bp.x, 1.3, bp.z), groundBody); dockBar.st = st; }
     // laadbrug bij de deur
     const lb = vadd(st.door, along, .3);
     world.createCollider(RAPIER.ColliderDesc.cuboid(along.x ? .3 : PIT_W/2, .05, along.x ? PIT_W/2 : .3).setTranslation(lb.x, -.05, lb.z).setFriction(.8), groundBody);
@@ -1866,7 +1860,7 @@ function buildGround(){
     mbox(along.x ? .6 : PIT_W, .08, along.x ? PIT_W : .6, M(0x5a5f66,{metalness:.6, roughness:.4}), lb.x, -.04, lb.z, pitG, false);
     // gekleurde rand en bord met de naam
     const sgn = signTex(st.name.toUpperCase(), st.col, '#fff', 1024, 160, st.name.length > 16 ? 70 : 84);
-    const far = vadd(st.door, along, PIT_LEN + 1.2), sign = new THREE.Mesh(new THREE.PlaneGeometry(4.2, .7), new THREE.MeshStandardMaterial({map:sgn, side:THREE.DoubleSide}));
+    const far = vadd(st.door, along, PIT_LEN + 1.2), sign = sign2(4.2, .7, sgn);
     sign.position.set(far.x, 2.3, far.z); sign.rotation.y = along.x ? Math.PI/2 : 0; pitG.add(sign);
     for (const s of [-1,1]){ const pp = {x:far.x + side.x*s*2, z:far.z + side.z*s*2}; mcyl(.07, 2.6, 8, M(0x3a3f47,{metalness:.6}), pitG).position.set(pp.x, 1.3, pp.z); }
     const pad = new THREE.Mesh(new THREE.PlaneGeometry(along.x ? 2 : PIT_W + .9, along.x ? PIT_W + .9 : 2), new THREE.MeshBasicMaterial({color:new THREE.Color(st.col), transparent:true, opacity:.55}));
@@ -2090,10 +2084,9 @@ function buildForkliftVisual(model){
   for (const z of [-.5,.5]){ tube(V3(.24,.58,z), V3(.16,roofY,z), pr, postCol, B); tube(V3(-1.25,.98,z), V3(-1.22,roofY,z), pr, postCol, B); tube(V3(-1.24,roofY+.02,z), V3(.18,roofY+.02,z), .03, postCol, B); }
   tube(V3(.17,roofY+.02,-.52), V3(.17,roofY+.02,.52), .03, postCol, B);
   tube(V3(-1.23,roofY+.02,-.52), V3(-1.23,roofY+.02,.52), .03, postCol, B);
-  if (cab === 'guard'){ for (let i=0;i<7;i++) mbox(1.36,.012,.05,fgraph,-.53,roofY+.015,-.39+i*.13,B); }
-  if (cab === 'roof'){ const r = mbox(1.42,.012,1.04,tintRoof,-.53,roofY+.04,0,B,false); r.renderOrder = 2; for (let i=0;i<3;i++) mbox(1.36,.012,.04,fgraph,-.53,roofY+.02,-.3+i*.3,B); }
+  { for (let i=0;i<7;i++) mbox(1.36,.012,.05,fgraph,-.53,roofY+.015,-.39+i*.13,B); }
   if (cab === 'glass' || cab === 'steel'){
-    rbox(1.5,.07,1.12,.03,cab === 'steel' ? fsteel : paint,-.53,roofY+.06,0,B);
+    for (const z of [-.54, .54]) rbox(1.5,.07,.06,.02,cab === 'steel' ? fsteel : paint,-.53,roofY+.06,z,B);
     const fr = mbox(.012,1.2,.98,cabGlass,.2,1.2,0,B,false); fr.rotation.z = -.07; fr.renderOrder = 2;
     const bk = mbox(.012,.82,.98,cabGlass,-1.24,1.4,0,B,false); bk.renderOrder = 2;
     for (const z of [-.51,.51]){ const sd = mbox(1.3,1.15,.012,cabGlass,-.52,1.25,z,B,false); sd.renderOrder = 2; tube(V3(-.55,.62,z), V3(-.55,roofY,z), .02, postCol, B); mbox(.04,.03,.06,fchrome,-.65,1.15,z*1.03,B); }
@@ -2816,6 +2809,7 @@ function economyStep(h){
 }
 // ---------- vrachtwagens laten rijden, lossen, laden ----------
 function trucksStep(h){
+  dockBarStep();
   for (const T of trucks.slice()){
     const job = T.job, tt = T.tt;
     if (T.state !== 'parked'){
@@ -3743,7 +3737,7 @@ function updateCamera(dt){
   $('forkCam').style.display = (playing && camMode === 3 && MF) ? 'block' : 'none';
   $('cross').style.display = (playing && !MF && camMode === 0 && !panelOpen()) ? 'block' : 'none';
   // in je eigen stoel: het dak verbergen, zodat je de bovenste rekken ziet
-  for (const F of forklifts){ const V = F.vis; if (!V || !V.roofParts) continue; const hide = playing && F === MF && camMode === 0; if (V.roofHidden !== hide){ V.roofHidden = hide; for (const o of V.roofParts) o.visible = !hide; } }
+  for (const F of forklifts){ const V = F.vis; if (!V || !V.roofParts) continue; const hide = false; if (V.roofHidden !== hide){ V.roofHidden = hide; for (const o of V.roofParts) o.visible = !hide; } }
   if (!playing){
     // hoofdmenu: rustige shots — de voorkant met de vrachtwagens, binnen in de loods, en een overzicht
     const t = performance.now()/1000, k = Math.floor(t/13) % MENU_SHOTS.length, f = (t % 13)/13, e = f*f*(3 - 2*f), S = MENU_SHOTS[k];
