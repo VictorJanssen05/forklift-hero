@@ -1653,7 +1653,7 @@ function controlStep(F, inp, h){
   } else acc = clamp(-v*2.2, -1.5, 1.5);
   // bij volle stuuruitslag schuren de banden: extra trekkracht zodat hij niet zo traag wordt
   const sf = Math.abs(F.steer)/md.steer;
-  let eng = mTot*acc/2 * (1 + 6.5*sf*sf), brake = 0;
+  let eng = mTot*acc/2 * (1 + 1.1*sf), brake = 0;
   if (!fw && !bw && Math.abs(v) < .06){ eng = 0; brake = 200; }
   if (br){ eng = 0; brake = 60; }
   const st = (inp.links ? 1 : 0) - (inp.rechts ? 1 : 0);
