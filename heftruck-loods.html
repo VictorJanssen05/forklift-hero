@@ -234,7 +234,7 @@ const ACTIONS = {
   vooruit:['Forward / walk','g'], achteruit:['Reverse / walk back','g'], links:['Left','g'], rechts:['Right','g'],
   rem:['Brake','d'], vorkOp:['Fork up','d'], vorkNeer:['Fork down','d'], mastVoor:['Tilt mast forward','d'], mastAchter:['Tilt mast back','d'],
   schuifLinks:['Sideshift left','d'], schuifRechts:['Sideshift right','d'], sjorren:['Strap load (hold)','d'], toeter:['Horn','d'],
-  rennen:['Run','w'], bukken:['Crouch','w'], gebruik:['Use / interact / clean up','w'],
+  rennen:['Run','w'], bukken:['Crouch','w'], springen:['Jump','w'], gebruik:['Use / interact / clean up','w'],
   uitstappen:['Get in / get out of a forklift','g'], deur:['Open / close nearest roller door','g'], volgen:['Track the products a nearby customer truck needs','g'],
   camWissel:['Switch camera','g'], camReset:['Center camera','g'], terugzetten:['Reset forklift to its parking spot','g'],
   pauze:['Pause','g'], geluid:['Sound on/off','g'],
@@ -244,7 +244,7 @@ const DEFAULTS = {
   keys:{ vooruit:['KeyW','ArrowUp'], achteruit:['KeyS','ArrowDown'], links:['KeyA','ArrowLeft'], rechts:['KeyD','ArrowRight'],
          rem:['Space',''], vorkOp:['ShiftLeft','PageUp'], vorkNeer:['ControlLeft','PageDown'], mastVoor:['KeyR','Mouse2'], mastAchter:['KeyF','Mouse0'],
          schuifLinks:['KeyQ',''], schuifRechts:['KeyE',''], sjorren:['KeyB',''], toeter:['KeyH',''],
-         rennen:['ShiftLeft',''], bukken:['ControlLeft','KeyC'], gebruik:['KeyE','Mouse0'],
+         rennen:['ShiftLeft',''], bukken:['ControlLeft','KeyC'], springen:['Space',''], gebruik:['KeyE','Mouse0'],
          uitstappen:['KeyG',''], deur:['KeyO',''], volgen:['CapsLock',''],
          camWissel:['KeyV',''], camReset:['KeyX',''], terugzetten:['KeyT',''], pauze:['KeyP',''], geluid:['KeyM',''] },
   fov:72, sens:1, invertY:false, tpDist:7.5, tpPitch:22, autoCenter:true, fpLookBack:false, mouseLock:true,
@@ -1633,7 +1633,7 @@ function makePlayer(id, name){
 }
 function removePlayer(P){
   const F = forklifts.find(f => f.driver === P.id); if (F) F.driver = null;
-  scene.remove(P.person.g); P.tag.remove();
+  scene.remove(P.person.g); P.tag.remove(); if (P.body){ world.removeRigidBody(P.body); P.body = null; }
   const i = players.indexOf(P); if (i >= 0) players.splice(i,1);
 }
 // =====================================================================
@@ -1861,10 +1861,10 @@ function buildForkliftPhysics(F, x, z, yaw){
   world.createCollider(fl(RAPIER.ColliderDesc.cuboid(.03,.5,.5).setTranslation(0,.62,0).setMass(35).setFriction(.5)), fk);
   const jt = RAPIER.JointData.revolute({x:G.PIVOT.x,y:G.PIVOT.y,z:0},{x:0,y:0,z:0},{x:0,y:0,z:1});
   jt.limitsEnabled = true; jt.limits = md.tilt;
-  const jTilt = world.createImpulseJoint(jt, ch, mast, true); jTilt.setContactsEnabled(false); jTilt.configureMotorPosition(0, 4000, 130);
+  const jTilt = world.createImpulseJoint(jt, ch, mast, true); jTilt.setContactsEnabled(false); jTilt.configureMotorPosition(0, 12000, 330);
   const jl = RAPIER.JointData.prismatic({x:G.LIFT.x,y:G.LIFT.y,z:0},{x:0,y:0,z:0},{x:0,y:1,z:0});
   jl.limitsEnabled = true; jl.limits = [0, md.liftMax];
-  const jLift = world.createImpulseJoint(jl, mast, car, true); jLift.setContactsEnabled(false); jLift.configureMotorPosition(0, 2500, 100);
+  const jLift = world.createImpulseJoint(jl, mast, car, true); jLift.setContactsEnabled(false); jLift.configureMotorPosition(0, 9000, 260);
   const js = RAPIER.JointData.prismatic({x:G.SIDE.x,y:0,z:0},{x:0,y:0,z:0},{x:0,y:0,z:1});
   js.limitsEnabled = true; js.limits = md.side ? [-SIDE_MAX, SIDE_MAX] : [-.001, .001];
   const jSide = world.createImpulseJoint(js, car, fk, true); jSide.setContactsEnabled(false); jSide.configureMotorPosition(0, 1800, 85);
@@ -2045,8 +2045,8 @@ function controlStep(F, inp, h){
   if (md.side){ if (sl) F.side = Math.max(-SIDE_MAX, F.side - .12*h); if (sr) F.side = Math.min(SIDE_MAX, F.side + .12*h); }
   F.lev = [lu ? 1 : ld ? -1 : 0, tb ? 1 : tf ? -1 : 0, md.side ? (sr ? 1 : sl ? -1 : 0) : 0];
   F.hydMoving = (lu && F.lift < md.liftMax) || (ld && F.lift > 0) || tf || tb || sl || sr;
-  F.jLift.configureMotorPosition(F.lift, 2500, 100);
-  F.jTilt.configureMotorPosition(F.tilt, 4000, 130);
+  F.jLift.configureMotorPosition(F.lift, 9000, 260);
+  F.jTilt.configureMotorPosition(F.tilt, 12000, 330);
   F.jSide.configureMotorPosition(F.side, 1800, 85);
   const use = F.driver === null ? 0 : (.03 + Math.abs(v)*.075*(fw||bw?1:.3) + (F.hydMoving ? .15 : 0) + loadKg/8000*Math.abs(v)) * md.drain;
   F.battery = Math.max(0, F.battery - use*h);
@@ -2097,14 +2097,15 @@ function forkliftNear(P, max=3.2){
   return best;
 }
 function canEnter(P, F){ return F && F.ch && F.driver === null && Math.hypot(F.ch.translation().x - P.walk.x, F.ch.translation().z - P.walk.z) < 3.4; }
-function enterForklift(P, F){ if (!canEnter(P, F)) return false; F.driver = P.id; P.drive = F.id; return true; }
+function enterForklift(P, F){ if (!canEnter(P, F)) return false; F.driver = P.id; P.drive = F.id; ensureBody(P); P.col.setEnabled(false); return true; }
 function exitForklift(P){
   const F = forklifts.find(f => f.id === P.drive); P.drive = null;
   if (!F) return;
   F.driver = null;
   const ci = chassisInfo(F), left = V3(0,0,-1).applyQuaternion(ci.q);
   [P.walk.x, P.walk.z] = walkCollide(ci.t.x + left.x*1.05*F.model.s - ci.fwd.x*.6, ci.t.z + left.z*1.05*F.model.s - ci.fwd.z*.6, .3);
-  P.walk.yaw = P.walk.face = ci.yaw;
+  P.walk.yaw = P.walk.face = ci.yaw; P.walk.y = 0;
+  ensureBody(P); P.col.setEnabled(true); teleportBody(P);
 }
 // lokaal: G indrukken
 function toggleWalk(){
@@ -2153,8 +2154,38 @@ function walkCollide(x, z, r){
   }
   return [x, z];
 }
+// ---------- lichaam: capsule + character controller (botst, springt, staat op vorken en pallets, gaat mee omhoog) ----------
+const CAP_HH = .55, CAP_R = .28, CAP_C = CAP_HH + CAP_R;   // middelpunt boven de voeten
+const PLAYER_GROUP = 0x8000;
+const charCtl = world.createCharacterController(.02);
+charCtl.setUp({x:0, y:1, z:0});
+charCtl.setMaxSlopeClimbAngle(50*Math.PI/180);
+charCtl.setMinSlopeSlideAngle(60*Math.PI/180);
+charCtl.enableAutostep(.36, .18, true);
+charCtl.enableSnapToGround(.25);
+charCtl.setApplyImpulsesToDynamicBodies(false);
+// lichaam aanmaken; het duwt zelf niets weg (geen contactkrachten), maar wordt wel overal door tegengehouden
+function ensureBody(P){
+  if (P.body) return;
+  const W = P.walk;
+  P.body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(W.x, (W.y||0) + CAP_C, W.z));
+  P.col = world.createCollider(RAPIER.ColliderDesc.capsule(CAP_HH, CAP_R).setCollisionGroups((PLAYER_GROUP << 16) | 0xFFFF).setSolverGroups((PLAYER_GROUP << 16) | 0), P.body);
+}
+function removeBody(P){ if (P.body){ world.removeRigidBody(P.body); P.body = null; P.col = null; } }
+function syncBodyEnabled(P){ ensureBody(P); const on = P.drive === null; if (P.col.isEnabled() !== on) P.col.setEnabled(on); }
+// waar sta ik op? (om mee te bewegen met een vork, pallet of vrachtwagen)
+const _down = {x:0, y:-1, z:0};
+function groundUnder(P){
+  const t = P.body.translation();
+  const hit = world.castRay(new RAPIER.Ray({x:t.x, y:t.y - CAP_C + .1, z:t.z}, _down), .35, true, undefined, undefined, P.col);
+  if (!hit) return null;
+  const c = hit.collider, b = c.parent(); if (!b || b.isFixed()) return null;
+  return b;
+}
 function walkStep(P, h){
+  syncBodyEnabled(P);
   if (P.drive !== null) return;
+  if (NET.mode === 'client' && world.updateSceneQueries) world.updateSceneQueries();
   const W = P.walk;
   const yaw = W.yaw + camYaw;
   const fx = Math.cos(yaw), fz = -Math.sin(yaw), rx = -fz, rz = fx;
@@ -2164,13 +2195,44 @@ function walkStep(P, h){
   const vmax = W.crouch ? CROUCH_SPEED : W.run ? RUN_SPEED : WALK_SPEED;
   const want = ml > .1 ? vmax*Math.min(1, ml) : 0;
   W.spd += clamp(want - W.spd, -12*h, 9*h);
+  let dx = 0, dz = 0;
   if (W.spd > .02){
     const dirx = ml > .1 ? mx/ml : Math.cos(W.face), dirz = ml > .1 ? mz/ml : -Math.sin(W.face);
-    [W.x, W.z] = walkCollide(W.x + dirx*W.spd*h, W.z + dirz*W.spd*h, .3);
+    dx = dirx*W.spd*h; dz = dirz*W.spd*h;
     const tf = Math.atan2(-dirz, dirx); let df = tf - W.face; while (df > Math.PI) df -= 2*Math.PI; while (df < -Math.PI) df += 2*Math.PI;
     W.face += df * Math.min(1, h*12);
   }
+  // springen en zwaartekracht
+  W.vy = (W.vy || 0) - 20*h;
+  if (W.grounded && down('springen') && !W.jumpHeld){ W.vy = 6.2; W.grounded = false; }
+  W.jumpHeld = down('springen');
+  // meebewegen met waar je op staat (vork die omhoog gaat, rijdende heftruck, pallet)
+  let px = 0, py = 0, pz = 0;
+  const gb = W.grounded ? groundUnder(P) : null;
+  if (gb){
+    const t = P.body.translation(), bt = gb.translation(), v = gb.linvel(), w = gb.angvel();
+    const rxx = t.x - bt.x, ry = t.y - CAP_C - bt.y, rzz = t.z - bt.z;
+    px = (v.x + w.y*rzz - w.z*ry)*h; py = (v.y + w.z*rxx - w.x*rzz)*h; pz = (v.z + w.x*ry - w.y*rxx)*h;
+    if (py > 0 && W.vy < 0) W.vy = 0;
+  }
+  const des = {x:dx + px, y:W.vy*h + py, z:dz + pz};
+  charCtl.computeColliderMovement(P.col, des);
+  const mv = charCtl.computedMovement();
+  W.grounded = charCtl.computedGrounded();
+  if (W.grounded && W.vy < 0) W.vy = 0;
+  if (!W.grounded && mv.y > des.y + .001 && W.vy > 0) W.vy = 0;          // hoofd gestoten
+  const t = P.body.translation();
+  let nx = t.x + mv.x, ny = t.y + mv.y, nz = t.z + mv.z;
+  nx = clamp(nx, -25.5, 48.5); nz = clamp(nz, -85, 59);
+  if (ny < CAP_C - .02){ ny = CAP_C; W.vy = Math.max(0, W.vy); W.grounded = true; }
+  P.body.setNextKinematicTranslation({x:nx, y:ny, z:nz});
+  if (NET.mode === 'client') P.body.setTranslation({x:nx, y:ny, z:nz}, true);
+  W.x = nx; W.z = nz; W.y = ny - CAP_C;
 }
+const T_FROM_BODY = b => trucks.find(T => T.body === b);
+// iemand anders (online): alleen het lichaam op zijn plek zetten
+function placeBody(P){ ensureBody(P); syncBodyEnabled(P); const W = P.walk; const p = {x:W.x, y:(W.y||0) + CAP_C, z:W.z}; if (NET.mode === 'client') P.body.setTranslation(p, true); else P.body.setNextKinematicTranslation(p); }
+function teleportBody(P){ ensureBody(P); const W = P.walk; P.body.setTranslation({x:W.x, y:(W.y||0) + CAP_C, z:W.z}, true); W.vy = 0; }
 // wat kan ik hier gebruiken? (computer, roldeurknop, opruimen, heftruck)
 function interactTarget(P){
   if (P.drive !== null) return null;
@@ -2547,6 +2609,7 @@ function physicsStep(h){
       controlStep(F, !P ? {} : P === ME ? localInput() : (P.input || {}), h);
     }
     if (ME) walkStep(ME, h);
+    for (const P of players) if (P !== ME) placeBody(P);
     applyDev(); economyStep(h); trucksStep(h); doorsStep(h);
     elapsed += h;
     autosaveT -= h; if (autosaveT <= 0){ autosaveT = 20; saveCompany(); }
@@ -2607,7 +2670,7 @@ function fullState(){
 }
 function snapshot(full){
   const f = forklifts.filter(F => F.ch).map(F => { const n = F.net; return [F.id, F.driver ?? -1, ...trOf(F.ch), ...trOf(F.mast), ...trOf(F.car), ...trOf(F.fk), r3(n.speed), r3(n.steer), ...n.wr.map(r3), ...n.sl.map(r3), ...n.ws.map(r3), r3(n.liftRel), r3(n.tilt), r3(n.side), Math.round(n.bat*10)/10, r3(n.pedal), n.hyd?1:0, n.load, n.tipped?1:0, n.horn?1:0, n.charging?1:0, r3(n.strapT), n.overload?1:0, ...n.lev]; });
-  const pl = players.map(P => [P.id, r3(P.walk.x), r3(P.walk.z), r3(P.walk.face), r3(P.walk.spd), P.walk.crouch?1:0, P.drive ?? -1]);
+  const pl = players.map(P => [P.id, r3(P.walk.x), r3(P.walk.z), r3(P.walk.face), r3(P.walk.spd), P.walk.crouch?1:0, P.drive ?? -1, r3(P.walk.y || 0)]);
   const p = [];
   for (const P of pallets){
     const awake = !P.body.isSleeping() || P.boxes.some(b => !b.body.isSleeping());
@@ -2652,7 +2715,7 @@ function onHostData(conn, d){
   } else if (d.t === 'in'){
     const P = players.find(p => p.id === NET.conns.get(conn)); if (!P) return;
     P.input = d.k || {};
-    if (d.w && P.drive === null){ const W = P.walk; [W.x, W.z, W.face, W.spd] = d.w; W.crouch = !!d.w[4]; W.run = !!d.w[5]; }
+    if (d.w && P.drive === null){ const W = P.walk; [W.x, W.z, W.face, W.spd] = d.w; W.crouch = !!d.w[4]; W.run = !!d.w[5]; W.y = d.w[6] || 0; }
   } else if (d.t === 'cmd'){
     const P = players.find(p => p.id === NET.conns.get(conn)); if (P) hostCmd(P, d);
   }
@@ -2794,14 +2857,14 @@ function applySnap(d){
     n.lev = [a[o++], a[o++], a[o++]];
     F.battery = n.bat; F.tipped = n.tipped;
   }
-  for (const [id, x, z, face, spd, crouch, drv] of d.pl){
+  for (const [id, x, z, face, spd, crouch, drv, wy] of d.pl){
     const P = players.find(p => p.id === id); if (!P) continue;
     const drive = drv < 0 ? null : drv;
     if (P === ME){
-      if (ME.drive !== null && drive === null){ ME.walk.x = x; ME.walk.z = z; ME.walk.yaw = ME.walk.face = face; camYaw = 0; }
+      if (ME.drive !== null && drive === null){ ME.walk.x = x; ME.walk.z = z; ME.walk.y = wy || 0; ME.walk.yaw = ME.walk.face = face; camYaw = 0; teleportBody(ME); }
       if (ME.drive === null && drive !== null) camYaw = 0;
       ME.drive = drive;
-    } else { P.drive = drive; P.tgw = [x, z, face]; P.walk.spd = spd; P.walk.crouch = !!crouch; }
+    } else { P.drive = drive; P.tgw = [x, z, face]; P.walk.y = wy || 0; P.walk.spd = spd; P.walk.crouch = !!crouch; }
   }
   for (const P of pallets) P.onFork = null;
   for (const F of forklifts){ const P = pallets.find(p => p.id === F.net.load); if (P) P.onFork = F.id; }
@@ -2816,13 +2879,14 @@ function clientTick(dt){
   NET.inT -= dt;
   const k = localInput();
   const W = ME ? ME.walk : null;
-  const w = W ? [r3(W.x), r3(W.z), r3(W.face), r3(W.spd), W.crouch?1:0, W.run?1:0] : null;
+  const w = W ? [r3(W.x), r3(W.z), r3(W.face), r3(W.spd), W.crouch?1:0, W.run?1:0, r3(W.y || 0)] : null;
   const s = JSON.stringify(k);
   if (s !== NET.lastIn || (NET.inT <= 0 && (W && (W.spd > .02 || NET.inT < -.5)))){ netSend({t:'in', k, w}); NET.lastIn = s; NET.inT = .05; }
   if (ME && state === 'play') walkStep(ME, dt);
   const kk = NET.interp ? 1 - Math.exp(-dt*16) : 1;
   for (const F of forklifts) if (F.tg && F.ch){ smoothTo(F.ch, F.tg, 2, kk); smoothTo(F.mast, F.tg, 9, kk); smoothTo(F.car, F.tg, 16, kk); smoothTo(F.fk, F.tg, 23, kk); }
   for (const P of pallets){ if (P.tg) smoothTo(P.body, P.tg, 1, kk); for (const b of P.boxes) if (b.tg) smoothTo(b.body, b.tg, 0, kk); }
+  for (const P of players) if (P !== ME) placeBody(P);
   for (const P of players) if (P !== ME && P.tgw){ const W2 = P.walk; W2.x += (P.tgw[0]-W2.x)*kk; W2.z += (P.tgw[1]-W2.z)*kk; let df = P.tgw[2]-W2.face; while (df > Math.PI) df -= 2*Math.PI; while (df < -Math.PI) df += 2*Math.PI; W2.face += df*kk; }
   for (const T of trucks) if (T.ts !== undefined){ T.s += (T.ts - T.s)*kk; placeTruck(T); }
   for (const dk of docks) dk.col.setEnabled(dk.open < .85);
@@ -2870,7 +2934,7 @@ function syncVisuals(dt){
   for (const P of players){
     const p = P.person;
     p.g.visible = P.drive === null && !(P === ME && camMode === 0);
-    if (P.drive === null){ p.g.position.set(P.walk.x, 0, P.walk.z); p.g.rotation.y = P.walk.face; animPerson(p, P.walk.spd, dt, P.walk.crouch); }
+    if (P.drive === null){ p.g.position.set(P.walk.x, P.walk.y || 0, P.walk.z); p.g.rotation.y = P.walk.face; animPerson(p, P.walk.spd, dt, P.walk.crouch); }
   }
   for (const d of docks){
     const hgt = DOOR_H*(1 - .93*d.open); d.panel.scale.y = hgt; d.panel.position.y = DOOR_H - hgt/2;
@@ -2910,13 +2974,13 @@ function updateCamera(dt){
   if (!MF){
     // te voet: eerste persoon (ogen) of derde persoon achter je
     const W = ME.walk, yaw = W.yaw + camYaw, cr = ME.person.crouch;
-    const eye = V3(W.x, 1.62 - cr*.55, W.z);
+    const wy = W.y || 0, eye = V3(W.x, wy + 1.62 - cr*.55, W.z);
     if (camMode === 0){
       const dir = V3(Math.cos(yaw)*Math.cos(camPitchFP), Math.sin(camPitchFP), -Math.sin(yaw)*Math.cos(camPitchFP));
       camPos.copy(eye); camLook.copy(eye).add(dir);
     } else {
       const back = V3(-Math.cos(yaw)*Math.cos(camPitch), Math.sin(camPitch), Math.sin(yaw)*Math.cos(camPitch));
-      const tgt = V3(W.x, 1.35 - cr*.4, W.z);
+      const tgt = V3(W.x, wy + 1.35 - cr*.4, W.z);
       let want = tgt.clone().addScaledVector(back, Math.min(camDist, 5));
       want = camCollide(tgt, want);
       camPos.lerp(want, 1 - Math.exp(-dt*12)); camLook.lerp(tgt, 1 - Math.exp(-dt*14));
@@ -3245,7 +3309,7 @@ function newCompanyNow(name){
   company = newCompany(name); initMarket(); elapsed = 0;
   buildHall(company.plots, company.bays, company.spots);
   spawnFleet(); spawnStock();
-  if (ME){ ME.drive = null; ME.walk.x = PLAYER_SPAWN.x; ME.walk.z = PLAYER_SPAWN.z; ME.walk.yaw = ME.walk.face = Math.PI; }
+  if (ME){ ME.drive = null; ME.walk.x = PLAYER_SPAWN.x; ME.walk.z = PLAYER_SPAWN.z; ME.walk.y = 0; teleportBody(ME); if (ME.col) ME.col.setEnabled(true); ME.walk.yaw = ME.walk.face = Math.PI; }
   saveCompany();
 }
 function spawnFleet(){
@@ -3772,7 +3836,7 @@ function updateHUD(dt){
   for (const P of players){
     if (P === ME || state === 'menu'){ P.tag.style.display = 'none'; continue; }
     const F = P.drive !== null ? forklifts.find(f => f.id === P.drive) : null;
-    const p = F ? V3().copy(F.vis.flG.position).add(V3(0, 2.6*F.model.s, 0)) : V3(P.walk.x, 2.1, P.walk.z);
+    const p = F ? V3().copy(F.vis.flG.position).add(V3(0, 2.6*F.model.s, 0)) : V3(P.walk.x, (P.walk.y || 0) + 2.1, P.walk.z);
     const sp = p.project(camera);
     if (sp.z > 1){ P.tag.style.display = 'none'; continue; }
     P.tag.style.display = ''; P.tag.style.left = ((sp.x+1)/2*innerWidth)+'px'; P.tag.style.top = ((1-sp.y)/2*innerHeight)+'px';
@@ -4018,7 +4082,7 @@ setState('menu');
 window.__g = {world, forklifts, pallets, trucks, players, keys, padAct, NET, get docks(){return docks;}, get company(){return company;}, get ME(){return ME;}, get MF(){return MF;}, get state(){return state;},
   setState, play, buildHall, MODELS, PRODUCTS, CUSTOMERS, get SET(){return SET;}, hostSpawn, chassisInfo, strapPallet, saveCompany, get SLOTS(){return SLOTS;}, get BAYS(){return BAYS;},
   pcAction, doPC, openComputer, closePC, renderPC, setPcTab(t){ pcTab = t; renderPC(); }, toggleWalk, enterForklift, exitForklift, interactTarget, useTarget, toggleDoor, resetForklift, placeOrder, acceptOffer, genOffer, economyStep,
-  get elapsed(){return elapsed;}, set elapsed(v){ elapsed = v; }, truckPose, truckWorld, TTYPES, bedSlotWorld, get TRACK(){return TRACK;}, truckLocal, bedPallets, newCompanyNow, hostGame, joinGame,
+  get elapsed(){return elapsed;}, set elapsed(v){ elapsed = v; }, truckPose, truckWorld, TTYPES, bedSlotWorld, get TRACK(){return TRACK;}, truckLocal, bedPallets, makePlayer, teleportBody, buildForkliftPhysics, newCompanyNow, hostGame, joinGame,
   step(n){ for (let i=0;i<n;i++){ physicsStep(1/60); NET.tick++; } syncVisuals(1/60); updateCamera(1/60); updateHUD(1/60); updateGhosts(); updateMarkers(); renderer.render(scene,camera); }};
 let last = performance.now(), ghostT = 0, coT = 0;
 function loop(now){
