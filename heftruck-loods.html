@@ -134,6 +134,7 @@
   <canvas id="mini" class="hud panel" width="220" height="132"></canvas>
   <div id="warn" class="hud panel"></div>
   <div id="prompt" class="hud panel"></div>
+  <div id="trackTxt" class="hud panel" style="left:50%;top:66%;transform:translateX(-50%);padding:7px 16px;font-weight:800;color:#9dff7a;display:none"></div>
   <div id="cross" class="hud"></div>
   <div id="strapBar" class="hud panel">Strapping load...<div></div></div>
   <div id="forkCam"><div class="fl" style="left:44%"></div><div class="fl" style="left:56%"></div><div class="hz"></div><div class="lbl" id="fcLbl">FORK CAMERA</div></div>
@@ -233,7 +234,7 @@ const ACTIONS = {
   rem:['Brake','d'], vorkOp:['Fork up','d'], vorkNeer:['Fork down','d'], mastVoor:['Tilt mast forward','d'], mastAchter:['Tilt mast back','d'],
   schuifLinks:['Sideshift left','d'], schuifRechts:['Sideshift right','d'], sjorren:['Strap load (hold)','d'], toeter:['Horn','d'],
   rennen:['Run','w'], bukken:['Crouch','w'], gebruik:['Use / interact / clean up','w'],
-  uitstappen:['Get in / get out of a forklift','g'], deur:['Open / close nearest roller door','g'],
+  uitstappen:['Get in / get out of a forklift','g'], deur:['Open / close nearest roller door','g'], volgen:['Track the products a nearby customer truck needs','g'],
   camWissel:['Switch camera','g'], camReset:['Center camera','g'], terugzetten:['Reset forklift to its parking spot','g'],
   pauze:['Pause','g'], geluid:['Sound on/off','g'],
 };
@@ -243,7 +244,7 @@ const DEFAULTS = {
          rem:['Space',''], vorkOp:['ShiftLeft','PageUp'], vorkNeer:['ControlLeft','PageDown'], mastVoor:['KeyR',''], mastAchter:['KeyF',''],
          schuifLinks:['KeyQ',''], schuifRechts:['KeyE',''], sjorren:['KeyB',''], toeter:['KeyH',''],
          rennen:['ShiftLeft',''], bukken:['ControlLeft','KeyC'], gebruik:['KeyE','Mouse0'],
-         uitstappen:['KeyG',''], deur:['KeyO',''],
+         uitstappen:['KeyG',''], deur:['KeyO',''], volgen:['KeyL',''],
          camWissel:['KeyV',''], camReset:['KeyX',''], terugzetten:['KeyT',''], pauze:['KeyP',''], geluid:['KeyM',''] },
   fov:72, sens:1, invertY:false, tpDist:7.5, tpPitch:22, autoCenter:true, fpLookBack:false, mouseLock:true,
   steerReturn:true, steerSpeed:1, accel:1, shadows:'normaal', volume:.6, motorVol:.35, padSens:1, devMode:false,
@@ -447,11 +448,11 @@ const asphaltTex = ctex(512,512,(g,w,h)=>{
   g.fillStyle='#4b4d52'; g.fillRect(0,0,w,h); noise(g,w,h,5000,['#414348','#55575c','#5e6065','#3a3b3f','#66686d'],.5,2);
   for (let i=0;i<6;i++){ g.strokeStyle='rgba(20,20,20,.25)'; g.lineWidth=1+Math.random()*2; g.beginPath(); g.moveTo(Math.random()*w,Math.random()*h); for(let k=0;k<5;k++) g.lineTo(Math.random()*w,Math.random()*h); g.stroke(); }
 },[6,10]);
-const yard = new THREE.Mesh(new THREE.PlaneGeometry(26,80), new THREE.MeshStandardMaterial({map:asphaltTex, roughness:.92}));
-yard.rotation.x = -Math.PI/2; yard.position.set(-13,-.02,17); yard.receiveShadow = true; scene.add(yard);
+const yard = new THREE.Mesh(new THREE.PlaneGeometry(26,140), new THREE.MeshStandardMaterial({map:asphaltTex, roughness:.92}));
+yard.rotation.x = -Math.PI/2; yard.position.set(-13,-.02,-13); yard.receiveShadow = true; scene.add(yard);
 const lineMat = new THREE.MeshBasicMaterial({color:0xf0f0f0}), yellowLine = new THREE.MeshBasicMaterial({color:0xf2c200});
-for (let z=-22; z<56; z+=4){ const l = new THREE.Mesh(new THREE.PlaneGeometry(.14,2), lineMat); l.rotation.x = -Math.PI/2; l.position.set(-11.9,-.01,z); scene.add(l); }
-{ const l = new THREE.Mesh(new THREE.PlaneGeometry(.16,80), yellowLine); l.rotation.x = -Math.PI/2; l.position.set(-5.3,-.01,17); scene.add(l); }
+
+{ const l = new THREE.Mesh(new THREE.PlaneGeometry(.16,140), yellowLine); l.rotation.x = -Math.PI/2; l.position.set(-5.3,-.01,-13); scene.add(l); }
 const fenceTex = ctex(128,128,(g,w,h)=>{ g.clearRect(0,0,w,h); g.strokeStyle='#9fb3a6'; g.lineWidth=3; for(let i=-h;i<w;i+=16){ g.beginPath(); g.moveTo(i,0); g.lineTo(i+h,h); g.stroke(); g.beginPath(); g.moveTo(i+h,0); g.lineTo(i,h); g.stroke(); } },[1,1]);
 function fence(x0,z0,x1,z1){
   const len = Math.hypot(x1-x0,z1-z0), ang = Math.atan2(z1-z0,x1-x0);
@@ -467,7 +468,7 @@ fence(-.6,-4,49,-4); fence(-.6,38,49,38);   // het vrachtwagenterrein is aan bei
 const leafMats = [M(0x3f7d2f,{flatShading:true,roughness:.9}), M(0x4f8f37,{flatShading:true,roughness:.9}), M(0x356b2a,{flatShading:true,roughness:.9})];
 for (let i=0;i<80;i++){
   const a = rand(0,Math.PI*2), r = rand(60,160), x = 8+Math.cos(a)*r, z = 17+Math.sin(a)*r;
-  if (x > -50 && x < 56 && z > -60 && z < 95) continue;
+  if (x > -50 && x < 56 && z > -100 && z < 95) continue;
   const s = rand(.9,1.8);
   const t = mcyl(.22*s, 3*s, 7, M(0x6b4a2b)); t.position.set(x,1.5*s,z);
   const lm = pick(leafMats);
@@ -614,7 +615,7 @@ function buildBay(b){
 }
 // ---------- roldeur met knop ----------
 function buildDock(pl){
-  const d = {id:docks.length+1, plot:pl.id, z0:pl.dock.z0, z1:pl.dock.z1, zc:(pl.dock.z0+pl.dock.z1)/2, open:0, target:0, truck:null};
+  const d = {id:docks.length+1, name:'Dock ' + (docks.length+1), plot:pl.id, z0:pl.dock.z0, z1:pl.dock.z1, zc:(pl.dock.z0+pl.dock.z1)/2, open:0, target:0, truck:null};
   const w = d.z1-d.z0;
   for (const z of [d.z0-.15, d.z1+.15]) solid(.45,DOOR_H,.3,stripeMat,.05,DOOR_H/2,z);
   rbox(.7,.7,w+.6,.3,M(0x7a8594,{metalness:.6,roughness:.35}),0,DOOR_H+.35,d.zc);
@@ -856,7 +857,10 @@ const KINDS = ['dozen','dozen','dozen','folie','folie','bakken','bakken','gitter
 const FORK_TOP = .144;
 function woodPallet(body, grp){
   world.createCollider(RAPIER.ColliderDesc.cuboid(.6,.011,.5).setTranslation(0,.133,0).setMass(13).setFriction(.65).setRestitution(0), body);
-  for (const sz of [-.45,0,.45]) world.createCollider(RAPIER.ColliderDesc.cuboid(.6,.061,.05).setTranslation(0,.061,sz).setMass(4).setFriction(.65).setRestitution(0), body);
+  for (const sz of [-.45,0,.45]){
+    for (const sx of [-.53,0,.53]) world.createCollider(RAPIER.ColliderDesc.cuboid(.07,.05,.05).setTranslation(sx,.072,sz).setMass(1.2).setFriction(.65).setRestitution(0), body);
+    world.createCollider(RAPIER.ColliderDesc.cuboid(.6,.011,.05).setTranslation(0,.011,sz).setMass(.8).setFriction(.65).setRestitution(0), body);
+  }
   for (let i=0;i<7;i++) mbox(.135,.022,1.0,palWood,-.53+i*.1767,.133,0,grp);
   for (const sz of [-.45,0,.45]){ for (const sx of [-.53,0,.53]) rbox(.14,.1,.1,.01,palDark,sx,.072,sz,grp); mbox(1.2,.02,.1,palWood,0,.011,sz,grp); mbox(1.2,.02,.1,palWood,0,.112,sz,grp); }
 }
@@ -1145,7 +1149,24 @@ const TTYPES = {
   mega:    {name:'Mega trailer',     len:15.9, w:2.55, bedH:1.2, roof:2.7,  cabLen:3.0, cabH:3.3,  wr:.5,  rear:[1.5,2.8,4.1],  front:[14.9,18.0], slots:8, fee:240},
 };
 const CABCOLS = [0xd63a2f, 0x2f6fd6, 0xf2f2f2, 0x2e9a4a, 0xf59a0a, 0x262626];
-const ROAD_X = -16, OPEN_EDGE = -5.3, ROAD_START = -45, ROAD_END = 85;
+const ROAD_X = -16, OPEN_EDGE = -5.3, ROAD_START = -78, ROAD_END = 85, QUEUE_HEAD = -6, QUEUE_MAX = 3;
+// leveranciers (ontvangst) rijden over de oostelijke strook naar de roldeur,
+// klanten (verzending) over de westelijke strook naar hun eigen verzendplek: ze zitten elkaar nooit in de weg
+const LANE_IN = -14.6, LANE_OUT = -19.6, SHIP_X = -23.1;
+const SHIPS = [{id:'S', name:'Shipping bay', ship:true, zc:12, truck:null}];
+const stations = () => docks.concat(SHIPS);
+let queueSeq = 1;
+// wachtende vrachtwagens staan netjes achter elkaar op de weg voor de poort
+const truckQueue = lane => trucks.filter(T => T.state === 'queue' && T.lane === lane).sort((a,b) => a.qn - b.qn);
+function queueStop(T){
+  let z = QUEUE_HEAD;
+  for (const O of trucks.filter(o => o.lane === T.lane && (o.state === 'queue' || (o.state === 'arriving' && o.s < QUEUE_HEAD))).sort((a,b) => b.s - a.s)){
+    const s = z - (O.tt.len + .25 + O.tt.cabLen);
+    if (O === T) return s;
+    z = s - 2.5;
+  }
+  return z - (T.tt.len + .25 + T.tt.cabLen);
+}
 const trucks = [];
 let truckSeq = 1;
 const tDark = M(0x1c1d20,{roughness:.6,metalness:.4}), tChrome = M(0xe6e9ee,{metalness:1,roughness:.12,envMapIntensity:1.4});
@@ -1163,20 +1184,22 @@ function curtainTex(name, colA, colB){
 }
 // de route: rijden over de weg (x = ROAD_X), naar de dock toe insturen, stoppen, weer uitsturen en doorrijden
 function truckPose(T){
-  const tt = T.tt, L = tt.len + .25 + tt.cabLen, parkX = OPEN_EDGE - tt.w/2;
-  const stopZ = T.dock.zc - tt.len/2;              // achterkant (origin) als de laadvloer voor de deur staat
-  let x = ROAD_X, dx = 0;
+  const tt = T.tt, L = tt.len + .25 + tt.cabLen, lane = T.lane ?? LANE_IN;
+  if (!T.dock) return {x:lane, z:T.s, yaw:-Math.PI/2, stopZ:queueStop(T), L};   // in de wachtrij: gewoon op de weg
+  const parkX = T.dock.ship ? SHIP_X : OPEN_EDGE - tt.w/2;
+  const stopZ = T.dock.zc - tt.len/2;              // achterkant (origin) als de laadvloer naast de plek staat
+  let x = lane, dx = 0;
   const sm = t => t*t*(3-2*t);
-  if (T.state !== 'leaving'){ const u = clamp((T.s - (stopZ - 16))/14, 0, 1); x = ROAD_X + (parkX - ROAD_X)*sm(u); dx = (parkX - ROAD_X)*6*u*(1-u)/14; }
-  else { const u = clamp((T.s - stopZ)/16, 0, 1); x = parkX + (ROAD_X - parkX)*sm(u); dx = (ROAD_X - parkX)*6*u*(1-u)/16; }
+  if (T.state !== 'leaving'){ const u = clamp((T.s - (stopZ - 16))/14, 0, 1); x = lane + (parkX - lane)*sm(u); dx = (parkX - lane)*6*u*(1-u)/14; }
+  else { const u = clamp((T.s - stopZ)/16, 0, 1); x = parkX + (lane - parkX)*sm(u); dx = (lane - parkX)*6*u*(1-u)/16; }
   const yaw = Math.atan2(-1, dx);                  // rijrichting (dx, 1): lokale +x wijst naar voren
   return {x, z:T.s, yaw, stopZ, L};
 }
-function makeTruck(typeId, dock, colIdx, id, label, labelCol){
+function makeTruck(typeId, dock, colIdx, id, label, labelCol, lane){
   const tt = TTYPES[typeId];
-  const T = {id: id || truckSeq++, typeId, tt, dock, s:ROAD_START, state:'arriving', colIdx, job:null, readyT:0, emptyT:0, waitT:0, label, labelCol};
+  const T = {id: id || truckSeq++, typeId, tt, dock, s:ROAD_START, state:dock ? 'arriving' : 'queue', qn:queueSeq++, lane: lane ?? (dock && dock.ship ? LANE_OUT : LANE_IN), colIdx, job:null, readyT:0, emptyT:0, waitT:0, label, labelCol};
   if (T.id >= truckSeq) truckSeq = T.id + 1;
-  T.body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(ROAD_X,0,ROAD_START));
+  T.body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(lane ?? LANE_IN,0,ROAD_START));
   const L = tt.len, W = tt.w, BH = tt.bedH, RH = tt.roof;
   const c = (hx,hy,hz,x,y,z) => world.createCollider(RAPIER.ColliderDesc.cuboid(hx,hy,hz).setTranslation(x,y,z).setFriction(.7).setRestitution(0), T.body);
   c(L/2,.06,W/2, L/2,BH-.06,0);
@@ -1191,7 +1214,7 @@ function makeTruck(typeId, dock, colIdx, id, label, labelCol){
   T.g = new THREE.Group(); scene.add(T.g);
   buildTruckVisual(T);
   placeTruck(T);
-  trucks.push(T); dock.truck = T;
+  trucks.push(T); if (dock) dock.truck = T;
   return T;
 }
 function placeTruck(T){
@@ -1269,6 +1292,22 @@ function pathBlocked(T){
   for (const Q of pallets){ const t = Q.body.translation(); if (t.y < .6 && onPath(t.x, t.z, .6)) return 'a pallet'; }
   for (const O of trucks) if (O !== T && O.s > T.s && O.s - T.s < L + 9 && Math.abs(O.pose.x - T.pose.x) < 2.6) return 'another truck';
   return null;
+}
+
+// ---------- belijning: twee stroken, verzendplek en ontvangst ----------
+{
+  const mk = (w, d, x, z, mat) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat); m.rotation.x = -Math.PI/2; m.position.set(x, -.008, z); scene.add(m); return m; };
+  const white = new THREE.MeshBasicMaterial({color:0xf0f0f0});
+  for (let z = -82; z < 56; z += 4) mk(.14, 2, (LANE_IN + LANE_OUT)/2, z, white);
+  const sh = SHIPS[0];
+  const tex = ctex(256, 1024, (g, w, h) => {
+    g.fillStyle = 'rgba(46,160,84,.35)'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#f2f2f2'; g.lineWidth = 10; g.strokeRect(6, 6, w-12, h-12);
+    g.save(); g.translate(w/2, h/2); g.rotate(-Math.PI/2); textOn(g, 'SHIPPING', 0, -38, 92, '#fff'); textOn(g, 'customer trucks', 0, 50, 50, '#e9ffe0', 800); g.restore();
+  });
+  const m = mk(3.2, 21, SHIP_X, sh.zc + 2.4, new THREE.MeshBasicMaterial({map:tex, transparent:true})); m.rotation.z = Math.PI;
+  const tex2 = ctex(512, 128, (g, w, h) => { g.clearRect(0, 0, w, h); textOn(g, 'RECEIVING', w/2, h/2, 84, 'rgba(255,255,255,.85)'); });
+  const r = mk(4.6, 1.15, -3.0, -1.6, new THREE.MeshBasicMaterial({map:tex2, transparent:true})); r.rotation.z = Math.PI/2;
 }
 // =====================================================================
 //  MENSEN: spelers (te voet of in een heftruck)
@@ -1953,7 +1992,12 @@ const itemsText = items => items.map(o => `${o.n}× ${prodById(o.prod).icon} ${p
 const nid = () => company.nextId++;
 
 // ---------- markt ----------
-function initMarket(){ company.market = {}; for (const p of PRODUCTS) company.market[p.id] = {b:rand(.85,1.15), s:rand(.85,1.15), h:[]}; marketStep(true); }
+function initMarket(){ company.market = {}; for (const p of PRODUCTS) company.market[p.id] = {b:rand(.85,1.15), s:rand(.85,1.15), h:[], avail:4 + Math.floor(Math.random()*5)}; marketStep(true); }
+// leveranciers hebben maar een beperkte voorraad; die vult langzaam weer aan
+const AVAIL_MAX = 10;
+const availOf = id => { const m = company.market[id]; if (m.avail === undefined) m.avail = 6; return m.avail; };
+const maxIncoming = () => Math.max(1, docks.length) + 1;
+const incomingCount = () => company.jobs.filter(j => j.kind === 'in').length;
 const buyPrice = id => Math.round(prodById(id).value * company.market[id].b);
 const sellPrice = id => Math.round(prodById(id).value * 1.55 * company.market[id].s);
 function marketStep(first){
@@ -1962,6 +2006,7 @@ function marketStep(first){
     const m = company.market[p.id];
     if (!first){ m.b = clamp(m.b + (1 - m.b)*.07 + gauss()*.07, .7, 1.35); m.s = clamp(m.s + (1 - m.s)*.07 + gauss()*.07, .72, 1.35); }
     m.h.push([buyPrice(p.id), sellPrice(p.id)]); if (m.h.length > 40) m.h.shift();
+    if (!first && availOf(p.id) < AVAIL_MAX && Math.random() < .3) m.avail++;
   }
 }
 // ---------- inkoop ----------
@@ -1970,7 +2015,9 @@ function placeOrder(prod, n, truck, express){
   const cost = orderCost(prod, n, truck, express);
   if (cash() < cost) return 'Not enough money';
   if (n > TTYPES[truck].slots) return 'That truck is too small';
-  spend(cost);
+  if (incomingCount() >= maxIncoming()) return `Already ${incomingCount()} deliveries on the way — wait until a truck has arrived`;
+  if (n > availOf(prod)) return `${prodById(prod).supplier} only has ${availOf(prod)} pallet${availOf(prod)===1?'':'s'} available right now`;
+  spend(cost); company.market[prod].avail -= n;
   company.jobs.push({id:nid(), kind:'in', prod, n, truck, express, state:'queued', readyAt:elapsed + (express ? 6 : rand(25,50)), label:prodById(prod).supplier, col:prodById(prod).col});
   notify(null,'toast',`🛒 Ordered ${n}× ${prodById(prod).icon} ${prodById(prod).name} for €${cost.toLocaleString('en-US')}${express ? ' (express)' : ''}`,'#9dd7ff');
   return null;
@@ -2017,41 +2064,50 @@ function economyStep(h){
   if (company.autoAccept) for (const o of company.offers.slice()){
     const st = stockCounts(); if (o.items.every(it => (st[it.prod]||0) >= it.n)) acceptOffer(o.id);
   }
-  // vrachtwagens naar vrije docks sturen (spoed eerst)
-  for (const d of docks){
-    if (d.truck) continue;
-    const q = company.jobs.filter(j => j.state === 'queued' && j.readyAt <= elapsed).sort((a,b) => (b.rush?1:0) - (a.rush?1:0) || a.readyAt - b.readyAt)[0];
-    if (!q) break;
+  // klaarstaande vrachtwagens rijden voor en wachten netjes achter elkaar voor de poort (spoed eerst)
+  for (const q of company.jobs.filter(j => j.state === 'queued' && j.readyAt <= elapsed).sort((a,b) => (b.rush?1:0) - (a.rush?1:0) || a.readyAt - b.readyAt)){
+    const lane = q.kind === 'out' ? LANE_OUT : LANE_IN;
+    if (truckQueue(lane).length >= QUEUE_MAX) continue;
     q.state = 'truck';
-    const T = makeTruck(q.truck, d, Math.floor(Math.random()*CABCOLS.length), 0, q.label, q.col);
+    const T = makeTruck(q.truck, null, Math.floor(Math.random()*CABCOLS.length), 0, q.label, q.col, lane);
     T.job = q;
+  }
+  // plek vrij? leveranciers naar een roldeur, klanten naar de verzendplek
+  for (const d of stations()){
+    if (d.truck) continue;
+    const T = truckQueue(d.ship ? LANE_OUT : LANE_IN)[0]; if (!T) continue;
+    T.dock = d; d.truck = T; T.state = 'arriving';
+    notify(null,'toast',`🚚 ${T.label} drives to the ${d.name.toLowerCase()}`,'#9dd7ff');
   }
 }
 // ---------- vrachtwagens laten rijden, lossen, laden ----------
 function trucksStep(h){
   for (const T of trucks.slice()){
-    const p = T.pose || truckPose(T), job = T.job, tt = T.tt;
-    if (T.state === 'arriving' || T.state === 'leaving'){
+    const p = truckPose(T), job = T.job, tt = T.tt;
+    if (T.state === 'arriving' || T.state === 'leaving' || T.state === 'queue'){
       const why = pathBlocked(T);
       T.blocked = why;
       if (why){ T.v = 0; T.waitT += h; }
       else {
-        const target = T.state === 'arriving' ? clamp((p.stopZ - T.s)*.9, .8, 8) : 8;
+        const target = T.state === 'leaving' ? 8 : clamp((p.stopZ - T.s)*.9, T.state === 'queue' ? 0 : .8, 8);
         T.v = (T.v || 0) + clamp(target - (T.v || 0), -6*h, 2.5*h);
         T.s += T.v*h;
       }
+      if (T.state === 'queue' && T.s >= p.stopZ){ T.s = p.stopZ; T.v = 0; }
       if (T.state === 'arriving' && T.s >= p.stopZ){
         T.s = p.stopZ; T.v = 0; T.state = 'parked';
         if (job.kind === 'in'){
           for (let i=0;i<job.n;i++){ const w = bedSlotWorld(T, Math.round((i+.5)*tt.slots/job.n - .5)); hostSpawn({x:w.x, y:w.y, z:w.z, yaw:0, prod:job.prod}); }
           company.jobs = company.jobs.filter(j => j !== job);
-          notify(null,'toast',`📥 Dock ${T.dock.id}: ${job.n}× ${prodById(job.prod).name} arrived — unload the ${tt.name.toLowerCase()}`,'#9dff7a');
-        } else notify(null,'toast',`📤 Dock ${T.dock.id}: ${job.label} wants ${itemsText(job.items)}`,'#ffd27a');
+          notify(null,'toast',`📥 ${T.dock.name}: ${job.n}× ${prodById(job.prod).name} arrived — unload the ${tt.name.toLowerCase()}`,'#9dff7a');
+        } else notify(null,'toast',`📤 ${T.dock.name}: ${job.label} wants ${itemsText(job.items)}`,'#ffd27a');
       }
+      // weggereden van de deur: de volgende vrachtwagen mag al komen
+      if (T.state === 'leaving' && T.dock && T.dock.truck === T && T.s > p.stopZ + 8) T.dock.truck = null;
       if (T.state === 'leaving' && T.s > ROAD_END){ removeTruck(T); continue; }
     } else if (T.state === 'parked'){
       if (job.kind === 'in'){
-        if (!bedPallets(T).length){ T.emptyT += h; if (T.emptyT > 2){ T.state = 'leaving'; notify(null,'toast',`Dock ${T.dock.id}: truck unloaded`,'#9dff7a'); } } else T.emptyT = 0;
+        if (!bedPallets(T).length){ T.emptyT += h; if (T.emptyT > 2){ T.state = 'leaving'; notify(null,'toast',`${T.dock.name}: truck unloaded`,'#9dff7a'); } } else T.emptyT = 0;
       } else {
         const st = loadStatus(T); job.have = st.have; job.wrong = st.wrong;
         if (st.complete){ T.readyT += h; if (T.readyT > 1.5) completeOut(T, st.list); } else T.readyT = 0;
@@ -2271,7 +2327,7 @@ const fleetList = () => forklifts.map(F => ({id:F.id, model:F.model.id, home:F.h
 function companyNet(){ const c = Object.assign({}, company); delete c.stock; delete c.fleet; return c; }
 function sendCompany(){ if (NET.mode === 'host') netSend({t:'co', co:companyNet()}); }
 function jobLite(j){ return j ? {id:j.id, kind:j.kind, prod:j.prod, n:j.n, items:j.items, due:j.due, rush:j.rush, label:j.label, have:j.have, wrong:j.wrong} : null; }
-function truckInfo(T){ return [T.id, T.typeId, docks.indexOf(T.dock), r3(T.s), T.state, T.label, T.labelCol, T.colIdx, jobLite(T.job), T.blocked || '']; }
+function truckInfo(T){ return [T.lane, T.id, T.typeId, stations().indexOf(T.dock), r3(T.s), T.state, T.label, T.labelCol, T.colIdx, jobLite(T.job), T.blocked || '']; }
 function palletFull(P){ return {spec:P.spec, tr:trOf(P.body), bx:P.boxes.map(b => trOf(b.body)), fl:P.boxes.map(b => b.fallen?1:0), br:P.boxes.map(b => b.broken?1:0), strapped:P.strapped, stored:P.stored, tipped:P.tipped}; }
 function fullState(){
   return {co:companyNet(), elapsed, plots:company.plots, bays:company.bays, spots:company.spots, fleet:fleetList(), players:playerList(),
@@ -2396,11 +2452,12 @@ function syncFleet(list){
   }
 }
 function syncTrucks(list){
-  for (const T of trucks.slice()) if (!list.some(i => i[0] === T.id)) removeTruck(T);
-  for (const [id, type, di, s, st, label, lcol, col, job, blocked] of list){
-    const d = docks[di]; if (!d) continue;
+  for (const T of trucks.slice()) if (!list.some(i => i[1] === T.id)) removeTruck(T);
+  for (const [lane, id, type, di, s, st, label, lcol, col, job, blocked] of list){
+    const d = di >= 0 ? stations()[di] || null : null;
     let T = trucks.find(t => t.id === id);
-    if (!T){ if (d.truck) removeTruck(d.truck); T = makeTruck(type, d, col, id, label, lcol); T.s = s; }
+    if (!T){ T = makeTruck(type, d, col, id, label, lcol, lane); T.s = s; }
+    else if (T.dock !== d){ if (T.dock && T.dock.truck === T) T.dock.truck = null; T.dock = d; if (d) d.truck = T; }
     T.ts = s; T.state = st; T.job = job; T.blocked = blocked || null;
   }
 }
@@ -2760,6 +2817,12 @@ function pressAction(code){
       if (!d) toast('No roller door nearby', '#ffcf5a');
       else if (NET.mode === 'client') netSend({t:'cmd', c:'door', d:docks.indexOf(d)}); else toggleDoor(d);
     }
+    else if (is('volgen')){
+      const T = trackCandidate();
+      if (TRACK && (!T || T.id === TRACK)){ TRACK = 0; toast('Tracking off', '#9dd7ff'); }
+      else if (T){ TRACK = T.id; toast(`📍 Tracking the products for ${T.label} — follow the green light beams`, '#9dff7a'); }
+      else toast('Walk or drive up to a customer truck at the shipping bay first', '#ffcf5a');
+    }
     else if (is('terugzetten') && MF){ if (NET.mode === 'client') netSend({t:'cmd', c:'reset'}); else resetForklift(MF); }
     else if (is('geluid')) muted = !muted;
   } else if (state === 'pause' && (code === 'Escape' || is('pauze'))) resume();
@@ -2968,6 +3031,30 @@ function pcAction(a, g, pid){
     if (cash() < SPOT_PRICE) return 'Not enough money';
     spend(SPOT_PRICE); company.spots.push(ns); rebuildHall(); notify(null,'sfx','buy'); return null;
   }
+  if (a === 'bayMove'){
+    const b = company.bays.find(b => b.p === g.p && b.gx === g.gx && b.gz === g.gz); if (!b) return null;
+    const r = bayRect(b), to = g.to || {};
+    if (pallets.some(P => { const t = P.body.translation(); return t.x > r.x0-.2 && t.x < r.x1+.2 && t.z > r.z0-.4 && t.z < r.z1+.4 && t.y > .5; })) return 'Take the pallets out of that rack first';
+    const pl = PLOTS.find(p => p.id === to.p); if (!pl || !company.plots.includes(pl.id)) return 'You do not own that land';
+    if (!(to.gx >= 0 && to.gx < GRID_NX && to.gz >= 0 && to.gz < GRID_NZ)) return null;
+    const why = cellBlocked(pl, to.gx, to.gz); if (why) return `Keep that spot free (${why})`;
+    if (company.bays.some(o => o !== b && o.p === pl.id && o.gx === to.gx && o.gz === to.gz)) return 'There is already a rack there';
+    if (somethingIn(bayRect({p:pl.id, gx:to.gx, gz:to.gz, face:b.face}))) return 'Clear that spot first (pallet, forklift or person in the way)';
+    b.p = pl.id; b.gx = to.gx; b.gz = to.gz; rebuildHall(); notify(null,'sfx','buy'); return null;
+  }
+  if (a === 'spotMove'){
+    const sp = company.spots.find(o => o.id === g.id), to = g.to || {}; if (!sp) return null;
+    const pl = PLOTS.find(p => p.id === to.p); if (!pl || !company.plots.includes(pl.id)) return 'You do not own that land';
+    if (!(to.gx >= 0 && to.gx < GRID_NX && to.gz >= 0 && to.gz + SPOT_LEN <= GRID_NZ)) return 'A parking spot needs 3 free squares in a row (top to bottom)';
+    for (let k=0;k<SPOT_LEN;k++){
+      const why = cellBlocked(pl, to.gx, to.gz+k), own = spotAt(pl.id, to.gx, to.gz+k);
+      if (why && !(why === 'parking' && own && own.id === sp.id)) return `Keep that spot free (${why})`;
+      if (company.bays.some(b => b.p === pl.id && b.gx === to.gx && b.gz === to.gz+k)) return 'There is a rack in the way';
+    }
+    const w = spotWorld({id:sp.id, p:pl.id, gx:to.gx, gz:to.gz, face:sp.face});
+    if (somethingIn({x0:w.x0, x1:w.x1, z0:w.z0, z1:w.z1}, .1)) return 'Clear that spot first (pallet, forklift or person in the way)';
+    sp.p = pl.id; sp.gx = to.gx; sp.gz = to.gz; rebuildHall(); notify(null,'sfx','buy'); return null;
+  }
   if (a === 'spotRot' || a === 'spotDel'){
     const i = company.spots.findIndex(sp => sp.id === g.id); if (i < 0) return null;
     if (a === 'spotRot'){ company.spots[i].face = -company.spots[i].face; rebuildHall(); return null; }
@@ -3038,21 +3125,21 @@ function renderPC(){
       ${NET.mode === 'host' ? `<div class="muted" style="text-align:left">Join code: <b style="color:#ffe14d;font-size:20px;letter-spacing:3px">${NET.code}</b><br>Every new colleague brings ${eur(JOIN_BONUS)} start money.</div>` : NET.mode === 'solo' ? `<div class="muted" style="text-align:left">Play together: main menu → Online. Every new colleague brings ${eur(JOIN_BONUS)} start money.</div>` : ''}
       <h3 style="margin-top:18px">How it works</h3><div class="muted" style="text-align:left;margin:0">1. Buy racks in the <b>Warehouse plan</b>.<br>2. Buy goods cheap on the <b>Market</b> — a truck delivers them.<br>3. Unload and store them in your racks.<br>4. Accept customer <b>Orders</b> when prices are high and load their truck.<br>Prices move all the time: buy low, store, sell high. ⚡ Rush orders pay extra but are in a hurry.</div></div></div>`;
   } else if (pcTab === 'market'){
-    const tt = TTYPES[pcForm.truck]; pcForm.n = clamp(pcForm.n, 1, tt.slots);
+    const tt = TTYPES[pcForm.truck], av = availOf(pcForm.prod), inc = incomingCount(), full = inc >= maxIncoming(); pcForm.n = clamp(pcForm.n, 1, Math.max(1, Math.min(tt.slots, av)));
     h += `<div class="steps"><div><b>1</b> Pick a product (cheap = ▼)</div><div><b>2</b> Order it below</div><div><b>3</b> The supplier truck parks at your roller door</div><div><b>4</b> Unload it and store the pallets in your racks</div><div><b>5</b> Sell them later via Orders when the price is high</div></div>`;
     const cost = orderCost(pcForm.prod, pcForm.n, pcForm.truck, pcForm.express);
     h += `<div class="pcbox" style="margin-bottom:12px"><h3>Order ${prodById(pcForm.prod).icon} ${prodById(pcForm.prod).name} from ${prodById(pcForm.prod).supplier}</h3>
-      <div class="formrow"><label>Pallets <input type="number" id="fN" min="1" max="${tt.slots}" value="${pcForm.n}" class="num"></label>
+      <div class="formrow"><label>Pallets <input type="number" id="fN" min="1" max="${Math.max(1, Math.min(tt.slots, av))}" value="${pcForm.n}" class="num"> <span class="sub">(${av} available)</span></label>
       <label>Truck <select id="fT">${Object.entries(TTYPES).map(([k,t]) => `<option value="${k}" ${k===pcForm.truck?'selected':''}>${t.name} — ${t.slots} pallets — ${eur(t.fee)}</option>`).join('')}</select></label>
       <label class="chk"><input type="checkbox" id="fX" ${pcForm.express?'checked':''}> ⚡ Express (+€150, arrives right away)</label></div>
-      <div style="display:flex;align-items:center;gap:14px;margin-top:8px"><div class="big">${eur(cost)}</div><button class="btn primary" id="fGo" style="width:auto;margin:0;padding:10px 26px" ${cost > company.cash ? 'disabled' : ''}>🛒 Place order</button></div>
+      <div style="display:flex;align-items:center;gap:14px;margin-top:8px"><div class="big">${eur(cost)}</div><button class="btn primary" id="fGo" style="width:auto;margin:0;padding:10px 26px" ${cost > company.cash || full || av < 1 ? 'disabled' : ''}>🛒 Place order</button><span class="sub" style="color:${full ? '#ff6b6b' : '#8fa0b3'}">Deliveries on the way: ${inc} / ${maxIncoming()}${full ? ' — wait until a truck has arrived' : ''}${av < 1 ? ' · sold out, check back later' : ''}</span></div>
       <div class="muted" style="text-align:left">Click a product in the list below to order something else. Goods you already own never cost money again — even if they fall.</div></div>`;
-    h += `<table class="pct"><tr><th>Product</th><th>Buy</th><th>Sell</th><th>Trend (buy / sell)</th><th>In stock</th></tr>` + PRODUCTS.map(p => { const m = company.market[p.id];
-      return `<tr class="${pcForm.prod === p.id ? 'sel' : ''}" data-prod="${p.id}"><td>${p.icon} ${p.name}<div class="sub">${p.supplier}</div></td><td>${eur(buyPrice(p.id))} ${trend(m.h,0)}</td><td style="color:#9dff7a">${eur(sellPrice(p.id))} ${trend(m.h,1)}</td><td>${spark(m.h,0,'#9ed3ff')} ${spark(m.h,1,'#9dff7a')}</td><td>${Math.max(0, st[p.id]||0)}</td></tr>`; }).join('') + `</table>`;
+    h += `<table class="pct"><tr><th>Product</th><th>Buy</th><th>Sell</th><th>Trend (buy / sell)</th><th>Available</th><th>In stock</th></tr>` + PRODUCTS.map(p => { const m = company.market[p.id];
+      return `<tr class="${pcForm.prod === p.id ? 'sel' : ''}" data-prod="${p.id}"><td>${p.icon} ${p.name}<div class="sub">${p.supplier}</div></td><td>${eur(buyPrice(p.id))} ${trend(m.h,0)}</td><td style="color:#9dff7a">${eur(sellPrice(p.id))} ${trend(m.h,1)}</td><td>${spark(m.h,0,'#9ed3ff')} ${spark(m.h,1,'#9dff7a')}</td><td style="color:${availOf(p.id) ? '#dfe6ee' : '#ff6b6b'}">${availOf(p.id) || 'sold out'}</td><td>${Math.max(0, st[p.id]||0)}</td></tr>`; }).join('') + `</table>`;
     const inb = company.jobs.filter(j => j.kind === 'in');
-    if (inb.length) h += `<div class="pcbox" style="margin-top:12px"><h3>Incoming deliveries</h3>${inb.map(j => `<div>📥 ${j.n}× ${prodById(j.prod).icon} ${prodById(j.prod).name} · ${TTYPES[j.truck].name} · ${j.state === 'truck' ? 'truck on its way' : j.readyAt > elapsed ? `ready in ${fmtT(j.readyAt - elapsed)}` : 'waiting for a free dock'}</div>`).join('')}</div>`;
+    if (inb.length) h += `<div class="pcbox" style="margin-top:12px"><h3>Incoming deliveries</h3>${inb.map(j => `<div>📥 ${j.n}× ${prodById(j.prod).icon} ${prodById(j.prod).name} · ${TTYPES[j.truck].name} · ${j.state === 'truck' ? (trucks.some(T => T.job === j && T.state === 'queue') ? 'waiting at the gate' : 'truck on its way') : j.readyAt > elapsed ? `ready in ${fmtT(j.readyAt - elapsed)}` : 'waiting for a free dock'}</div>`).join('')}</div>`;
   } else if (pcTab === 'orders'){
-    h += `<div class="steps"><div><b>1</b> A customer sends an order</div><div><b>2</b> You accept it here</div><div><b>3</b> Their truck parks at a roller door</div><div><b>4</b> Drive the pallets onto the truck</div><div><b>5</b> Truck leaves = you get paid 💰</div></div>`;
+    h += `<div class="steps"><div><b>1</b> A customer sends an order</div><div><b>2</b> You accept it here</div><div><b>3</b> Their truck parks at the green SHIPPING bay (west side of the yard)</div><div><b>4</b> Drive the pallets onto the truck</div><div><b>5</b> Truck leaves = you get paid 💰</div></div>`;
     h += `<label class="chk"><input type="checkbox" id="pcAuto" ${company.autoAccept?'checked':''}> Auto-accept orders when the goods are in stock</label>`;
     if (NET.mode !== 'client') h += `<div class="sub" style="margin-bottom:6px">Next order in about ${fmtT(offerT)} · busier when more players are online (${players.length} now)</div>`;
     h += `<h3>New orders — choose which ones you want</h3>` + (company.offers.length ? company.offers.map(o => { const c = custById(o.cust), tot = o.items.reduce((a,b) => a + b.price*b.n, 0);
@@ -3060,7 +3147,7 @@ function renderPC(){
         <div style="text-align:right"><div class="big" style="color:#9dff7a">${eur(tot)}</div><button class="btn primary sm" data-acc="${o.id}">Accept</button><button class="btn sm" data-dec="${o.id}">Decline</button></div></div></div>`; }).join('') : '<div class="muted" style="text-align:left">No new orders right now — they come in every half minute or so. More customers = more orders.</div>');
     const outs = company.jobs.filter(j => j.kind === 'out');
     h += `<h3 style="margin-top:16px">Accepted — load these trucks</h3>` + (outs.length ? outs.map(j => { const T = trucks.find(t => t.job && t.job.id === j.id), left = j.due - elapsed;
-      return `<div class="pcbox"><b>${j.rush ? '⚡ ' : ''}${j.label}</b> · ${itemsText(j.items)}<br><span class="sub">${!T ? (j.readyAt > elapsed ? `truck leaves in ${fmtT(j.readyAt - elapsed)}` : 'waiting for a free dock') : T.state === 'parked' ? `at dock ${T.dock.id} — load it!` : 'truck on its way'} · <span style="color:${left < 60 ? '#ff6b6b' : '#ffd84d'}">${left > 0 ? `leaves in ${fmtT(left)} — missing pallets cost a ${Math.round(MISSING_FEE*100)}% fee` : 'leaving now'}</span></span></div>`; }).join('') : '<div class="muted" style="text-align:left">None.</div>');
+      return `<div class="pcbox"><b>${j.rush ? '⚡ ' : ''}${j.label}</b> · ${itemsText(j.items)}<br><span class="sub">${!T ? (j.readyAt > elapsed ? `truck leaves in ${fmtT(j.readyAt - elapsed)}` : 'waiting for a free dock') : T.state === 'parked' ? `at the ${T.dock.name.toLowerCase()} — load it!` : T.state === 'queue' ? 'waiting at the gate for the shipping bay' : 'truck on its way'} · <span style="color:${left < 60 ? '#ff6b6b' : '#ffd84d'}">${left > 0 ? `leaves in ${fmtT(left)} — missing pallets cost a ${Math.round(MISSING_FEE*100)}% fee` : 'leaving now'}</span></span></div>`; }).join('') : '<div class="muted" style="text-align:left">None.</div>');
   } else if (pcTab === 'customers'){
     h += `<div class="gcards">` + CUSTOMERS.map(c => { const own = company.customers.includes(c.id);
       return `<div class="gcard ${own?'sel':''}"><div class="sw" style="background:linear-gradient(135deg,${c.col},#1b222e)">${TTYPES[c.truck].name.toUpperCase()}</div><h3>${c.name}</h3>
@@ -3083,7 +3170,7 @@ function renderPC(){
       <span class="sub" style="margin-left:10px">Scroll = zoom · drag = move the map</span></div>
       <div style="text-align:center"><canvas id="plan" width="900" height="560" style="max-width:100%;border-radius:12px;cursor:crosshair"></canvas>
       <div id="planInfo" class="planinfo">Move the mouse over your hall.</div>
-      <div class="muted" style="margin-top:4px">Choose what to place above, then click an empty square. Click something you placed = turn it around · right-click = remove it (half your money back).<br>Racks: the <span style="color:#f07a1a">orange</span> side is where pallets go in. Parking spots charge the forklift battery. Leave at least 2 empty rows between racks so you can drive between them.</div></div>`;
+      <div class="muted" style="margin-top:4px">Choose what to place above, then click an empty square. Click something you placed to select it: then click an empty square to <b>move</b> it (free), or use Turn / Remove. Right-click = remove (half your money back).<br>Racks: the <span style="color:#f07a1a">orange</span> side is where pallets go in. Parking spots charge the forklift battery. Leave at least 2 empty rows between racks so you can drive between them.</div></div>`;
   }
   B.innerHTML = h;
   // knoppen koppelen
@@ -3112,7 +3199,7 @@ function pcTick(dt){
   if (pcTab === 'plan') drawPlan(); else renderPC();
 }
 // ---------- plattegrond ----------
-let PMODE = 'rack';
+let PMODE = 'rack', PSEL = null;   // PSEL = geselecteerd rek of parkeerplek om te verplaatsen
 const PV = {s:14, x:146, y:16, init:false}, PDRAG = {on:false, moved:0, lx:0, ly:0};
 function planFit(all){
   const cvp = $('plan'); if (!cvp) return;
@@ -3152,12 +3239,18 @@ function setupPlan(){
   cvp.onclick = async e => {
     if (PDRAG.moved > 6) return;   // dat was slepen, geen klik
     const hit = planHit(e); if (!hit) return;
-    if (hit.spot) doPC('spotRot', {id:hit.spot.id});
-    else if (hit.bay) doPC('bayRot', {p:hit.bay.p, gx:hit.bay.gx, gz:hit.bay.gz});
+    if (PSEL && hit.cell){
+      const sel = PSEL; PSEL = null;
+      if (sel.kind === 'bay') doPC('bayMove', {p:sel.p, gx:sel.gx, gz:sel.gz, to:{p:hit.pl.id, gx:hit.gx, gz:hit.gz}});
+      else doPC('spotMove', {id:sel.id, to:{p:hit.pl.id, gx:hit.gx, gz:Math.min(hit.gz, GRID_NZ - SPOT_LEN)}});
+    }
+    else if (hit.spot) PSEL = {kind:'spot', id:hit.spot.id};
+    else if (hit.bay) PSEL = {kind:'bay', p:hit.bay.p, gx:hit.bay.gx, gz:hit.bay.gz};
+    else if (PSEL){ PSEL = null; if (hit.blocked) toast(`You can't put it there: keep it free for ${BLOCKWHY[hit.blocked] || hit.blocked}`, '#ffcf5a'); }
     else if (hit.cell && PMODE === 'spot') doPC('spot', {p:hit.pl.id, gx:hit.gx, gz:Math.min(hit.gz, GRID_NZ - SPOT_LEN), face:hit.gz < GRID_NZ/2 ? 1 : -1});
     else if (hit.cell) doPC('bay', {p:hit.pl.id, gx:hit.gx, gz:hit.gz, face:hit.gz < GRID_NZ/2 ? 1 : -1});
     else if (hit.plot && plotBuyable(hit.plot)){ if (company.cash < hit.plot.price) toast(`Not enough money — you need ${eur(hit.plot.price)}`, '#ff6b6b'); else if (await ask(`Buy "${hit.plot.name}" for ${eur(hit.plot.price)}?`, 'Buy')) doPC('plot', {id:hit.plot.id}); }
-    pcHover = planHit(e); planInfoText();
+    pcHover = planHit(e); planInfoText(); drawPlan();
   };
   planInfoText(); drawPlan();
 }
@@ -3165,9 +3258,18 @@ const BLOCKWHY = {office:'the office and its door', parking:'forklift parking an
 function planInfoText(){
   const el = $('planInfo'); if (!el) return;
   const h = pcHover;
+  if (PSEL){
+    const what = PSEL.kind === 'bay' ? `rack ${bayCode(PSEL)}` : `parking spot P${spotNo(PSEL.id)}`;
+    el.innerHTML = `<span style="color:#ffe14d">✋ Selected ${what}</span> — click an empty square to move it there (free) <button class="btn sm" id="psTurn">↻ Turn</button><button class="btn sm" id="psDel">✖ Remove</button><button class="btn sm" id="psX">Cancel</button>`;
+    const sel = PSEL;
+    $('psTurn').onclick = () => { if (sel.kind === 'bay') doPC('bayRot', {p:sel.p, gx:sel.gx, gz:sel.gz}); else doPC('spotRot', {id:sel.id}); };
+    $('psDel').onclick = async () => { PSEL = null; if (sel.kind === 'bay'){ if (await ask(`Sell rack ${bayCode(sel)}? You get ${eur(BAY_PRICE*.5)} back.`, 'Sell')) doPC('baySell', {p:sel.p, gx:sel.gx, gz:sel.gz}); } else if (await ask(`Remove parking spot P${spotNo(sel.id)}? You get ${eur(SPOT_PRICE*.5)} back.`, 'Remove')) doPC('spotDel', {id:sel.id}); planInfoText(); };
+    $('psX').onclick = () => { PSEL = null; planInfoText(); drawPlan(); };
+    return;
+  }
   if (!h) el.innerHTML = 'Move the mouse over your hall.';
-  else if (h.bay) el.innerHTML = `<b>Rack ${bayCode(h.bay)}</b> — pallets go in from the <b style="color:#f07a1a">${h.bay.face < 0 ? 'top' : 'bottom'}</b> side (orange). Click = turn around · right-click = sell`;
-  else if (h.spot) el.innerHTML = `<b>Parking spot P${spotNo(h.spot.id)}</b> (charges the battery)${forklifts.some(F => F.home === h.spot.id) ? ' — home of a forklift' : ' — free'}. Click = turn around · right-click = remove`;
+  else if (h.bay) el.innerHTML = `<b>Rack ${bayCode(h.bay)}</b> — pallets go in from the <b style="color:#f07a1a">${h.bay.face < 0 ? 'top' : 'bottom'}</b> side (orange). Click = select (then move or turn it) · right-click = sell`;
+  else if (h.spot) el.innerHTML = `<b>Parking spot P${spotNo(h.spot.id)}</b> (charges the battery)${forklifts.some(F => F.home === h.spot.id) ? ' — home of a forklift' : ' — free'}. Click = select (then move or turn it) · right-click = remove`;
   else if (h.cell) el.innerHTML = PMODE === 'spot' ? `<b style="color:#9dff7a">Empty square</b> — click to place a parking spot with charger here (3 squares long) for ${eur(SPOT_PRICE)}` : `<b style="color:#9dff7a">Empty square ${bayCode({p:h.pl.id, gx:h.gx, gz:h.gz})}</b> — click to place a rack here for ${eur(BAY_PRICE)}`;
   else if (h.blocked) el.innerHTML = `<span style="color:#ffcf5a">You can't build here: keep it free for ${BLOCKWHY[h.blocked] || h.blocked}</span>`;
   else if (h.plot) el.innerHTML = plotBuyable(h.plot) ? `<b>${h.plot.name}</b> — click to buy this land for ${eur(h.plot.price)}` : `<b>${h.plot.name}</b> — buy the land next to it first`;
@@ -3229,7 +3331,12 @@ function drawPlan(){
     g.fillStyle = '#fff'; g.font = '800 .55px system-ui'; g.fillText(bayCode(b) + (PV.s > 22 ? (b.face < 0 ? '  ▲' : '  ▼') : ''), (r.x0+r.x1)/2, (r.z0+r.z1)/2);
   }
   // voorbeeld van het rek op het vakje waar je boven hangt
-  if (pcHover && pcHover.cell && PMODE === 'spot'){
+  if (PSEL){
+    g.strokeStyle = '#ffe14d'; g.lineWidth = .16;
+    if (PSEL.kind === 'bay'){ const b = company.bays.find(b => b.p === PSEL.p && b.gx === PSEL.gx && b.gz === PSEL.gz); if (b){ const r = bayRect(b); g.strokeRect(r.x0-.08, r.z0-.08, r.x1-r.x0+.16, r.z1-r.z0+.16); } else PSEL = null; }
+    else { const sp = spotById(PSEL.id); if (sp) g.strokeRect(sp.x0, sp.z0, BAY, SPOT_LEN*CELL_Z); else PSEL = null; }
+  }
+  if (pcHover && pcHover.cell && (PSEL ? PSEL.kind === 'spot' : PMODE === 'spot')){
     const gz = Math.min(pcHover.gz, GRID_NZ - SPOT_LEN), w = spotWorld({id:0, p:pcHover.pl.id, gx:pcHover.gx, gz, face:1});
     g.globalAlpha = .5; g.fillStyle = '#2860dc'; g.fillRect(w.x0+.08, w.z0+.08, BAY-.16, SPOT_LEN*CELL_Z-.16); g.globalAlpha = 1;
   } else if (pcHover && pcHover.cell){
@@ -3318,16 +3425,16 @@ for (const [i,y] of LEVELS.entries()) if (i > 0){
 let hudT = 0;
 function dockLine(d){
   const T = d.truck;
-  if (!T) return `<span style="color:#8a96a6">Dock ${d.id}: free</span>`;
+  if (!T) return `<span style="color:#8a96a6">${d.name}: free</span>`;
   const j = T.job || {};
-  if (T.state === 'arriving') return `🚚 Dock ${d.id}: ${T.label} is coming${T.blocked ? ` <span style="color:#ffcf5a">— waiting, ${T.blocked} is in the way</span>` : ''}`;
-  if (T.state === 'leaving') return `✅ Dock ${d.id}: ${T.label} is leaving${T.blocked ? ` <span style="color:#ffcf5a">— waiting, ${T.blocked} is in the way</span>` : ''}`;
-  const door = d.target < .5 ? ` <span style="color:#ffcf5a">· door closed (${keyName(SET.keys.deur[0])})</span>` : '';
-  if (j.kind === 'in'){ const c = bedPallets(T).length; return `📥 Dock ${d.id} · ${T.label}: unload ${c} pallet${c===1?'':'s'}${door}`; }
+  if (T.state === 'arriving') return `🚚 ${d.name}: ${T.label} is coming${T.blocked ? ` <span style="color:#ffcf5a">— waiting, ${T.blocked} is in the way</span>` : ''}`;
+  if (T.state === 'leaving') return `✅ ${d.name}: ${T.label} is leaving${T.blocked ? ` <span style="color:#ffcf5a">— waiting, ${T.blocked} is in the way</span>` : ''}`;
+  const door = !d.ship && d.target < .5 ? ` <span style="color:#ffcf5a">· door closed (${keyName(SET.keys.deur[0])})</span>` : '';
+  if (j.kind === 'in'){ const c = bedPallets(T).length; return `📥 ${d.name} · ${T.label}: unload ${c} pallet${c===1?'':'s'}${door}`; }
   const left = (j.due || 0) - elapsed;
   const items = (j.items || []).map(o => { const h2 = (j.have && j.have[o.prod]) || 0, pr = prodById(o.prod); return `<span style="color:${h2>=o.n?'#9dff7a':'#fff'}">${pr.icon} ${h2}/${o.n}</span>`; }).join(' · ');
   const wrong = (j.wrong || []).length ? ` <span style="color:#ff6b6b">✖ wrong: ${j.wrong.map(id => prodById(id).icon).join(' ')}</span>` : '';
-  return `📤 Dock ${d.id} · ${j.rush ? '⚡' : ''}${T.label}: ${items} · <span style="color:${left<60?'#ff6b6b':'#ffd84d'}">${left > 0 ? 'leaves in ' + fmtT(left) : 'leaving'}</span>${wrong}${door}`;
+  return `📤 ${d.name} · ${j.rush ? '⚡' : ''}${T.label}: ${items} · <span style="color:${left<60?'#ff6b6b':'#ffd84d'}">${left > 0 ? 'leaves in ' + fmtT(left) : 'leaving'}</span>${wrong}${door}`;
 }
 function updateHUD(dt){
   for (const P of players){
@@ -3355,7 +3462,9 @@ function updateHUD(dt){
     const offers = company.offers.length, outs = company.jobs.filter(j => j.kind === 'out').length, ins = company.jobs.filter(j => j.kind === 'in').length;
     $('jobsTxt').innerHTML = `📨 ${offers} new order${offers===1?'':'s'}${company.offers.some(o => o.rush) ? ' <span style="color:#ff9f43">⚡ rush!</span>' : ''} · 📤 ${outs} to ship · 📥 ${ins} incoming`;
     $('mpTxt').innerHTML = NET.mode !== 'solo' ? `🌐 ${players.map(P => `<span style="color:${P.col}">${esc(P.name)}</span>`).join(', ')}${NET.mode === 'host' ? ` · code <b>${NET.code}</b>` : ''}` : '';
-    const lines = docks.map(dockLine);
+    const lines = stations().map(dockLine);
+    const wq = trucks.filter(T => T.state === 'queue').length;
+    if (wq) lines.push(`<span style="color:#9dd7ff">🚚 ${wq} truck${wq===1?'':'s'} waiting at the gate</span>`);
     $('truckP').innerHTML = lines.join('<br>');
     const walking = !MF, k = a => `<b>${keyName(SET.keys[a][0])}</b>`;
     $('camP').innerHTML = `🎥 <b>${CAMS[camMode]}</b> (${k('camWissel')})${MF ? ` · 🚜 ${MF.model.name}` : ''}<br>` +
@@ -3363,11 +3472,16 @@ function updateHUD(dt){
       (SET.mouseLock && !document.pointerLockElement && state === 'play' && !panelOpen() ? '<br><span style="color:#ffe14d">Click in the game to look around with the mouse</span>' : '');
   }
   $('dash').style.display = MF ? 'flex' : 'none';
+  const trk = trucks.find(t => t.id === TRACK);
+  $('trackTxt').style.display = trk ? 'block' : 'none';
+  if (trk){ const left = (trk.job.items || []).map(o => { const n = o.n - ((trk.job.have && trk.job.have[o.prod]) || 0); return n > 0 ? `${n}× ${prodById(o.prod).icon} ${prodById(o.prod).name}` : ''; }).filter(Boolean).join(' · ');
+    $('trackTxt').innerHTML = `📍 Tracking for ${trk.label}: ${left || 'everything is loaded ✓'} <span style="color:#8fa0b3">(${keyName(SET.keys.volgen[0])} = stop)</span>`; }
   const tg = !MF && state === 'play' && !panelOpen() ? interactTarget(ME) : null;
   const near = !MF && !tg && state === 'play' ? forkliftNear(ME) : null;
   $('prompt').style.display = tg || near ? 'block' : 'none';
   if (tg) $('prompt').textContent = `${keyName(SET.keys.gebruik[0])}: ${tg.label}`;
   else if (near) $('prompt').textContent = `${keyName(SET.keys.uitstappen[0])}: get in the ${near.model.name}`;
+  if (!tg && !near && state === 'play' && !TRACK){ const tc = trackCandidate(); if (tc){ $('prompt').style.display = 'block'; $('prompt').textContent = `${keyName(SET.keys.volgen[0])}: show where the products for ${tc.label} are`; } }
   drawMini();
   if (!MF){ $('warn').style.display = 'none'; $('strapBar').style.display = 'none'; return; }
   const F = MF, n = F.net;
@@ -3380,7 +3494,7 @@ function updateHUD(dt){
   const P = loadOnFork(F);
   if (P){
     const T = neededBy(P);
-    const dest = T ? `<span style="color:#9dff7a">→ Load it onto the truck at dock ${T.dock.id} (${T.label})</span>` : `<span style="color:#9dd7ff">→ Store it in a free rack spot</span>`;
+    const dest = T ? `<span style="color:#9dff7a">→ Load it onto the truck at the ${T.dock.name.toLowerCase()} (${T.label})</span>` : `<span style="color:#9dd7ff">→ Store it in a free rack spot</span>`;
     $('loadTxt').innerHTML = `Fork: <span style="color:${P.col}">■</span> <b>${P.code}</b> · ${P.weight} kg${P.strapped ? ' 🔒' : ''}<br>${dest}${!P.strapped ? `<br><span style="color:#ffb36b;font-weight:600">Loosely stacked — hold ${keyName(SET.keys.sjorren[0])} to strap</span>` : ''}${n.overload ? `<br><span style="color:#ff6b6b">⚠ Too heavy for this forklift (max ${F.model.cap} kg)</span>` : ''}`;
     $('forkFill').style.background = n.overload ? '#ff6b6b' : '#ffcf5a';
   } else {
@@ -3408,7 +3522,7 @@ function updateHUD(dt){
 }
 function drawMini(){
   // inzoomen op jouw grond + het vrachtwagenterrein
-  const xMax = Math.max(...OWNED.map(p => p.x1)) + 2, zMax = Math.max(...OWNED.map(p => p.z1)) + 2, MX0 = -17, MZ0 = -3;
+  const xMax = Math.max(...OWNED.map(p => p.x1)) + 2, zMax = Math.max(...OWNED.map(p => p.z1)) + 2, MX0 = -26, MZ0 = -3;
   const s = Math.min(mini.width/(xMax - MX0), mini.height/(zMax - MZ0));
   mctx.setTransform(1,0,0,1,0,0); mctx.clearRect(0,0,mini.width,mini.height);
   mctx.setTransform(s,0,0,s,-MX0*s,-MZ0*s);
@@ -3418,6 +3532,7 @@ function drawMini(){
   for (const b of BAYS){ const r = bayRect(b); mctx.fillStyle = '#2459b8'; mctx.fillRect(r.x0,r.z0,r.x1-r.x0,r.z1-r.z0); }
   if (OWNED.some(p => p.id === 'p00')){ mctx.fillStyle = '#2f6fb8'; mctx.fillRect(OFFICE.x0,OFFICE.z0,OFFICE.x1-OFFICE.x0,OFFICE.z1-OFFICE.z0); }
   for (const d of docks){ mctx.fillStyle = d.open > .5 ? '#9dff7a' : '#ffc61a'; mctx.fillRect(-.5,d.z0,1,d.z1-d.z0); }
+  mctx.fillStyle = 'rgba(46,160,84,.6)'; mctx.fillRect(SHIP_X - 1.5, SHIPS[0].zc - 8, 3, 21);
   for (const T of trucks){ if (!T.pose) continue; mctx.save(); mctx.translate(T.pose.x, T.pose.z); mctx.rotate(-T.pose.yaw); mctx.fillStyle = T.job && T.job.kind === 'out' ? '#ffd27a' : '#cfe3ff'; mctx.fillRect(0, -T.tt.w/2, T.pose.L, T.tt.w); mctx.restore(); }
   for (const Q of pallets){ const t = Q.body.translation(); mctx.fillStyle = Q.col; mctx.fillRect(t.x-.5,t.z-.5,1,1); }
   for (const F of forklifts){
@@ -3471,6 +3586,68 @@ function updateMarkers(){
     const m = markers[i++]; m.visible = true; m.position.set(t.x, t.y + 1.9 + .15*Math.sin(tt + i), t.z); m.rotation.y = tt;
   }
 }
+
+// ---------- wat moet waar in de vrachtwagen van de klant + producten volgen ----------
+let TRACK = 0;
+const slotLabelCache = {};
+function slotLabelMat(prodId){
+  if (slotLabelCache[prodId]) return slotLabelCache[prodId];
+  const p = prodById(prodId);
+  const t = ctex(256, 256, (g, w, h) => {
+    g.fillStyle = 'rgba(16,20,27,.72)'; g.fillRect(8, 8, w-16, h-16);
+    g.strokeStyle = p.col; g.lineWidth = 10; g.setLineDash([22, 14]); g.strokeRect(10, 10, w-20, h-20);
+    textOn(g, p.icon, w/2, 105, 96, '#fff'); textOn(g, p.name, w/2, 195, p.name.length > 12 ? 28 : 36, '#fff', 800);
+  });
+  return slotLabelCache[prodId] = new THREE.MeshBasicMaterial({map:t, transparent:true, depthWrite:false});
+}
+const slotLabels = Array.from({length:10}, () => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.0), slotLabelMat('fruit')); m.rotation.order = 'YXZ'; m.visible = false; scene.add(m); return m; });
+// welk product hoort op welke plek in de laadbak
+function slotPlan(T){
+  const list = []; for (const it of (T.job && T.job.items) || []) for (let k=0;k<it.n;k++) list.push(it.prod);
+  return list.slice(0, T.tt.slots);
+}
+const beamGeo = new THREE.CylinderGeometry(.12, .12, 9, 10, 1, true);
+const beamMat = new THREE.MeshBasicMaterial({color:0x7dff9a, transparent:true, opacity:.35, depthWrite:false, side:THREE.DoubleSide});
+const beams = Array.from({length:16}, () => { const m = new THREE.Mesh(beamGeo, beamMat); m.visible = false; scene.add(m); return m; });
+function trackCandidate(){
+  const x = MF ? MF.ch.translation().x : ME.walk.x, z = MF ? MF.ch.translation().z : ME.walk.z;
+  let best = null, bd = 9;
+  for (const T of trucks){
+    if (!T.job || T.job.kind !== 'out' || T.state !== 'parked' || !T.pose) continue;
+    const l = truckLocal(T, x, 0, z), dx = Math.max(0, -l.x, l.x - T.pose.L), dz = Math.max(0, Math.abs(l.z) - T.tt.w/2), d = Math.hypot(dx, dz);
+    if (d < bd){ bd = d; best = T; }
+  }
+  return best;
+}
+function updateTracking(){
+  slotLabels.forEach(m => m.visible = false); beams.forEach(m => m.visible = false);
+  if (state !== 'play') return;
+  let li = 0;
+  for (const T of trucks){
+    if (!T.job || T.job.kind !== 'out' || T.state !== 'parked' || !T.pose) continue;
+    const plan = slotPlan(T);
+    plan.forEach((prod, k) => {
+      if (li >= slotLabels.length) return;
+      const w = bedSlotWorld(T, Math.round((k + .5)*T.tt.slots/plan.length - .5));
+      const taken = pallets.some(Q => { const q = Q.body.translation(); return Math.abs(q.x - w.x) < .7 && Math.abs(q.z - w.z) < .7 && Math.abs(q.y - w.y) < .6; });
+      if (taken) return;
+      const m = slotLabels[li++]; m.visible = true; m.material = slotLabelMat(prod);
+      m.position.set(w.x, w.y + .03, w.z); m.rotation.set(-Math.PI/2, T.pose.yaw + Math.PI/2, 0);
+    });
+  }
+  const T = trucks.find(t => t.id === TRACK);
+  if (TRACK && (!T || T.state !== 'parked')){ if (TRACK) toast('Tracking stopped — the truck left', '#9dd7ff'); TRACK = 0; return; }
+  if (!T) return;
+  const need = {}; for (const o of T.job.items){ const left = o.n - ((T.job.have && T.job.have[o.prod]) || 0); if (left > 0) need[o.prod] = left; }
+  let bi = 0; const pulse = .25 + .15*Math.sin(performance.now()/180);
+  for (const P of pallets){
+    if (bi >= beams.length) break;
+    if (!need[P.prod.id] || P.onFork !== null) continue;
+    const t = P.body.translation(); if (bedPallets(T).includes(P)) continue;
+    const b = beams[bi++]; b.visible = true; b.position.set(t.x, t.y + 4.6, t.z);
+  }
+  beamMat.opacity = pulse;
+}
 // =====================================================================
 //  START + LOOP
 // =====================================================================
@@ -3499,7 +3676,7 @@ setState('menu');
 window.__g = {world, forklifts, pallets, trucks, players, keys, padAct, NET, get docks(){return docks;}, get company(){return company;}, get ME(){return ME;}, get MF(){return MF;}, get state(){return state;},
   setState, play, buildHall, MODELS, PRODUCTS, CUSTOMERS, get SET(){return SET;}, hostSpawn, chassisInfo, strapPallet, saveCompany, get SLOTS(){return SLOTS;}, get BAYS(){return BAYS;},
   pcAction, doPC, openComputer, closePC, renderPC, setPcTab(t){ pcTab = t; renderPC(); }, toggleWalk, enterForklift, exitForklift, interactTarget, useTarget, toggleDoor, resetForklift, placeOrder, acceptOffer, genOffer, economyStep,
-  get elapsed(){return elapsed;}, set elapsed(v){ elapsed = v; }, truckPose, truckWorld, TTYPES, newCompanyNow, hostGame, joinGame,
+  get elapsed(){return elapsed;}, set elapsed(v){ elapsed = v; }, truckPose, truckWorld, TTYPES, bedSlotWorld, get TRACK(){return TRACK;}, newCompanyNow, hostGame, joinGame,
   step(n){ for (let i=0;i<n;i++){ physicsStep(1/60); NET.tick++; } syncVisuals(1/60); updateCamera(1/60); updateHUD(1/60); updateGhosts(); updateMarkers(); renderer.render(scene,camera); }};
 let last = performance.now(), ghostT = 0, coT = 0;
 function loop(now){
@@ -3518,7 +3695,7 @@ function loop(now){
   updateAudio();
   updateHUD(dt);
   pcTick(dt);
-  ghostT -= dt; if (ghostT <= 0){ updateGhosts(); updateMarkers(); ghostT = .25; }
+  ghostT -= dt; if (ghostT <= 0){ updateGhosts(); updateMarkers(); updateTracking(); ghostT = .25; }
   renderer.render(scene, camera);
   requestAnimationFrame(loop);
 }
