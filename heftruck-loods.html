@@ -1993,6 +1993,13 @@ function newCompany(name){
     stock:null, customers:['hoek','plein'], market:null, offers:[], jobs:[], joined:[], autoAccept:false, stats:{earned:0, spent:0, shipped:0, received:0}, nextId:100, time:0};
 }
 let company = store.get(SAVE_KEY, null);
+// upgrades voor de hele loods (alle heftrucks)
+const UPGRADES = [
+  {id:'charge',  icon:'⚡', name:'Fast chargers',      desc:'Parking spots charge the battery faster.',                         costs:[2500, 6000, 12000], effect:l => `charging ${Math.round((1 + .6*l)*100)}% speed`},
+  {id:'lift',    icon:'⬆', name:'Turbo hydraulics',   desc:'Hold fork up/down longer and it speeds up — great for big heights.', costs:[3000, 7000, 14000], effect:l => `up to ${Math.round((1 + .7*l)*100)}% lift speed when held`},
+  {id:'battery', icon:'🔋', name:'Big batteries',      desc:'Every forklift drives longer on one charge.',                     costs:[3500, 8000, 16000], effect:l => `${Math.round((1 + .35*l)*100)}% battery life`},
+];
+const upg = id => (company && company.upg && company.upg[id]) || 0;
 const cash = () => company.cash;
 function spend(n){ company.cash -= n; company.stats.spent += n; }
 function earn(n){ company.cash += n; company.stats.earned += n; }
@@ -2085,7 +2092,8 @@ function controlStep(F, inp, h){
   const md = F.model, vc = F.vc, v = fwdSpeed(F);
   const fw = !!inp.vooruit && !F.tipped, bw = !!inp.achteruit && !F.tipped, br = !!inp.rem;
   const P = loadOnFork(F), loadKg = P ? P.weight : 0;
-  const batF = F.battery < 10 ? .5 : 1;
+  // bijna lege accu: bij 5% of minder kruipt hij nog maar, zodat je echt gaat opladen
+  const batF = F.battery <= 5 ? .14 : F.battery < 12 ? .55 : 1;
   // bochtsnelheidsregeling (zoals op echte heftrucks): hoe verder het stuur, hoe lager de topsnelheid
   const curve = 1 - .55*Math.min(1, Math.abs(F.steer)/md.steer);
   const vmaxF = md.vmax * (loadKg > 0 ? .9 : 1) * batF * curve, vmaxR = md.vrev * batF * curve;
@@ -2123,12 +2131,15 @@ function controlStep(F, inp, h){
   } else F.hold = null;
   const lu = !!inp.vorkOp, ld = !!inp.vorkNeer;
   F.overload = loadKg > md.cap;
-  const liftSp = md.lift * (loadKg > 600 ? .75 : 1) * (F.overload ? .2 : 1);
+  // langer vasthouden = sneller heffen (met de turbo-hydrauliek upgrade)
+  F.holdT = (lu || ld) ? (F.holdT || 0) + h : 0;
+  const turbo = 1 + .7*upg('lift')*clamp((F.holdT - .6)/1.2, 0, 1);
+  const liftSp = md.lift * (loadKg > 600 ? .75 : 1) * (F.overload ? .2 : 1) * (F.battery <= 5 ? .35 : 1) * turbo;
   if (lu) F.lift = Math.min(md.liftMax, F.lift + liftSp*h);
-  if (ld) F.lift = Math.max(0, F.lift - .5*h);
+  if (ld) F.lift = Math.max(0, F.lift - .5*turbo*h);
   const actual = relPos(F.car, F.mast).y - F.G.LIFT.y;
   if (F.lift < actual - .03) F.lift = actual - .03;
-  if (F.lift > actual + .12) F.lift = actual + .12;
+  if (F.lift > actual + .12*turbo) F.lift = actual + .12*turbo;
   F.liftRel = actual;
   const tf = !!inp.mastVoor, tb = !!inp.mastAchter, sl = !!inp.schuifLinks, sr = !!inp.schuifRechts;
   if (tf) F.tilt = Math.max(md.tilt[0], F.tilt - .07*h);
@@ -2139,11 +2150,11 @@ function controlStep(F, inp, h){
   F.jLift.configureMotorPosition(F.lift, 9000, 260);
   F.jTilt.configureMotorPosition(F.tilt, 12000, 330);
   F.jSide.configureMotorPosition(F.side, 1800, 85);
-  const use = F.driver === null ? 0 : (.03 + Math.abs(v)*.075*(fw||bw?1:.3) + (F.hydMoving ? .15 : 0) + loadKg/8000*Math.abs(v)) * md.drain;
+  const use = F.driver === null ? 0 : (.03 + Math.abs(v)*.075*(fw||bw?1:.3) + (F.hydMoving ? .15 : 0) + loadKg/8000*Math.abs(v)) * md.drain / (1 + .35*upg('battery'));
   F.battery = Math.max(0, F.battery - use*h);
   const t = F.ch.translation();
   F.charging = Math.abs(v) < .1 && ownedSpots().some(o => Math.hypot(o.s.x - t.x, o.s.z - t.z) < 1.1);
-  if (F.charging) F.battery = Math.min(100, F.battery + 3*h);
+  if (F.charging) F.battery = Math.min(100, F.battery + 3*(1 + .6*upg('charge'))*h);
   if (inp.sjorren && Math.abs(v) < .1){
     const target2 = P || palletInFront(F);
     if (target2 && !target2.strapped){ F.strapT += h; if (F.strapT > 1.6){ doStrap(target2); F.strapT = 0; notify(F.driver,'toast',`Load ${target2.code} strapped 🔒`,'#ffb36b'); notify(null,'sfx','strap'); } }
@@ -3499,6 +3510,14 @@ function pcAction(a, g, pid){
     if (cash() < SPOT_PRICE) return 'Not enough money';
     spend(SPOT_PRICE); company.spots.push(ns); rebuildHall(); notify(null,'sfx','buy'); return null;
   }
+  if (a === 'upgrade'){
+    const u = UPGRADES.find(u => u.id === g.id); if (!u) return null;
+    company.upg = company.upg || {}; const l = company.upg[u.id] || 0;
+    if (l >= u.costs.length) return 'Already at max level';
+    if (cash() < u.costs[l]) return 'Not enough money';
+    spend(u.costs[l]); company.upg[u.id] = l + 1;
+    notify(null,'toast',`⭐ ${u.name} upgraded to level ${l+1}`,'#9dff7a'); notify(null,'sfx','buy'); return null;
+  }
   if (a === 'sideDoor'){
     if (!company.plots.includes('p10')) return 'Buy the South hall first — the side door goes in its back wall';
     if (company.sideDoor) return null;
@@ -3590,7 +3609,7 @@ function doPC(a, g){
 // ---------- de computer zelf ----------
 let pcTab = 'company', pcRefresh = 0, pcHover = null;
 const pcForm = {prod:'fruit', n:2, express:false};
-const PCTABS = [['company','🏢 Company'],['market','📈 Market & buying'],['orders','📨 Orders'],['customers','🤝 Customers'],['fleet','🚜 Fleet'],['plan','🗺 Warehouse plan']];
+const PCTABS = [['company','🏢 Company'],['market','📈 Market & buying'],['orders','📨 Orders'],['customers','🤝 Customers'],['fleet','🚜 Fleet'],['upgrades','⭐ Upgrades'],['plan','🗺 Warehouse plan']];
 $('pcTabs').innerHTML = PCTABS.map(([k,l]) => `<div class="tab" data-p="${k}">${l}</div>`).join('');
 document.querySelectorAll('#pcTabs .tab').forEach(t => t.onclick = () => { pcTab = t.dataset.p; renderPC(); });
 function openComputer(){ for (const c in keys) keys[c] = false; $('pc').style.display = 'flex'; freeMouse(); renderPC(); sfx('order'); }
@@ -3664,6 +3683,12 @@ function renderPC(){
         ${bar('Speed', m.vmax/mx.vmax)}${bar('Lift', m.lift/mx.lift)}${bar('Capacity', m.cap/mx.cap)}${bar('Battery', (1.5-m.drain)/1.0)}${bar('Agility', (m.steer-1)/.4)}
         <div class="sub" style="margin-top:6px">${Math.round(m.vmax*3.6)} km/h · max ${m.cap} kg · ${m.side ? 'sideshift' : 'no sideshift'}</div>
         <button class="btn primary" data-buy="${m.id}" ${company.cash < liftPrice(m) || free < 0 ? 'disabled' : ''}>Buy ${eur(liftPrice(m))}</button></div>`; }).join('') + `</div>`;
+  } else if (pcTab === 'upgrades'){
+    h += `<div class="muted" style="text-align:left;margin:0 0 10px">Upgrades count for your whole warehouse — every forklift, also the ones you buy later.</div><div class="gcards">` + UPGRADES.map(u => {
+      const l = upg(u.id), max = l >= u.costs.length, cost = max ? 0 : u.costs[l];
+      return `<div class="gcard ${l ? 'sel' : ''}"><div class="sw" style="background:linear-gradient(135deg,#6f42c1,#1b222e);font-size:26px;justify-content:flex-start">${u.icon}</div><h3>${u.name}</h3><div class="sub">${u.desc}</div>
+        <div style="margin:8px 0;font-weight:900;color:#ffc61a">${'★'.repeat(l)}${'☆'.repeat(u.costs.length - l)}</div><div class="sub" style="color:#9dff7a">Now: ${l ? u.effect(l) : 'standard'}${max ? '' : ` → next: ${u.effect(l+1)}`}</div>
+        <button class="btn primary" data-upg="${u.id}" ${max || company.cash < cost ? 'disabled' : ''}>${max ? 'Max level ✓' : `Upgrade ${eur(cost)}`}</button></div>`; }).join('') + `</div>`;
   } else if (pcTab === 'plan'){
     h += `<div class="planbar"><span class="sub" style="margin-right:4px">PLACE:</span><button class="btn sm ${PMODE === 'rack' ? 'primary' : ''}" id="pmRack">▦ Rack ${eur(BAY_PRICE)}</button><button class="btn sm ${PMODE === 'spot' ? 'primary' : ''}" id="pmSpot">⚡P Parking + charger ${eur(SPOT_PRICE)}</button>${company.plots.includes('p10') && !company.sideDoor ? `<button class="btn sm" id="pmSide" style="background:#8b2a2a">🚪 Side shipping door ${eur(SIDE_DOOR_PRICE)}</button>` : ''}<span style="width:18px"></span><button class="btn sm" id="pzIn">＋ Zoom in</button><button class="btn sm" id="pzOut">－ Zoom out</button><button class="btn sm" id="pzFit">⤢ My hall</button><button class="btn sm" id="pzAll">🗺 Whole site</button>
       <span class="sub" style="margin-left:10px">Scroll = zoom · drag = move the map</span></div>
@@ -3686,6 +3711,7 @@ function renderPC(){
   on('[data-dec]', el => el.onclick = () => doPC('decline', {id:+el.dataset.dec}));
   on('[data-cust]', el => el.onclick = () => doPC('cust', {id:el.dataset.cust}));
   on('[data-buy]', el => el.onclick = () => doPC('buyLift', {model:el.dataset.buy}));
+  on('[data-upg]', el => el.onclick = () => doPC('upgrade', {id:el.dataset.upg}));
   on('[data-sell]', el => el.onclick = async () => { if (await ask('Sell this forklift? You get half the price back.', 'Sell')) doPC('sellLift', {id:+el.dataset.sell}); });
   if (pcTab === 'plan') setupPlan();
 }
@@ -4019,6 +4045,7 @@ function updateHUD(dt){
   if (n.tipped){ warn.style.display = 'block'; warn.textContent = `Tipped over! Press ${keyName(SET.keys.terugzetten[0])} to reset`; }
   else if (P && lh > 1.2 && Math.abs(n.speed) > 1.4){ warn.style.display = 'block'; warn.textContent = '⚠ Load is high — drive slowly!'; }
   else if (tilt > 6){ warn.style.display = 'block'; warn.textContent = '⚠ Tipping danger!'; }
+  else if (n.bat <= 5){ warn.style.display = 'block'; warn.textContent = '🪫 Battery EMPTY — crawling! Drive to a parking spot (P) to charge'; }
   else if (n.bat < 15){ warn.style.display = 'block'; warn.textContent = '🔋 Battery almost empty — park on a parking spot (P) to charge'; }
   else warn.style.display = 'none';
   $('strapBar').style.display = n.strapT > 0 ? 'block' : 'none';
