@@ -2232,11 +2232,12 @@ const WALK_SPEED = 2.1, RUN_SPEED = 4.6, CROUCH_SPEED = .9;
 // dichtstbijzijnde vrije heftruck waar je in kunt stappen
 function forkliftNear(P, max=3.2){
   let best = null, bd = max;
-  for (const F of forklifts){ if (!F.ch || F.driver !== null) continue; const t = F.ch.translation(); const d = Math.hypot(t.x - P.walk.x, t.z - P.walk.z); if (d < bd){ bd = d; best = F; } }
+  for (const F of forklifts){ if (!F.ch || (F.driver !== null && !staffById(F.driver))) continue; const t = F.ch.translation(); const d = Math.hypot(t.x - P.walk.x, t.z - P.walk.z); if (d < bd){ bd = d; best = F; } }
   return best;
 }
-function canEnter(P, F){ return F && F.ch && F.driver === null && Math.hypot(F.ch.translation().x - P.walk.x, F.ch.translation().z - P.walk.z) < 3.4; }
-function enterForklift(P, F){ if (!canEnter(P, F)) return false; F.driver = P.id; P.drive = F.id; ensureBody(P); P.col.setEnabled(false); return true; }
+function canEnter(P, F){ return F && F.ch && (F.driver === null || !!staffById(F.driver)) && Math.hypot(F.ch.translation().x - P.walk.x, F.ch.translation().z - P.walk.z) < 3.4; }
+function enterForklift(P, F){ if (!canEnter(P, F)) return false;
+  const n = staffById(F.driver); if (n){ if (n.task && n.task.P) n.task.P.onFork = null; n.F = null; n.task = null; n.input = {}; n.status = `${P.name} took over the forklift`; } F.driver = P.id; P.drive = F.id; ensureBody(P); P.col.setEnabled(false); return true; }
 function exitForklift(P){
   const F = forklifts.find(f => f.id === P.drive); P.drive = null;
   if (!F) return;
@@ -2757,11 +2758,294 @@ function breakBox(P, bi){
   b.broken = true; b.mesh.traverse(o => { if (o.isMesh && o.geometry.type !== 'PlaneGeometry') o.material = brokenMat; });
 }
 // =====================================================================
+//  MEDEWERKERS: personeel dat een vrije heftruck bestuurt en helpt met lossen en laden
+// =====================================================================
+const STAFF_HIRE = 800, STAFF_WAGE = 6;   // aannemen (eenmalig) en loon per minuut
+const STAFF_NAMES = ['Sanne','Daan','Fatima','Mehmet','Lotte','Jesse','Noor','Bram','Ayoub','Eva','Kees','Yara'];
+const STAFF_COLS = ['#ff8a3d','#3dd6ff','#b57dff','#9dff7a','#ffe14d','#ff6b9a','#48dbfb','#feca57'];
+const staff = [];
+function staffSync(){
+  if (!company) return;
+  company.staff = company.staff || [];
+  for (const s of company.staff) if (!staff.some(x => x.id === s.id)) staff.push({id:s.id, name:s.name, col:STAFF_COLS[s.id % STAFF_COLS.length], input:{}, task:null, F:null, status:'waiting for a free forklift', idleT:0});
+  for (const x of staff.slice()) if (!company.staff.some(s => s.id === x.id)){ if (x.F && x.F.driver === x.id) x.F.driver = null; staff.splice(staff.indexOf(x), 1); }
+}
+const staffById = id => staff.find(s => s.id === id);
+// ---------- routeplanning over een rooster van 0,5 m ----------
+const NAV = {x0:-44, z0:-6, x1:49, z1:58, c:.5};
+NAV.nx = Math.round((NAV.x1 - NAV.x0)/NAV.c); NAV.nz = Math.round((NAV.z1 - NAV.z0)/NAV.c);
+function buildNav(ignore){
+  const g = new Uint8Array(NAV.nx*NAV.nz), R = 1.0;
+  const markRect = (x0, z0, x1, z1) => {
+    const i0 = Math.max(0, Math.floor((x0 - R - NAV.x0)/NAV.c)), i1 = Math.min(NAV.nx-1, Math.ceil((x1 + R - NAV.x0)/NAV.c));
+    const j0 = Math.max(0, Math.floor((z0 - R - NAV.z0)/NAV.c)), j1 = Math.min(NAV.nz-1, Math.ceil((z1 + R - NAV.z0)/NAV.c));
+    for (let i=i0;i<=i1;i++) for (let j=j0;j<=j1;j++) g[i + j*NAV.nx] = 1;
+  };
+  const markDisc = (x, z, r) => markRect(x - r, z - r, x + r, z + r);
+  for (const o of OBST){ const c = Math.abs(Math.cos(o.rot)), s = Math.abs(Math.sin(o.rot)), ex = o.hx*c + o.hz*s, ez = o.hx*s + o.hz*c; markRect(o.x - ex, o.z - ez, o.x + ex, o.z + ez); }
+  for (const b of BAYS) { const r = bayRect(b); markRect(r.x0, r.z0, r.x1, r.z1); }
+  for (const T of trucks) if (T.pose) for (const [x, z] of truckPoints(T)) markDisc(x, z, .4);
+  for (const P of pallets){ if (ignore && ignore.includes(P)) continue; const t = P.body.translation(); if (t.y < .6 && P.onFork === null) markDisc(t.x, t.z, .7); }
+  for (const st of stations()) if (st.pit){ const a = vadd(st.door, st.dir, .3), b = vadd(st.door, st.dir, PIT_LEN); markRect(Math.min(a.x,b.x) - 2, Math.min(a.z,b.z) - 2, Math.max(a.x,b.x) + 2, Math.max(a.z,b.z) + 2); }
+  // buiten je eigen loods: alleen het terrein aan de wegkant en de kavels zelf
+  return g;
+}
+const navIdx = (x, z) => { const i = Math.floor((x - NAV.x0)/NAV.c), j = Math.floor((z - NAV.z0)/NAV.c); return i < 0 || j < 0 || i >= NAV.nx || j >= NAV.nz ? -1 : i + j*NAV.nx; };
+function navFindPath(g, from, to){
+  let s = navIdx(from.x, from.z), t = navIdx(to.x, to.z); if (s < 0 || t < 0) return null;
+  // start/doel vrij maken als je er net in staat
+  const clearAround = (k) => { const i = k % NAV.nx, j = (k / NAV.nx) | 0; for (let a=-2;a<=2;a++) for (let b=-2;b<=2;b++){ const ii = i+a, jj = j+b; if (ii >= 0 && jj >= 0 && ii < NAV.nx && jj < NAV.nz) g[ii + jj*NAV.nx] = 0; } };
+  clearAround(s); clearAround(t);
+  const N = NAV.nx*NAV.nz, gs = new Float32Array(N).fill(1e9), came = new Int32Array(N).fill(-1), closed = new Uint8Array(N);
+  const open = [s]; gs[s] = 0;
+  const tx = t % NAV.nx, tz = (t / NAV.nx) | 0, hfun = k => { const dx = Math.abs(k % NAV.nx - tx), dz = Math.abs(((k / NAV.nx) | 0) - tz); return (dx + dz + (1.414 - 2)*Math.min(dx, dz)); };
+  const fs = new Float32Array(N).fill(1e9); fs[s] = hfun(s);
+  let it = 0;
+  while (open.length && it++ < 60000){
+    let bi = 0; for (let k=1;k<open.length;k++) if (fs[open[k]] < fs[open[bi]]) bi = k;
+    const cur = open[bi]; open[bi] = open[open.length-1]; open.pop();
+    if (cur === t) break;
+    if (closed[cur]) continue; closed[cur] = 1;
+    const ci = cur % NAV.nx, cj = (cur / NAV.nx) | 0;
+    for (let a=-1;a<=1;a++) for (let b=-1;b<=1;b++){
+      if (!a && !b) continue; const ni = ci+a, nj = cj+b; if (ni < 0 || nj < 0 || ni >= NAV.nx || nj >= NAV.nz) continue;
+      const nk = ni + nj*NAV.nx; if (g[nk] || closed[nk]) continue;
+      if (a && b && (g[ci+a + cj*NAV.nx] || g[ci + (cj+b)*NAV.nx])) continue;
+      const ng = gs[cur] + (a && b ? 1.414 : 1);
+      if (ng < gs[nk]){ gs[nk] = ng; came[nk] = cur; fs[nk] = ng + hfun(nk); open.push(nk); }
+    }
+  }
+  if (came[t] < 0 && s !== t) return null;
+  const pts = []; for (let k = t; k >= 0 && k !== s; k = came[k]) pts.push({x:NAV.x0 + (k % NAV.nx + .5)*NAV.c, z:NAV.z0 + (((k / NAV.nx) | 0) + .5)*NAV.c});
+  pts.reverse();
+  // vereenvoudigen: punten overslaan zolang er een vrije rechte lijn is
+  const free = (a, b) => { const d = Math.hypot(b.x - a.x, b.z - a.z), n = Math.ceil(d/(NAV.c*.5)); for (let k=0;k<=n;k++){ const kk = navIdx(a.x + (b.x - a.x)*k/n, a.z + (b.z - a.z)*k/n); if (kk < 0 || g[kk]) return false; } return true; };
+  const out = []; let a = from;
+  for (let k=0;k<pts.length;k++){ if (k === pts.length - 1 || !free(a, pts[k+1])){ out.push(pts[k]); a = pts[k]; } }
+  return out;
+}
+// ---------- heftruck-geometrie ----------
+const forkReach = F => F.G.PIVOT.x + F.G.LIFT.x + F.G.SIDE.x + .62;   // van het chassis-midden tot het midden van de vork
+function forkCenter(F){ const t = F.fk.translation(), r = F.fk.rotation(), f = V3(1,0,0).applyQuaternion(new THREE.Quaternion(r.x,r.y,r.z,r.w)); return {x:t.x + f.x*.62, y:t.y, z:t.z + f.z*.62}; }
+const wrapA = a => { while (a > Math.PI) a -= 2*Math.PI; while (a < -Math.PI) a += 2*Math.PI; return a; };
+// waar staat het chassis als de vork precies onder/bij punt p zit, en waar begin je de rechte inloop?
+function approachFor(F, p, u){ const d = forkReach(F); const O = {x:p.x - u.x*d, z:p.z - u.z*d}; return {O, B:{x:O.x - u.x*3.2, z:O.z - u.z*3.2}}; }
+// ---------- welke kant op om een pallet te pakken of neer te zetten ----------
+function palletUse(P){
+  for (const T of trucks) if (T.state === 'parked' && bedPallets(T).includes(P)) return {truck:T};
+  const t = P.body.translation();
+  const s = SLOTS.find(s => Math.abs(t.x - s.x) < .7 && Math.abs(t.z - s.z) < .8 && Math.abs(t.y - s.y) < .4);
+  return s ? {slot:s} : {};
+}
+function slotDir(s){ return s.rot ? {x:-(s.face < 0 ? -1 : 1), z:0} : {x:0, z:-(s.face < 0 ? -1 : 1)}; }
+function truckDir(T){ const s = Math.sin(T.pose.yaw), c = Math.cos(T.pose.yaw); return T.cfg === 'rear' ? {x:c, z:-s} : {x:-s, z:-c}; }
+// ---------- welke klus is er? ----------
+const reserved = () => new Set(staff.filter(n => n.task).flatMap(n => [n.task.P && n.task.P.id]));
+function freeFloorSpot(near){
+  let best = null, bd = 1e9;
+  for (const pl of OWNED) for (let x = pl.x0 + 2; x <= pl.x1 - 2; x += 1.7) for (let z = pl.z0 + 2; z <= pl.z1 - 2; z += 1.9){
+    const r = {x0:x - .7, x1:x + .7, z0:z - .8, z1:z + .8};
+    if (placeBlocked(r, null)) continue;
+    if (pallets.some(Q => { const t = Q.body.translation(); return Math.abs(t.x - x) < 1.4 && Math.abs(t.z - z) < 1.6; })) continue;
+    if (staff.some(n => n.task && n.task.dest && Math.hypot(n.task.dest.x - x, n.task.dest.z - z) < 1.5)) continue;
+    const d = Math.hypot(x - near.x, z - near.z); if (d < bd){ bd = d; best = {x, z, y:.004, yaw:0, u:null}; }
+  }
+  return best;
+}
+function findTask(npc){
+  const F = npc.F, res = reserved(), here = F.ch.translation();
+  // 1) klanten laden
+  for (const T of trucks){
+    if (T.state !== 'parked' || !T.job || T.job.kind !== 'out') continue;
+    const need = {}; for (const o of T.job.items){ const left = o.n - ((T.job.have && T.job.have[o.prod]) || 0); if (left > 0) need[o.prod] = left; }
+    for (const n of staff) if (n.task && n.task.kind === 'load' && n.task.T === T) need[n.task.P.prod.id] = (need[n.task.P.prod.id] || 0) - 1;
+    const cand = pallets.filter(P => need[P.prod.id] > 0 && !res.has(P.id) && P.onFork === null && !P.tipped && !trucks.some(O => bedPallets(O).includes(P)) && inHall(P.body.translation().x, P.body.translation().z));
+    cand.sort((a, b) => { const ta = a.body.translation(), tb = b.body.translation(); return Math.hypot(ta.x - here.x, ta.z - here.z) - Math.hypot(tb.x - here.x, tb.z - here.z); });
+    const P = cand[0]; if (!P) continue;
+    // vrije plek in de laadbak
+    let k = -1; for (let i=0;i<T.tt.slots;i++){ const w = bedSlotWorld(T, i); if (!pallets.some(Q => { const q = Q.body.translation(); return Math.hypot(q.x - w.x, q.z - w.z) < .8 && Math.abs(q.y - w.y) < .6; }) && !staff.some(n => n.task && n.task.dest && Math.hypot(n.task.dest.x - w.x, n.task.dest.z - w.z) < .8)){ k = i; break; } }
+    if (k < 0) continue;
+    const w = bedSlotWorld(T, k);
+    return {kind:'load', P, T, dest:{x:w.x, z:w.z, y:w.y, yaw:T.pose.yaw, u:truckDir(T)}, label:`loading ${P.prod.icon} ${P.prod.name} for ${T.label}`};
+  }
+  // 2) leveranciers lossen naar een rek (of de vloer)
+  for (const T of trucks){
+    if (T.state !== 'parked' || !T.job || T.job.kind !== 'in') continue;
+    const P = bedPallets(T).find(P => !res.has(P.id) && P.onFork === null); if (!P) continue;
+    const pt = P.body.translation();
+    const slots = SLOTS.filter(s => !slotTaken(s) && !staff.some(n => n.task && n.task.dest && Math.hypot(n.task.dest.x - s.x, n.task.dest.z - s.z) < .6 && Math.abs(n.task.dest.y - s.y) < .3));
+    slots.sort((a, b) => (a.level - b.level)*30 + Math.hypot(a.x - pt.x, a.z - pt.z) - Math.hypot(b.x - pt.x, b.z - pt.z));
+    const s = slots[0];
+    const dest = s ? {x:s.x, z:s.z, y:s.y + .004, yaw:s.rot ? Math.PI/2 : 0, u:slotDir(s)} : freeFloorSpot(pt);
+    if (!dest) continue;
+    return {kind:'unload', P, T, dest, label:`unloading ${P.prod.icon} ${P.prod.name} from ${T.label}`};
+  }
+  return null;
+}
+// ---------- sturen ----------
+function steerTo(npc, F, pt, maxV, rev=false){
+  const ci = chassisInfo(F), dx = pt.x - ci.t.x, dz = pt.z - ci.t.z;
+  let ang = Math.atan2(-dz, dx); if (rev) ang = wrapA(ang + Math.PI);
+  const err = wrapA(ang - ci.yaw), inp = npc.input, v = Math.abs(F.net.speed), sgn = rev ? -1 : 1;
+  // stuur zo ver als nodig (niet steeds vol links/rechts): doel-stuurhoek volgen
+  const want = clamp(1.5*err*sgn, -F.model.steer, F.model.steer);
+  inp.links = F.steer < want - .06; inp.rechts = F.steer > want + .06;
+  const lim = maxV*clamp(1 - Math.abs(err)/1.6, .3, 1);
+  const go = v < lim;
+  if (rev){ inp.achteruit = go; inp.vooruit = false; } else { inp.vooruit = go; inp.achteruit = false; }
+  inp.rem = v > lim + .35;
+  return {err, dist:Math.hypot(dx, dz)};
+}
+function forkTo(npc, F, y){ const fy = F.fk.translation().y; npc.input.vorkOp = fy < y - .025; npc.input.vorkNeer = fy > y + .025; return Math.abs(fy - y) < .04; }
+function obstacleAhead(F, rev){
+  const ci = chassisInfo(F), dir = rev ? -1 : 1, fx = ci.fwd.x*dir, fz = ci.fwd.z*dir;
+  const check = (x, z, r) => { const dx = x - ci.t.x, dz = z - ci.t.z, along = dx*fx + dz*fz, lat = Math.abs(dx*fz - dz*fx); return along > .5 && along < 3.6 + r && lat < 1.0 + r; };
+  for (const P of players) if (P.drive === null && check(P.walk.x, P.walk.z, .3)) return true;
+  for (const G of forklifts) if (G !== F && G.ch){ const t = G.ch.translation(); if (check(t.x, t.z, .8)) return true; }
+  return false;
+}
+function openDoorsNear(F){ const t = F.ch.translation(); for (const d of docks) if (d.target < .5 && Math.hypot(d.cx - t.x, d.cz - t.z) < 7) toggleDoor(d); }
+// ---------- de medewerker zelf ----------
+function startTask(npc, task){
+  npc.task = Object.assign(task, {phase:'goPick', path:null, pi:0, stuckT:0, tries:0, t:0});
+  npc.status = task.label;
+}
+function endTask(npc, msg){ npc.task = null; npc.input = {}; npc.status = msg || 'looking for work'; }
+function planPath(npc, F, goal, ignore){
+  const g = buildNav(ignore);
+  const p = navFindPath(g, F.ch.translation(), goal);
+  npc.task.path = p ? [...p, goal] : null; npc.task.pi = 0;
+  return !!p;
+}
+function followPath(npc, F, h, maxV){
+  const T = npc.task; if (!T.path) return 'fail';
+  let wp = T.path[T.pi]; if (!wp) return 'done';
+  const t = F.ch.translation();
+  while (T.pi < T.path.length - 1 && Math.hypot(wp.x - t.x, wp.z - t.z) < 2.0){ T.pi++; wp = T.path[T.pi]; }
+  if (T.pi === T.path.length - 1 && Math.hypot(wp.x - t.x, wp.z - t.z) < .7) return 'done';
+  if (obstacleAhead(F, false)){ npc.input = {rem:true}; return 'wait'; }
+  steerTo(npc, F, wp, maxV);
+  return 'go';
+}
+function staffStep(h){
+  staffSync();
+  if (!staff.length) return;
+  // loon
+  spend(staff.length*STAFF_WAGE*h/60);
+  for (const npc of staff){
+    // een heftruck nemen
+    if (!npc.F || !forklifts.includes(npc.F) || npc.F.driver !== npc.id){
+      if (npc.F && npc.F.driver === npc.id) npc.F.driver = null;
+      npc.F = null;
+      const F = forklifts.find(f => f.ch && f.driver === null && !f.tipped && f.battery > 15);
+      if (!F){ npc.status = 'waiting for a free forklift'; continue; }
+      F.driver = npc.id; npc.F = F; npc.input = {}; npc.task = null;
+    }
+    const F = npc.F;
+    if (F.battery < 12 && (!npc.task || npc.task.phase === 'goPick')){ F.driver = null; npc.F = null; npc.task = null; npc.status = 'battery empty — waiting'; continue; }
+    if (!npc.task){
+      npc.idleT -= h; npc.input = {rem:true};
+      forkTo(npc, F, .05);
+      if (npc.idleT <= 0){ npc.idleT = 1.5; const t = findTask(npc); if (t) startTask(npc, t); else npc.status = 'no work right now'; }
+      continue;
+    }
+    const T = npc.task, P = T.P; T.t += h;
+    { const c = F.ch.translation(); T.wd = T.wd || {t:0, x:c.x, z:c.z};
+      T.wd.t += h; if (T.wd.t > 7){ const moved = Math.hypot(c.x - T.wd.x, c.z - T.wd.z); T.wd = {t:0, x:c.x, z:c.z};
+        if (moved < .3 && !['lift','lower','inPick','inDrop'].includes(T.phase)){ resetForklift(F); endTask(npc, 'got stuck — starting over'); continue; } } }
+    if (!pallets.includes(P) || T.t > 180){ endTask(npc, T.t > 180 ? 'gave up on a pallet' : 'looking for work'); continue; }
+    openDoorsNear(F);
+    const maxV = Math.min(F.model.vmax*.45, 1.8);
+    if (T.phase === 'goPick' || T.phase === 'goDrop'){
+      const target = T.phase === 'goPick' ? P.body.translation() : T.dest;
+      const u = T.phase === 'goPick' ? (T.uPick || (T.uPick = pickDir(F, P))) : (T.dest.u || (T.dest.u = dropDir(F, T.dest)));
+      const ap = approachFor(F, target, u);
+      if (!T.path){ if (!planPath(npc, F, ap.B, [P])){ T.tries++; if (T.tries > 3){ endTask(npc, 'could not reach a pallet'); continue; } T.path = null; npc.input = {rem:true}; continue; } T.ap = ap; T.u = u; }
+      const fy = T.phase === 'goPick' ? target.y + .03 : (T.dest.y + .2);
+      forkTo(npc, F, T.phase === 'goPick' ? Math.max(.05, Math.min(fy, .3)) : Math.max(.25, Math.min(fy, .4)));
+      const r = followPath(npc, F, h, maxV);
+      // vast? even achteruit en opnieuw plannen
+      const v = Math.abs(F.net.speed);
+      T.stuckT = (r === 'go' && v < .08) ? T.stuckT + h : 0;
+      if (T.stuckT > 3){ T.stuckT = 0; T.tries++; T.backT = 1.2; T.path = null; }
+      if (T.backT > 0){ T.backT -= h; npc.input = {achteruit:true, links:T.tries % 2 === 0}; continue; }
+      if (r === 'done'){ T.phase = T.phase === 'goPick' ? 'inPick' : 'inDrop'; T.path = null; }
+      else if (r === 'fail'){ T.path = null; T.tries++; if (T.tries > 4) endTask(npc, 'could not find a route'); }
+      continue;
+    }
+    if (T.phase === 'inPick' || T.phase === 'inDrop'){
+      // rechte inloop: vork op hoogte, langzaam naar binnen
+      const target = T.phase === 'inPick' ? P.body.translation() : T.dest;
+      const ap = approachFor(F, target, T.u);
+      const fy = T.phase === 'inPick' ? target.y + .035 : T.dest.y + .15;
+      const ready = forkTo(npc, F, fy);
+      if (!ready){ npc.input.vooruit = false; npc.input.achteruit = false; npc.input.rem = true; continue; }
+      const aim = {x:ap.O.x + T.u.x*1.5, z:ap.O.z + T.u.z*1.5};
+      steerTo(npc, F, aim, .6);
+      const fc = forkCenter(F), d = Math.hypot(fc.x - target.x, fc.z - target.z);
+      const ci = chassisInfo(F), along = (fc.x - target.x)*T.u.x + (fc.z - target.z)*T.u.z;
+      T.inT = (T.inT || 0) + h;
+      if (d < .45 || along > -.05 || T.inT > 9){
+        if (T.phase === 'inPick'){
+          if (d < 1.2){ placePalletAt(P, fc.x, fc.z, ci.yaw, F.fk.translation().y - .077); P.onFork = F.id; }
+          T.phase = 'lift'; T.liftTo = F.fk.translation().y + .18; T.inT = 0;
+        } else {
+          placePalletAt(P, T.dest.x, T.dest.z, T.dest.yaw, Math.max(T.dest.y, F.fk.translation().y - .077)); P.onFork = null;
+          T.phase = 'lower'; T.inT = 0;
+        }
+      }
+      continue;
+    }
+    if (T.phase === 'lift'){ npc.input = {rem:true}; if (forkTo(npc, F, T.liftTo)){ T.phase = 'backOut'; T.backD = 0; T.from = F.ch.translation(); } continue; }
+    if (T.phase === 'lower'){ npc.input = {rem:true}; if (T.lowTo === undefined) T.lowTo = Math.max(.03, T.dest.y + .05); if (forkTo(npc, F, T.lowTo) || (T.inT += h) > 1.5){ T.phase = 'backOff'; T.from = F.ch.translation(); T.stuckT = 0; } continue; }
+    if (T.phase === 'backOut' || T.phase === 'backOff'){
+      const t = F.ch.translation(), dd = Math.hypot(t.x - T.from.x, t.z - T.from.z);
+      npc.input = {achteruit:Math.abs(F.net.speed) < .7};
+      if (T.phase === 'backOut') forkTo(npc, F, Math.max(.3, T.liftTo)); else if (T.lowTo !== undefined) forkTo(npc, F, T.lowTo);
+      // klem? vork een stukje omhoog en opnieuw
+      T.stuckT = Math.abs(F.net.speed) < .05 ? (T.stuckT || 0) + h : 0;
+      if (T.stuckT > 1.5){ T.stuckT = 0; if (T.phase === 'backOff') T.lowTo = (T.lowTo || 0) + .04; else T.liftTo += .04; }
+      if (obstacleAhead(F, true)) npc.input = {rem:true};
+      if (dd > 2.6){
+        if (T.phase === 'backOut'){ T.phase = 'goDrop'; T.path = null; T.tries = 0; }
+        else { endTask(npc, 'looking for work'); notify(null, 'sfx', 'pickup'); }
+      }
+      continue;
+    }
+  }
+}
+function pickDir(F, P){
+  const use = palletUse(P), t = P.body.translation();
+  if (use.truck) return truckDir(use.truck);
+  if (use.slot) return slotDir(use.slot);
+  // vloer: de pallet-as die het best past bij waar je vandaan komt
+  const r = P.body.rotation(), yaw = 2*Math.atan2(r.y, r.w), c = F.ch.translation(), toP = {x:t.x - c.x, z:t.z - c.z}, l = Math.hypot(toP.x, toP.z) || 1;
+  let best = null, bd = -9; for (const a of [0, Math.PI/2, Math.PI, -Math.PI/2]){ const u = {x:Math.cos(yaw + a), z:-Math.sin(yaw + a)}, dot = (u.x*toP.x + u.z*toP.z)/l; if (dot > bd){ bd = dot; best = u; } }
+  return best;
+}
+function dropDir(F, dest){ const c = F.ch.translation(), dx = dest.x - c.x, dz = dest.z - c.z, l = Math.hypot(dx, dz) || 1; return Math.abs(dx) > Math.abs(dz) ? {x:Math.sign(dx), z:0} : {x:0, z:Math.sign(dz)}; }
+// ---------- aannemen en ontslaan ----------
+function hireStaff(){
+  company.staff = company.staff || [];
+  if (company.staff.length >= forklifts.length) return 'You need a forklift for every staff member — buy another forklift first';
+  if (cash() < STAFF_HIRE) return 'Not enough money';
+  spend(STAFF_HIRE);
+  const used = new Set(company.staff.map(s => s.name)), name = STAFF_NAMES.find(n => !used.has(n)) || 'Worker ' + (company.staff.length + 1);
+  company.staff.push({id:1000 + company.nextId++, name});
+  notify(null,'toast',`👷 ${name} joined your team — they will grab a free forklift`,'#9dff7a'); notify(null,'sfx','buy');
+  return null;
+}
+function fireStaff(id){
+  company.staff = (company.staff || []).filter(s => s.id !== id);
+  const n = staffById(id); if (n){ if (n.F && n.F.driver === n.id) n.F.driver = null; if (n.task && n.task.P) n.task.P.onFork = null; }
+  staffSync(); return null;
+}
+// =====================================================================
 //  PHYSICS STAP (solo of host) — het spel loopt gewoon door, geen werkdagen
 // =====================================================================
 let acc = 0, shake = 0;
 const isLive = () => state === 'play' || (state === 'pause' && NET.mode === 'host');
-function driverOf(F){ return F.driver === null ? null : players.find(p => p.id === F.driver) || null; }
+function driverOf(F){ return F.driver === null ? null : players.find(p => p.id === F.driver) || staff.find(s => s.id === F.driver) || null; }
 function physicsStep(h){
   const live = isLive();
   if (live){
@@ -2772,7 +3056,7 @@ function physicsStep(h){
     }
     if (ME) walkStep(ME, h);
     for (const P of players) if (P !== ME) placeBody(P);
-    applyDev(); economyStep(h); trucksStep(h); doorsStep(h);
+    applyDev(); economyStep(h); trucksStep(h); doorsStep(h); staffStep(h);
     elapsed += h;
     autosaveT -= h; if (autosaveT <= 0){ autosaveT = 20; saveCompany(); }
   }
@@ -3582,6 +3866,8 @@ function pcAction(a, g, pid){
       if (!inTruck && P.onFork === null && (up < .8 || t.y < -.3 || !inSite(t.x, t.z) || (t.y > .4 && !SLOTS.some(s => Math.abs(t.x - s.x) < .8 && Math.abs(t.z - s.z) < .9)))){ resetPallet(P); n++; } }
     notify(null,'toast', n ? `📦 ${n} pallet${n===1?'':'s'} reset — they stand outside against the warehouse` : 'No stuck pallets found', '#9dd7ff'); return null;
   }
+  if (a === 'hire') return hireStaff();
+  if (a === 'fire') return fireStaff(g.id);
   if (a === 'upgrade'){
     const u = UPGRADES.find(u => u.id === g.id); if (!u) return null;
     company.upg = company.upg || {}; const l = company.upg[u.id] || 0;
@@ -3633,7 +3919,7 @@ function doPC(a, g){
 // ---------- de computer zelf ----------
 let pcTab = 'company', pcRefresh = 0, pcHover = null;
 const pcForm = {prod:'fruit', n:2, express:false};
-const PCTABS = [['company','🏢 Company'],['market','📈 Market & buying'],['orders','📨 Orders'],['customers','🤝 Customers'],['fleet','🚜 Fleet'],['upgrades','⭐ Upgrades'],['plan','🗺 Warehouse plan']];
+const PCTABS = [['company','🏢 Company'],['market','📈 Market & buying'],['orders','📨 Orders'],['customers','🤝 Customers'],['fleet','🚜 Fleet'],['upgrades','⭐ Upgrades'],['staff','👷 Staff'],['plan','🗺 Warehouse plan']];
 $('pcTabs').innerHTML = PCTABS.map(([k,l]) => `<div class="tab" data-p="${k}">${l}</div>`).join('');
 document.querySelectorAll('#pcTabs .tab').forEach(t => t.onclick = () => { pcTab = t.dataset.p; renderPC(); });
 function openComputer(){ for (const c in keys) keys[c] = false; $('pc').style.display = 'flex'; freeMouse(); renderPC(); sfx('order'); }
@@ -3708,6 +3994,11 @@ function renderPC(){
         ${bar('Speed', m.vmax/mx.vmax)}${bar('Lift', m.lift/mx.lift)}${bar('Capacity', m.cap/mx.cap)}${bar('Battery', (1.5-m.drain)/1.0)}${bar('Agility', (m.steer-1)/.4)}
         <div class="sub" style="margin-top:6px">${Math.round(m.vmax*3.6)} km/h · max ${m.cap} kg · ${m.side ? 'sideshift' : 'no sideshift'}</div>
         <button class="btn primary" data-buy="${m.id}" ${company.cash < liftPrice(m) || free < 0 ? 'disabled' : ''}>Buy ${eur(liftPrice(m))}</button></div>`; }).join('') + `</div>`;
+  } else if (pcTab === 'staff'){
+    const list = company.staff || [], maxS = forklifts.length;
+    h += `<div class="pcbox"><h3>Your team</h3><div class="sub">Staff drive a free forklift by themselves: they unload supplier trucks into your racks and load customer trucks. They cost ${eur(STAFF_HIRE)} to hire and ${eur(STAFF_WAGE)} per minute. Hop into their forklift and they let you take over.</div></div>`;
+    h += `<table class="pct"><tr><th>Name</th><th>Doing</th><th></th></tr>` + (list.length ? list.map(s => { const n = staffById(s.id); return `<tr><td>👷 <b>${esc(s.name)}</b></td><td>${esc(n ? n.status : 'starting')}</td><td><button class="btn sm" data-fire="${s.id}">Let go</button></td></tr>`; }).join('') : '<tr><td colspan="3" class="sub">Nobody yet.</td></tr>') + `</table>`;
+    h += `<button class="btn primary" id="pcHire" style="width:auto;padding:10px 22px;margin-top:12px" ${list.length >= maxS || company.cash < STAFF_HIRE ? 'disabled' : ''}>👷 Hire someone (${eur(STAFF_HIRE)})</button><div class="sub" style="margin-top:6px">${list.length}/${maxS} — you need one forklift per staff member (and one for yourself is handy).</div>`;
   } else if (pcTab === 'upgrades'){
     h += `<div class="muted" style="text-align:left;margin:0 0 10px">Upgrades count for your whole warehouse — every forklift, also the ones you buy later.</div><div class="gcards">` + UPGRADES.map(u => {
       const l = upg(u.id), max = l >= u.costs.length, cost = max ? 0 : u.costs[l];
@@ -3738,6 +4029,8 @@ function renderPC(){
   on('[data-cust]', el => el.onclick = () => doPC('cust', {id:el.dataset.cust}));
   on('[data-buy]', el => el.onclick = () => doPC('buyLift', {model:el.dataset.buy}));
   on('[data-upg]', el => el.onclick = () => doPC('upgrade', {id:el.dataset.upg}));
+  if ($('pcHire')) $('pcHire').onclick = () => doPC('hire', {});
+  on('[data-fire]', el => el.onclick = async () => { if (await ask('Let this person go?', 'Let go')) doPC('fire', {id:+el.dataset.fire}); });
   on('[data-sell]', el => el.onclick = async () => { if (await ask('Sell this forklift? You get half the price back.', 'Sell')) doPC('sellLift', {id:+el.dataset.sell}); });
   if (pcTab === 'plan') setupPlan();
 }
@@ -4261,7 +4554,7 @@ setState('menu');
 window.__g = {world, forklifts, pallets, trucks, players, keys, padAct, NET, get docks(){return docks;}, get company(){return company;}, get ME(){return ME;}, get MF(){return MF;}, get state(){return state;},
   setState, play, buildHall, MODELS, PRODUCTS, CUSTOMERS, get SET(){return SET;}, hostSpawn, chassisInfo, strapPallet, saveCompany, get SLOTS(){return SLOTS;}, get BAYS(){return BAYS;},
   pcAction, doPC, openComputer, closePC, renderPC, setPcTab(t){ pcTab = t; renderPC(); }, toggleWalk, enterForklift, exitForklift, interactTarget, useTarget, toggleDoor, resetForklift, placeOrder, acceptOffer, genOffer, economyStep,
-  get elapsed(){return elapsed;}, set elapsed(v){ elapsed = v; }, truckPose, truckWorld, TTYPES, resetPallet, palletAim, STATIONS, stations, buildGround, bedSlotWorld, get TRACK(){return TRACK;}, truckLocal, bedPallets, makePlayer, teleportBody, buildForkliftPhysics, newCompanyNow, hostGame, joinGame,
+  get elapsed(){return elapsed;}, set elapsed(v){ elapsed = v; }, truckPose, truckWorld, TTYPES, staff, hireStaff, findTask, resetPallet, palletAim, STATIONS, stations, buildGround, bedSlotWorld, get TRACK(){return TRACK;}, truckLocal, bedPallets, makePlayer, teleportBody, buildForkliftPhysics, newCompanyNow, hostGame, joinGame,
   step(n){ for (let i=0;i<n;i++){ physicsStep(1/60); NET.tick++; } syncVisuals(1/60); updateCamera(1/60); updateHUD(1/60); updateGhosts(); updateMarkers(); renderer.render(scene,camera); }};
 let last = performance.now(), ghostT = 0, coT = 0;
 function loop(now){
