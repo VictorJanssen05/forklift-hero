@@ -234,7 +234,7 @@ const ACTIONS = {
   vooruit:['Forward / walk','g'], achteruit:['Reverse / walk back','g'], links:['Left','g'], rechts:['Right','g'],
   rem:['Brake','d'], vorkOp:['Fork up','d'], vorkNeer:['Fork down','d'], mastVoor:['Tilt mast forward','d'], mastAchter:['Tilt mast back','d'],
   schuifLinks:['Sideshift left','d'], schuifRechts:['Sideshift right','d'], sjorren:['Strap load (hold)','d'], toeter:['Horn','d'],
-  rennen:['Run','w'], bukken:['Crouch','w'], springen:['Jump','w'], gebruik:['Use / interact / clean up','w'],
+  rennen:['Run','w'], bukken:['Crouch','w'], springen:['Jump','w'], palletReset:['Reset the pallet you look at (puts it outside)','w'], gebruik:['Use / interact / clean up','w'],
   uitstappen:['Get in / get out of a forklift','g'], deur:['Open / close nearest roller door','g'], volgen:['Track the products a nearby customer truck needs','g'],
   camWissel:['Switch camera','g'], camReset:['Center camera','g'], terugzetten:['Reset forklift to its parking spot','g'],
   pauze:['Pause','g'], geluid:['Sound on/off','g'],
@@ -244,7 +244,7 @@ const DEFAULTS = {
   keys:{ vooruit:['KeyW','ArrowUp'], achteruit:['KeyS','ArrowDown'], links:['KeyA','ArrowLeft'], rechts:['KeyD','ArrowRight'],
          rem:['Space',''], vorkOp:['ShiftLeft','PageUp'], vorkNeer:['ControlLeft','PageDown'], mastVoor:['KeyR','Mouse2'], mastAchter:['KeyF','Mouse0'],
          schuifLinks:['KeyQ',''], schuifRechts:['KeyE',''], sjorren:['KeyB',''], toeter:['KeyH',''],
-         rennen:['ShiftLeft',''], bukken:['ControlLeft','KeyC'], springen:['Space',''], gebruik:['KeyE','Mouse0'],
+         rennen:['ShiftLeft',''], bukken:['ControlLeft','KeyC'], springen:['Space',''], palletReset:['KeyK',''], gebruik:['KeyE','Mouse0'],
          uitstappen:['KeyG',''], deur:['KeyO',''], volgen:['CapsLock',''],
          camWissel:['KeyV',''], camReset:['KeyX',''], terugzetten:['KeyT',''], pauze:['KeyP',''], geluid:['KeyM',''] },
   fov:72, sens:1, invertY:false, tpDist:7.5, tpPitch:22, autoCenter:true, fpLookBack:false, mouseLock:true,
@@ -390,14 +390,18 @@ const PLOTS = [
 ];
 // parkeer- en laadplaatsen voor de heftrucks van het bedrijf (achteruit tegen de muur, vork naar de hal)
 let SPOTS = [];   // parkeer- en laadplekken, zelf neergezet via de plattegrond
-const SPOT_PRICE = 300, SPOT_LEN = 3;
+const SPOT_PRICE = 300, SPOT_LEN = 3, SPOT_L = 3.9, SPOT_W = 2.7, PLAN_GRID = .5;
 const spotById = id => SPOTS.find(s => s.id === id);
 const spotNo = id => SPOTS.findIndex(s => s.id === id) + 1;
+// parkeerplek: x,z = midden; rot 0 = heftruck kijkt naar +-z, rot 1 = naar +-x; face = welke kant de vork op wijst
+function spotRect(sp){ const r = sp.rot ? 1 : 0, hx = r ? SPOT_L/2 : SPOT_W/2, hz = r ? SPOT_W/2 : SPOT_L/2; return {x0:sp.x - hx, x1:sp.x + hx, z0:sp.z - hz, z1:sp.z + hz}; }
 function spotWorld(sp){
-  const pl = PLOTS.find(p => p.id === sp.p), x0 = gridX0(pl) + sp.gx*BAY, z0 = gridZ0(pl) + sp.gz*CELL_Z, z1 = z0 + SPOT_LEN*CELL_Z;
-  return {id:sp.id, plot:sp.p, p:sp.p, gx:sp.gx, gz:sp.gz, face:sp.face, x0, x1:x0+BAY, z0, z1, x:x0+BAY/2, z: sp.face > 0 ? z0 + 2.2 : z1 - 2.2, yaw: sp.face > 0 ? -Math.PI/2 : Math.PI/2};
+  const r = spotRect(sp), f = sp.face < 0 ? -1 : 1, rot = sp.rot ? 1 : 0;
+  let x, z, yaw;
+  if (!rot){ x = sp.x; z = f > 0 ? r.z0 + 2.2 : r.z1 - 2.2; yaw = f > 0 ? -Math.PI/2 : Math.PI/2; }
+  else { z = sp.z; x = f > 0 ? r.x0 + 2.2 : r.x1 - 2.2; yaw = f > 0 ? 0 : Math.PI; }
+  return Object.assign({id:sp.id, plot:sp.p, p:sp.p, face:f, rot, cx:sp.x, cz:sp.z, x, z, yaw}, r);
 }
-const spotAt = (p, gx, gz) => SPOTS.find(s => s.p === p && s.gx === gx && gz >= s.gz && gz < s.gz + SPOT_LEN);
 const OFFICE = {x0:.3, z0:13.3, x1:4.7, z1:17.7, door:[14.9,16.0]};
 const COMPUTER = {x:1.15, z:16.95};
 const PLAYER_SPAWN = {x:5.8, z:15.4};
@@ -407,27 +411,29 @@ const ownedAt = (x,z) => OWNED.find(p => x >= p.x0 && x < p.x1 && z >= p.z0 && z
 const inHall = (x,z) => !!ownedAt(x,z);
 const inSite = (x,z) => x > -42 && x < 49 && z > -4 && z < 38;
 const hallKey = () => OWNED.map(p => p.id).sort().join(',');
-// rekraster
-const gridX0 = pl => pl.x0 + (16 - GRID_NX*BAY)/2, gridZ0 = pl => pl.z0 + .6;
-// rek: rot 0 = lang in x-richting (1 vakje), rot 1 = 90 graden gedraaid, lang in z-richting (2 vakjes onder elkaar)
-const BAY_ROT_LEN = 2*CELL_Z;
+// oude opslag (vakjes) -> vrije posities
+const gridX0 = pl => pl.x0 + (16 - 4*BAY)/2, gridZ0 = pl => pl.z0 + .6;
+// rek: x,z = midden; rot 0 = lang in x-richting, rot 1 = 90 graden gedraaid (lang in z-richting); face = kant waar de pallets in gaan
+const BAY_ROT_LEN = BAY;
 function bayRect(b){
-  const pl = PLOTS.find(p => p.id === b.p), cx0 = gridX0(pl) + b.gx*BAY, cz0 = gridZ0(pl) + b.gz*CELL_Z;
-  if (b.rot) return {x0:cx0 + (BAY-RD)/2, x1:cx0 + (BAY+RD)/2, z0:cz0, z1:cz0 + BAY_ROT_LEN, pl, rot:1};
-  return {x0:cx0, x1:cx0+BAY, z0:cz0 + .1, z1:cz0 + .1 + RD, pl, rot:0};
+  const pl = PLOTS.find(p => p.id === b.p);
+  if (b.rot) return {x0:b.x - RD/2, x1:b.x + RD/2, z0:b.z - BAY/2, z1:b.z + BAY/2, pl, rot:1};
+  return {x0:b.x - BAY/2, x1:b.x + BAY/2, z0:b.z - RD/2, z1:b.z + RD/2, pl, rot:0};
 }
-const bayCells = b => b.rot ? [[b.gx, b.gz], [b.gx, b.gz+1]] : [[b.gx, b.gz]];
-const bayAt = (p, gx, gz, list) => (list || (company && company.bays) || []).find(b => b.p === p && bayCells(b).some(([x, z]) => x === gx && z === gz));
-function cellBlocked(pl, gx, gz){
-  const x0 = gridX0(pl) + gx*BAY, z0 = gridZ0(pl) + gz*CELL_Z, x1 = x0 + BAY, z1 = z0 + CELL_Z;
-  const hit = (a) => x0 < a.x1 && x1 > a.x0 && z0 < a.z1 && z1 > a.z0;
-  if (pl.id === 'p00' && hit({x0:OFFICE.x0-.2, x1:OFFICE.x1+1.6, z0:OFFICE.z0-1.0, z1:OFFICE.z1})) return 'office';
-  if (spotAt(pl.id, gx, gz)) return 'parking';
-  if (pl.dock && hit({x0:pl.x0, x1:pl.x0+7, z0:pl.dock.z0-1.5, z1:pl.dock.z1+1.5})) return 'door';
-  if (pl.sdoor && hit({x0:pl.sdoor.x0-1.5, x1:pl.sdoor.x1+1.5, z0:pl.z1-7, z1:pl.z1})) return 'door';
+const bayCode = b => 'R' + (b.id || 0);
+const plotOf = (x, z) => PLOTS.find(p => x >= p.x0 && x < p.x1 && z >= p.z0 && z < p.z1);
+const snapG = v => Math.round(v/PLAN_GRID)*PLAN_GRID;
+const rectHit = (r, a) => r.x0 < a.x1 && r.x1 > a.x0 && r.z0 < a.z1 && r.z1 > a.z0;
+// mag hier iets staan? (binnen je eigen loods, niet tegen de muur, niet voor een deur of het kantoor, niet over een ander rek of parkeerplek)
+function placeBlocked(r, ignore){
+  const m = .55, pts = [[r.x0,r.z0],[r.x1,r.z0],[r.x0,r.z1],[r.x1,r.z1],[(r.x0+r.x1)/2,r.z0],[(r.x0+r.x1)/2,r.z1],[r.x0,(r.z0+r.z1)/2],[r.x1,(r.z0+r.z1)/2]];
+  for (const [x, z] of pts) for (const [dx, dz] of [[-m,0],[m,0],[0,-m],[0,m]]) if (!ownedAt(x + dx, z + dz)) return 'outside';
+  if (OWNED.some(p => p.id === 'p00') && rectHit(r, {x0:OFFICE.x0 - .3, x1:OFFICE.x1 + 1.6, z0:OFFICE.z0 - 1, z1:OFFICE.z1 + .3})) return 'office';
+  for (const d of docks){ const z = d.axis === 'z' ? {x0:d.a0 - 1, x1:d.a1 + 1, z0:d.c - 6, z1:d.c} : {x0:d.c, x1:d.c + 6, z0:d.a0 - 1, z1:d.a1 + 1}; if (rectHit(r, z)) return 'door'; }
+  for (const b of company.bays) if (b !== ignore && rectHit(r, bayRect(b))) return 'rack';
+  for (const sp of company.spots) if (sp !== ignore && rectHit(r, spotRect(sp))) return 'parking';
   return null;
 }
-const bayCode = b => `${PLOTS.findIndex(p => p.id === b.p)+1}${'ABCDEFGHIJKLM'[b.gz]}${b.gx+1}`;
 
 const hemi = new THREE.HemisphereLight(0xf4f7ff, 0x8a8478, .7); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff1d8, 2.2);
@@ -951,17 +957,16 @@ function forSale(pl){
 const spotTexCache = {};
 function chargerFor(s){
   // laadpaal achter in de hoek, de vloer blauw met witte rand
-  const rz = s.face > 0 ? s.z0 + .3 : s.z1 - .3;
-  solid(.34,1.3,.3,PAINT(0x3a3f47),s.x0 + .24,.65,rz,0,.04);
-  mbox(.02,.2,.2,new THREE.MeshStandardMaterial({color:0x111111,emissive:0x2bff6b,emissiveIntensity:1.6}),s.x0 + .42,1.0,rz,PARENT,false);
-  const n = spotNo(s.id), key = n + '_' + s.face;
+  if (!s.rot){ const rz = s.face > 0 ? s.z0 + .3 : s.z1 - .3; solid(.34,1.3,.3,PAINT(0x3a3f47),s.x0 + .24,.65,rz,0,.04); mbox(.02,.2,.2,new THREE.MeshStandardMaterial({color:0x111111,emissive:0x2bff6b,emissiveIntensity:1.6}),s.x0 + .42,1.0,rz,PARENT,false); }
+  else { const rx = s.face > 0 ? s.x0 + .3 : s.x1 - .3; solid(.3,1.3,.34,PAINT(0x3a3f47),rx,.65,s.z0 + .24,0,.04); mbox(.2,.2,.02,new THREE.MeshStandardMaterial({color:0x111111,emissive:0x2bff6b,emissiveIntensity:1.6}),rx,1.0,s.z0 + .42,PARENT,false); }
+  const n = spotNo(s.id), key = n + '_' + s.face + '_' + s.rot;
   const tex = spotTexCache[key] || (spotTexCache[key] = ctex(128, 192, (g,w,h) => {
     g.fillStyle = 'rgba(40,110,220,.6)'; g.fillRect(0,0,w,h);
     g.strokeStyle = '#fff'; g.lineWidth = 6; g.strokeRect(3,3,w-6,h-6);
     textOn(g, '⚡P' + n, w/2, h/2, 34, '#ffe14d');
   }));
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(BAY - .3, SPOT_LEN*CELL_Z - .2), new THREE.MeshStandardMaterial({map:tex, transparent:true, roughness:.6}));
-  m.rotation.x = -Math.PI/2; if (s.face < 0) m.rotation.z = Math.PI; m.position.set(s.x, .011, (s.z0 + s.z1)/2); m.receiveShadow = true; hallG.add(m);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(SPOT_W - .3, SPOT_L - .2), new THREE.MeshStandardMaterial({map:tex, transparent:true, roughness:.6}));
+  m.rotation.x = -Math.PI/2; m.rotation.z = (s.face < 0 ? Math.PI : 0) + (s.rot ? -Math.PI/2 : 0); m.position.set((s.x0 + s.x1)/2, .011, (s.z0 + s.z1)/2); m.receiveShadow = true; hallG.add(m);
 }
 const sd_unless = pl => !!(pl.sdoor && pl.sdoor.unless && OWNED.some(p => p.id === pl.sdoor.unless));
 function buildHall(ids, bays, spots){
@@ -1369,9 +1374,9 @@ const LANE_IN = -30, LANE_OUT = -36, YARD_X0 = -42;
 const PIT_LEN = 21.4, PIT_W = 3.6, PIT_RAMP = 6;
 // de laadplekken (zoals op de schets): ontvangst voor de eerste loods, verzenden voor de uitbreiding, en een koopbare zij-ingang
 const STATIONS = [
-  {id:'R1', name:'Receiving door',     kind:'in',  door:{x:0,   z:4.5}, dir:{x:-1, z:0}, lane:LANE_IN,  col:'#26a048', truck:null},
-  {id:'S1', name:'Shipping door',      kind:'out', door:{x:0,   z:27},  dir:{x:-1, z:0}, lane:LANE_OUT, col:'#2f6fb8', truck:null},
-  {id:'S2', name:'Side shipping door', kind:'out', door:{x:4.5, z:36},  dir:{x:0,  z:1}, lane:LANE_OUT, col:'#d23b3b', truck:null, needs:'p10', price:6000},
+  {id:'R1', name:'Receiving pad',      kind:'in',  door:{x:0,   z:4.5}, at:{x:-1.5, z:10.6}, dir:{x:-1, z:0}, lane:LANE_IN,  col:'#26a048', load:'side', truck:null},
+  {id:'S1', name:'Shipping pad',       kind:'out', door:{x:0,   z:27},  at:{x:-1.5, z:33.2}, dir:{x:-1, z:0}, lane:LANE_OUT, col:'#2f6fb8', load:'side', truck:null},
+  {id:'S2', name:'Loading dock',       kind:'out', door:{x:4.5, z:36},  dir:{x:0,  z:1}, lane:LANE_OUT, col:'#d23b3b', load:'rear', pit:true, truck:null, needs:'p10', price:6000},
 ];
 const SIDE_DOOR_PRICE = 6000;
 const stationActive = st => !st.needs || (!!company && company.plots.includes(st.needs) && !!company.sideDoor);
@@ -1395,7 +1400,7 @@ function bez(p0, p1, p2, p3, n=26){ const out = []; for (let i=1;i<=n;i++){ cons
 // geometrie van een laadplek: D = achterkant bij de deur, Q = waar het rechte stuk begint, A = stoppunt op de weg, E = terug op de weg
 function stationGeom(st){
   if (st._g) return st._g;
-  const D = vadd(st.door, st.dir, .35), Q = vadd(D, st.dir, 20.2), lane = st.lane;
+  const D = st.at ? {x:st.at.x, z:st.at.z} : vadd(st.door, st.dir, .35), Q = vadd(D, st.dir, 20.2), lane = st.lane;
   const A = st.dir.x < 0 ? {x:lane, z:D.z + 13} : {x:lane, z:Q.z + 14};
   const E = st.dir.x < 0 ? {x:lane, z:D.z + 15} : {x:lane, z:Q.z + 24};
   const revTail = [A, ...bez(A, vadd(A, {x:0, z:-1}, 9), vadd(Q, st.dir, 9), Q), D];
@@ -1408,6 +1413,7 @@ const laneU = z => z - (ROAD_START - 40);
 // de route die bij de toestand van de vrachtwagen hoort (ook op andere computers precies hetzelfde)
 function setTruckPath(T){
   const st = T.dock;
+  if (st) truckCfg(T, st.load);
   if (T.state === 'queue' || T.state === 'approach' || !st){ T.path = LANE_PATHS[T.lane]; T.mode = 'fwd'; }
   else if (T.state === 'reverse' || T.state === 'parked'){ const g = stationGeom(st); T.path = mkPath([{x:g.A.x, z:g.A.z + T.L + 1}, ...g.revTail]); T.mode = 'rev'; }
   else { T.path = stationGeom(st).exit; T.mode = 'fwd'; }
@@ -1415,6 +1421,7 @@ function setTruckPath(T){
 }
 // hoogte in de laadkuil: de vrachtwagen zakt zo ver dat de laadvloer gelijk ligt met de loodsvloer
 function pitDepth(st, pt){
+  if (!st.pit) return 0;
   const d = (pt.x - st.door.x)*st.dir.x + (pt.z - st.door.z)*st.dir.z, lat = Math.abs((pt.x - st.door.x)*st.dir.z - (pt.z - st.door.z)*st.dir.x);
   if (lat > PIT_W/2 + .5 || d < -.5 || d > PIT_LEN) return 0;
   return d < PIT_LEN - PIT_RAMP ? 1 : (PIT_LEN - d)/PIT_RAMP;
@@ -1450,16 +1457,27 @@ function makeTruck(typeId, dock, colIdx, id, label, labelCol, lane){
   const c = (hx,hy,hz,x,y,z) => world.createCollider(RAPIER.ColliderDesc.cuboid(hx,hy,hz).setTranslation(x,y,z).setFriction(.7).setRestitution(0), T.body);
   c(L/2,.06,W/2, L/2,BH-.06,0);                       // laadvloer
   c(L/2,(BH-.3)/2,W/2-.2, L/2,(BH-.3)/2+.18,0);        // chassis
-  for (const s of [-1,1]) c(L/2,RH/2,.04, L/2,BH+RH/2,s*(W/2-.02));   // zijwanden (achterkant open: daar rijd je in)
+  c(L/2,RH/2,.04, L/2,BH+RH/2,-(W/2-.02));          // verre zijwand
+  T.cNear = c(L/2,RH/2,.04, L/2,BH+RH/2,W/2-.02);      // laadkant (open bij zijkant laden)
+  T.cRear = c(.04,RH/2,W/2, -.02,BH+RH/2,0);           // achterdeuren (open bij het laaddok)
+  T.cRail = c(L/2-.1,.22,.03, L/2,BH+.22,W/2-1.32);    // aanslag: verder kun je met je vork niet bij
   c(L/2,.05,W/2, L/2,BH+RH+.05,0);                    // dak
   c(.05,RH/2,W/2, L+.05,BH+RH/2,0);                   // voorwand
   c(tt.cabLen/2,tt.cabH/2,W/2, L+.25+tt.cabLen/2,tt.cabH/2+.35,0);
   for (const x of [...tt.rear, ...tt.front]) for (const s of [-1,1]) c(tt.wr,tt.wr,.18, x,tt.wr,s*(W/2-.22));
   T.g = new THREE.Group(); scene.add(T.g);
   buildTruckVisual(T);
+  truckCfg(T, dock ? dock.load : 'side');
   placeTruck(T);
   trucks.push(T); if (dock) dock.truck = T;
   return T;
+}
+// zijkant laden (parkeerplek) of achterkant laden (laaddok)
+function truckCfg(T, load){
+  if (T.cfg === load) return; T.cfg = load;
+  const side = load === 'side';
+  T.cNear.setEnabled(!side); T.cRear.setEnabled(side); T.cRail.setEnabled(side);
+  if (T.vNear) T.vNear.visible = !side; if (T.vRear) T.vRear.visible = side; if (T.vRail) T.vRail.visible = side; if (T.vDoors) T.vDoors.visible = !side;
 }
 const _te = new THREE.Euler(0, 0, 0, 'YXZ'), _tq = new THREE.Quaternion();
 function placeTruck(T){
@@ -1500,12 +1518,17 @@ function buildTruckVisual(T){
   for (const z of [-.45,.45]) mbox(chLen,.25,.18,tDark,chLen/2,Math.max(.45, BH-.32),z,G);
   for (const z of [-W/2+.02, W/2-.02]) mbox(L,.18,.06,M(0xc8ccd2,{metalness:.8,roughness:.3}),L/2,BH-.1,z,G);
   // zeilen aan beide kanten, binnenkant licht
-  for (const s of [-1,1]){ const cs = mbox(L-.1,RH,.04,cm,L/2,BH+RH/2,s*(W/2-.02),G); if (s < 0) cs.rotation.y = Math.PI; }
+  { const cs = mbox(L-.1,RH,.04,cm,L/2,BH+RH/2,-(W/2-.02),G); cs.rotation.y = Math.PI; }
+  T.vNear = mbox(L-.1,RH,.04,cm,L/2,BH+RH/2,W/2-.02,G);
+  // opgerold zeil aan de laadkant
+  mbox(L-.1,.16,.16,cm,L/2,BH+RH-.1,W/2-.06,G);
   mbox(L+.1,.1,W+.06,tSilver,L/2,BH+RH+.05,0,G);
   mbox(.1,RH+.1,W,tSilver,L+.05,BH+RH/2,0,G);
   for (const x of [0,L]) for (const z of [-W/2+.03, W/2-.03]) mbox(.1,RH+.08,.1,M(0xb8bec5,{metalness:.7}),x,BH+RH/2,z,G);
   // achterdeuren open tegen de zijkanten geklapt
-  for (const s of [-1,1]) mbox(W/2-.05,RH-.05,.05,tSilver,W/4,BH+RH/2,s*(W/2+.07),G);
+  T.vDoors = new THREE.Group(); G.add(T.vDoors); for (const s of [-1,1]) mbox(W/2-.05,RH-.05,.05,tSilver,W/4,BH+RH/2,s*(W/2+.07),T.vDoors);
+  T.vRear = mbox(.06,RH,W-.05,tSilver,-.03,BH+RH/2,0,G);
+  T.vRail = new THREE.Group(); G.add(T.vRail); { const rail = M(0xffc61a,{roughness:.5}); mbox(L-.2,.1,.06,rail,L/2,BH+.36,W/2-1.32,T.vRail); for (let x=.4; x<L-.2; x+=1.85) mbox(.06,.36,.06,rail,x,BH+.18,W/2-1.32,T.vRail); }
   mbox(.08,.12,W,M(0x2a2c30,{metalness:.6}),-.04,BH-.08,0,G);   // achterbumper
   for (const x of [...tt.rear, ...tt.front]) for (const s of [-1,1]) wheel(x, s*(W/2-.22));
   T.brake = new THREE.MeshStandardMaterial({color:0x550000,emissive:0xff2200,emissiveIntensity:2});
@@ -1542,7 +1565,7 @@ function bedPallets(T){
   return pallets.filter(P => { const t = P.body.translation(), l = truckLocal(T, t.x, t.y, t.z); return l.x > -.3 && l.x < tt.len && Math.abs(l.z) < tt.w/2 && l.y > tt.bedH - .3 && l.y < tt.bedH + .7; });
 }
 // plekken in de laadbak: één rij in het midden, vanaf de voorkant (je rijdt van achteren naar binnen)
-function bedSlotWorld(T, i){ const tt = T.tt; return truckWorld(T, tt.len - .8 - i*1.3, tt.bedH + .008, 0); }
+function bedSlotWorld(T, i){ const tt = T.tt; return T.cfg === 'rear' ? truckWorld(T, tt.len - .8 - i*1.3, tt.bedH + .008, 0) : truckWorld(T, 1.15 + i*1.85, tt.bedH + .008, tt.w/2 - .66); }
 // ---------- botsingen voorkomen ----------
 function truckPoints(O, pose){
   const p = pose || O.pose, c = Math.cos(p.yaw), sn = Math.sin(p.yaw), pts = [];
@@ -1592,7 +1615,7 @@ function buildGround(){
   if (pitG) scene.remove(pitG);
   groundBody = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
   pitG = new THREE.Group(); scene.add(pitG);
-  const holes = stations().map(st => {
+  const holes = stations().filter(st => st.pit).map(st => {
     const a = vadd(st.door, st.dir, .6), b = vadd(st.door, st.dir, PIT_LEN);
     return {x0:Math.min(a.x, b.x) - (st.dir.x ? 0 : PIT_W/2), x1:Math.max(a.x, b.x) + (st.dir.x ? 0 : PIT_W/2), z0:Math.min(a.z, b.z) - (st.dir.z ? 0 : PIT_W/2), z1:Math.max(a.z, b.z) + (st.dir.z ? 0 : PIT_W/2), st};
   });
@@ -1609,6 +1632,20 @@ function buildGround(){
     }
   }
   const concrete = M(0x9a9c9f,{roughness:.95}), dark = M(0x6c6f73,{roughness:.95}), stripe = new THREE.MeshStandardMaterial({map:stripeTex, roughness:.5});
+  // betonnen parkeerplek op vloerhoogte, met ruimte om met de heftruck langs de vrachtwagen te werken
+  const padTex = ctex(256, 256, (g, w, h) => { g.fillStyle = '#b9b7b1'; g.fillRect(0, 0, w, h); noise(g, w, h, 2600, ['#b1afa9','#c2c0ba','#aaa8a2'], 1, 3, .7); g.strokeStyle = 'rgba(60,60,60,.25)'; g.lineWidth = 2; for (let k=0;k<=w;k+=64){ g.beginPath(); g.moveTo(k,0); g.lineTo(k,h); g.stroke(); g.beginPath(); g.moveTo(0,k); g.lineTo(w,k); g.stroke(); } }, [6, 3]);
+  for (const st of stations().filter(st => !st.pit)){
+    const g0 = stationGeom(st), zMin = Math.min(st.door.z - 2.4, g0.D.z - 1.6), zMax = g0.D.z + 1.9, xMin = -21.5, xMax = 0;
+    const pad = new THREE.Mesh(new THREE.PlaneGeometry(xMax - xMin, zMax - zMin), new THREE.MeshStandardMaterial({map:padTex, roughness:.95}));
+    pad.rotation.x = -Math.PI/2; pad.position.set((xMin+xMax)/2, -.006, (zMin+zMax)/2); pad.receiveShadow = true; pitG.add(pad);
+    const edge = new THREE.MeshBasicMaterial({color:new THREE.Color(st.col)});
+    for (const [w, d, x, z] of [[xMax-xMin, .25, (xMin+xMax)/2, zMin], [xMax-xMin, .25, (xMin+xMax)/2, zMax], [.25, zMax-zMin, xMin, (zMin+zMax)/2]]){ const e = new THREE.Mesh(new THREE.PlaneGeometry(w, d), edge); e.rotation.x = -Math.PI/2; e.position.set(x, -.004, z); pitG.add(e); }
+    // vak voor de vrachtwagen
+    const box = new THREE.MeshBasicMaterial({color:0xf2f2f2});
+    for (const [w, d, x, z] of [[19.5, .12, g0.D.x - 9.75, g0.D.z - 1.45], [19.5, .12, g0.D.x - 9.75, g0.D.z + 1.45]]){ const e = new THREE.Mesh(new THREE.PlaneGeometry(w, d), box); e.rotation.x = -Math.PI/2; e.position.set(x, -.003, z); pitG.add(e); }
+    const lt = signTex(st.name.toUpperCase(), st.col, '#fff', 1024, 160, 84);
+    const lbl = new THREE.Mesh(new THREE.PlaneGeometry(5.6, .9), new THREE.MeshBasicMaterial({map:lt, transparent:true})); lbl.rotation.x = -Math.PI/2; lbl.position.set(-12, -.002, (zMin + g0.D.z - 1.45)/2); pitG.add(lbl);
+  }
   for (const h of holes){
     const st = h.st, PD = 1.3, along = st.dir, side = {x:Math.abs(along.z), z:Math.abs(along.x)};
     const cx = (h.x0+h.x1)/2, cz = (h.z0+h.z1)/2, lenA = PIT_LEN - .6;
@@ -1989,7 +2026,7 @@ let elapsed = 0, autosaveT = 20;
 const START_CASH = 4500, JOIN_BONUS = 1500;
 const SAVE_KEY = 'fh5_company';
 function newCompany(name){
-  return {v:5, name:name || 'Forklift Hero Logistics', cash:START_CASH, plots:['p00'], bays:[], fleet:[{id:1, model:'m12', home:1}], spots:[{id:1, p:'p00', gx:3, gz:0, face:1}],
+  return {v:5, name:name || 'Forklift Hero Logistics', cash:START_CASH, plots:['p00'], bays:[], fleet:[{id:1, model:'m12', home:1}], spots:[{id:1, p:'p00', x:12.05, z:2.55, rot:0, face:1}], inv:{bays:0, spots:0},
     stock:null, customers:['hoek','plein'], market:null, offers:[], jobs:[], joined:[], autoAccept:false, stats:{earned:0, spent:0, shipped:0, received:0}, nextId:100, time:0};
 }
 let company = store.get(SAVE_KEY, null);
@@ -2373,6 +2410,22 @@ function doClean(P, bIdx){
   notify(null, 'sfx', 'pickup');
   if (NET.mode === 'host') netSend({t:'rm', id:P.id, bi:bIdx});
 }
+// pallet resetten: rechtop buiten op het terrein, tegen de loods (noordelijk van de ontvangstplek)
+const RESET_SPOTS = []; for (const z of [.4, -1.4, -3.1]) for (const x of [-1.4, -3.0, -4.6, -6.2, -7.8]) RESET_SPOTS.push({x, z});
+function resetPallet(P){
+  if (!pallets.includes(P)) return;
+  const free = RESET_SPOTS.find(s => !pallets.some(Q => Q !== P && Math.hypot(Q.body.translation().x - s.x, Q.body.translation().z - s.z) < 1.3)) || RESET_SPOTS[0];
+  for (const F of forklifts) if (P.onFork === F.id) P.onFork = null;
+  placePalletAt(P, free.x, free.z, 0, .03); P.tipped = false; P.stored = false;
+  ftextAll({x:free.x, y:.5, z:free.z}, 'Pallet reset', '#9dd7ff');
+}
+function palletAim(P){
+  if (P.drive !== null) return null;
+  const W = P.walk, yaw = W.yaw + camYaw, fx = Math.cos(yaw), fz = -Math.sin(yaw);
+  let best = null, bd = 2.8;
+  for (const Q of pallets){ const t = Q.body.translation(), dx = t.x - W.x, dz = t.z - W.z, d = Math.hypot(dx, dz); if (d < bd && (dx*fx + dz*fz)/Math.max(d, .01) > .3){ bd = d; best = Q; } }
+  return best;
+}
 const cleanRing = new THREE.Mesh(new THREE.TorusGeometry(.45,.04,8,32), new THREE.MeshBasicMaterial({color:0xffe14d}));
 cleanRing.rotation.x = Math.PI/2; cleanRing.visible = false; scene.add(cleanRing);
 // =====================================================================
@@ -2538,7 +2591,7 @@ function trucksStep(h){
         if (job.kind === 'in'){
           for (let i=0;i<job.n;i++){ const w = bedSlotWorld(T, Math.round((i+.5)*tt.slots/job.n - .5)); hostSpawn({x:w.x, y:w.y, z:w.z, yaw:T.pose.yaw, prod:job.prod}); }
           company.jobs = company.jobs.filter(j => j !== job);
-          notify(null,'toast',`📥 ${T.dock.name}: ${job.n}× ${prodById(job.prod).name} arrived — drive in from the back and unload the ${tt.name.toLowerCase()}`,'#9dff7a');
+          notify(null,'toast',`📥 ${T.dock.name}: ${job.n}× ${prodById(job.prod).name} arrived — ${T.cfg === 'rear' ? 'drive in from the back and unload it' : 'unload it from the open side'}`,'#9dff7a');
         } else notify(null,'toast',`📤 ${T.dock.name}: ${job.label} wants ${itemsText(job.items)}`,'#ffd27a');
       }
       // weggereden van de deur: de volgende vrachtwagen mag al komen
@@ -2647,7 +2700,7 @@ function savePallets(){
 }
 function spawnStock(){
   let list = company.stock;
-  if (!list) list = [{prod:'fruit', seed:11, x:-2.6, y:.004, z:9.6, yaw:0}, {prod:'cans', seed:12, x:-2.6, y:.004, z:11.4, yaw:0}, {prod:'drinks', seed:13, x:-2.6, y:.004, z:13.2, yaw:0}];
+  if (!list) list = [{prod:'fruit', seed:11, x:-2.6, y:.004, z:.4, yaw:0}, {prod:'cans', seed:12, x:-2.6, y:.004, z:-1.4, yaw:0}, {prod:'drinks', seed:13, x:-4.4, y:.004, z:.4, yaw:0}];
   // vastgesjorde lading blijft vastgesjord na het opnieuw starten
   for (const s of list){ const P = spawnLoad(Object.assign({}, s, {id:nextPalletId++})); if (s.st && !P.strapped) strapPallet(P); }
 }
@@ -2834,6 +2887,7 @@ function hostCmd(P, d){
   else if (d.c === 'exit') exitForklift(P);
   else if (d.c === 'door'){ const dk = docks[d.d]; if (dk) toggleDoor(dk); }
   else if (d.c === 'clean'){ const Q = pallets.find(p => p.id === d.id); if (Q) doClean(Q, d.bi); }
+  else if (d.c === 'preset'){ const Q = pallets.find(p => p.id === d.id); if (Q) resetPallet(Q); }
   else if (d.c === 'reset'){ const F = forklifts.find(f => f.id === P.drive); if (F) resetForklift(F); }
   else if (d.c === 'pc'){ const err = pcAction(d.a, d.args || {}, P.id); if (err) notify(P.id,'toast',err,'#ff6b6b'); sendCompany(); }
 }
@@ -2901,7 +2955,7 @@ function syncTrucks(list){
     const d = di >= 0 ? STATIONS[di] || null : null;
     let T = trucks.find(t => t.id === id);
     if (!T){ T = makeTruck(type, d, col, id, label, lcol, lane); T.u = s; }
-    else if (T.dock !== d){ if (T.dock && T.dock.truck === T) T.dock.truck = null; T.dock = d; if (d) d.truck = T; }
+    else if (T.dock !== d){ if (T.dock && T.dock.truck === T) T.dock.truck = null; T.dock = d; if (d){ d.truck = T; truckCfg(T, d.load); } }
     if (T.state !== st){ T.state = st; setTruckPath(T); T.u = s; }
     T.ts = s; T.job = job; T.blocked = blocked || null;
   }
@@ -3257,6 +3311,7 @@ function pressAction(code){
     else if (is('camReset')) resetCam();
     else if (is('uitstappen')) toggleWalk();
     else if (walking && is('gebruik')) useTarget(interactTarget(ME));
+    else if (walking && is('palletReset')){ const Q = palletAim(ME); if (!Q) toast('Look at a pallet first', '#ffcf5a'); else if (NET.mode === 'client') netSend({t:'cmd', c:'preset', id:Q.id}); else resetPallet(Q); }
     else if (is('deur')){
       const x = MF ? MF.ch.translation().x : ME.walk.x, z = MF ? MF.ch.translation().z : ME.walk.z;
       const d = nearestDoor(x, z, 9);
@@ -3442,18 +3497,49 @@ function somethingIn(r, m=.35){
   if (forklifts.some(F => { if (!F.ch) return false; const c = chassisInfo(F); return [0,-.8,-1.6,.8].some(k => inR(c.t.x + c.fwd.x*k, c.t.z + c.fwd.z*k)); })) return true;
   return players.some(P => P.drive === null && inR(P.walk.x, P.walk.z));
 }
-function bayFitErr(pl, gx, gz, rot, ignore){
-  const cells = rot ? [[gx, gz], [gx, gz+1]] : [[gx, gz]];
-  for (const [x, z] of cells){
-    if (!(x >= 0 && x < GRID_NX && z >= 0 && z < GRID_NZ)) return rot ? 'A turned rack needs 2 free squares (top to bottom)' : 'Outside the hall';
-    const why = cellBlocked(pl, x, z); if (why) return `Keep that spot free (${why})`;
-    const o = bayAt(pl.id, x, z); if (o && o !== ignore) return 'There is already a rack there';
-  }
-  const r = bayRect({p:pl.id, gx, gz, rot, face:1});
-  if (somethingIn(r)) return 'Clear that spot first (pallet, forklift or person in the way)';
+const invOf = () => (company.inv = company.inv || {bays:0, spots:0});
+const palletsOnRack = r => pallets.some(P => { const t = P.body.translation(); return t.x > r.x0-.2 && t.x < r.x1+.2 && t.z > r.z0-.4 && t.z < r.z1+.4 && t.y > .5; });
+const REASON = {outside:'Keep it inside your hall, away from the walls', office:'Keep the office and its door free', door:'Keep the area in front of a door free', rack:'There is a rack in the way', parking:'There is a parking spot in the way'};
+function placeErr(r, ignore){ const why = placeBlocked(r, ignore); if (why) return REASON[why]; if (somethingIn(r, .05)) return 'Clear that spot first (pallet, forklift or person in the way)'; return null; }
+// een parkeerplek opheffen: heftrucks die er stonden krijgen een andere plek
+function releaseSpot(id){
+  const users = forklifts.filter(F => F.home === id), others = company.spots.filter(sp => sp.id !== id && !forklifts.some(F => F.home === sp.id));
+  if (users.length > others.length) return 'Every forklift needs its own parking spot — place another spot first';
+  users.forEach((F, k) => { F.home = others[k].id; });
   return null;
 }
 function pcAction(a, g, pid){
+  // ---- rekken ----
+  if (a === 'bay' || a === 'spot'){
+    const isBay = a === 'bay', o = {id:nid(), x:snapG(+g.x), z:snapG(+g.z), rot:g.rot ? 1 : 0, face:g.face === -1 ? -1 : 1};
+    const pl = plotOf(o.x, o.z); if (!pl || !company.plots.includes(pl.id)) return 'You do not own that land';
+    o.p = pl.id;
+    const err = placeErr(isBay ? bayRect(o) : spotRect(o), null); if (err) return err;
+    const inv = invOf(), key = isBay ? 'bays' : 'spots', price = isBay ? BAY_PRICE : SPOT_PRICE;
+    if (inv[key] > 0) inv[key]--; else { if (cash() < price) return 'Not enough money'; spend(price); }
+    (isBay ? company.bays : company.spots).push(o); rebuildHall(); notify(null,'sfx','buy'); return null;
+  }
+  if (a === 'bayMove' || a === 'spotMove' || a === 'bayRot' || a === 'spotRot'){
+    const isBay = a.startsWith('bay'), list = isBay ? company.bays : company.spots, o = list.find(b => b.id === g.id); if (!o) return null;
+    if (isBay && palletsOnRack(bayRect(o))) return 'Take the pallets out of that rack first';
+    const n = Object.assign({}, o);
+    if (a.endsWith('Move')){ n.x = snapG(+g.x); n.z = snapG(+g.z); }
+    else if (g.op === 'rot') n.rot = o.rot ? 0 : 1;
+    else n.face = -(o.face || 1);
+    const pl = plotOf(n.x, n.z); if (!pl || !company.plots.includes(pl.id)) return 'You do not own that land';
+    n.p = pl.id;
+    if (!(a.endsWith('Rot') && g.op !== 'rot')){ const err = placeErr(isBay ? bayRect(n) : spotRect(n), o); if (err) return err; }
+    Object.assign(o, n); rebuildHall(); if (!isBay && NET.mode === 'host') broadcastFleet(); notify(null,'sfx','buy'); return null;
+  }
+  if (a === 'bayStore' || a === 'baySell' || a === 'spotStore' || a === 'spotDel'){
+    const isBay = a.startsWith('bay'), list = isBay ? company.bays : company.spots, i = list.findIndex(b => b.id === g.id); if (i < 0) return null;
+    if (isBay && palletsOnRack(bayRect(list[i]))) return 'Take the pallets out of that rack first';
+    if (!isBay){ const err = releaseSpot(g.id); if (err) return err; company.fleet = fleetList(); }
+    list.splice(i, 1);
+    if (a.endsWith('Store') || a === 'bayStore') invOf()[isBay ? 'bays' : 'spots']++;
+    else earn(Math.round((isBay ? BAY_PRICE : SPOT_PRICE)*.5));
+    rebuildHall(); if (!isBay && NET.mode === 'host') broadcastFleet(); return null;
+  }
   if (a === 'order'){
     if (!PRODUCTS.some(p => p.id === g.prod)) return 'Invalid order';
     const n = clamp(Math.round(+g.n || 1), 1, TTYPES.mega.slots);
@@ -3489,26 +3575,12 @@ function pcAction(a, g, pid){
     if (NET.mode === 'host') broadcastFleet();
     return null;
   }
-  if (a === 'bay'){
-    const pl = PLOTS.find(p => p.id === g.p); if (!pl || !company.plots.includes(pl.id)) return 'You do not own that land';
-    if (bayAt(pl.id, g.gx, g.gz)) return null;
-    const err = bayFitErr(pl, g.gx, g.gz, 0, null); if (err) return err;
-    const nb = {p:pl.id, gx:g.gx, gz:g.gz, face:g.face === -1 ? -1 : 1, rot:0};
-    if (cash() < BAY_PRICE) return 'Not enough money';
-    spend(BAY_PRICE); company.bays.push(nb); rebuildHall(); notify(null,'sfx','buy'); return null;
-  }
-  if (a === 'spot'){
-    const pl = PLOTS.find(p => p.id === g.p); if (!pl || !company.plots.includes(pl.id)) return 'You do not own that land';
-    if (!(g.gx >= 0 && g.gx < GRID_NX && g.gz >= 0 && g.gz + SPOT_LEN <= GRID_NZ)) return 'A parking spot needs 3 free squares in a row (top to bottom)';
-    for (let k=0;k<SPOT_LEN;k++){
-      const why = cellBlocked(pl, g.gx, g.gz+k); if (why) return `Keep that spot free (${why})`;
-      if (bayAt(pl.id, g.gx, g.gz+k)) return 'There is a rack in the way';
-    }
-    const ns = {id:nid(), p:pl.id, gx:g.gx, gz:g.gz, face:g.face === -1 ? -1 : 1};
-    const w = spotWorld(ns);
-    if (somethingIn({x0:w.x0, x1:w.x1, z0:w.z0, z1:w.z1}, .1)) return 'Clear that spot first (pallet, forklift or person in the way)';
-    if (cash() < SPOT_PRICE) return 'Not enough money';
-    spend(SPOT_PRICE); company.spots.push(ns); rebuildHall(); notify(null,'sfx','buy'); return null;
+  if (a === 'resetPallets'){
+    let n = 0;
+    for (const P of pallets.slice()){ const t = P.body.translation(), r = P.body.rotation(), up = 1 - 2*(r.x*r.x + r.z*r.z);
+      const inTruck = trucks.some(T => bedPallets(T).includes(P));
+      if (!inTruck && P.onFork === null && (up < .8 || t.y < -.3 || !inSite(t.x, t.z) || (t.y > .4 && !SLOTS.some(s => Math.abs(t.x - s.x) < .8 && Math.abs(t.z - s.z) < .9)))){ resetPallet(P); n++; } }
+    notify(null,'toast', n ? `📦 ${n} pallet${n===1?'':'s'} reset — they stand outside against the warehouse` : 'No stuck pallets found', '#9dd7ff'); return null;
   }
   if (a === 'upgrade'){
     const u = UPGRADES.find(u => u.id === g.id); if (!u) return null;
@@ -3523,7 +3595,7 @@ function pcAction(a, g, pid){
     if (company.sideDoor) return null;
     if (cash() < SIDE_DOOR_PRICE) return 'Not enough money';
     spend(SIDE_DOOR_PRICE); company.sideDoor = true; rebuildHall(); buildGround();
-    notify(null,'toast','🚪 Side shipping door built — customer trucks can now also back up to the south side','#9dff7a'); notify(null,'sfx','buy'); return null;
+    notify(null,'toast','🚛 Loading dock built — customer trucks back in and you drive right into them','#9dff7a'); notify(null,'sfx','buy'); return null;
   }
   if (a === 'truckExtend' || a === 'truckSend'){
     const T = trucks.find(t => t.id === g.id); if (!T || T.state !== 'parked' || !T.job) return 'That truck is not parked at your warehouse';
@@ -3541,54 +3613,6 @@ function pcAction(a, g, pid){
     startLeaving(T);
     notify(null,'toast',`↩ ${T.label} sent away${left.length ? ` with ${left.length} pallet${left.length===1?'':'s'}: +${eur(back)} back (${Math.round(SEND_BACK*100)}%)` : ''}`,'#9dd7ff');
     return null;
-  }
-  if (a === 'bayMove'){
-    const b = company.bays.find(b => b.p === g.p && b.gx === g.gx && b.gz === g.gz); if (!b) return null;
-    const r = bayRect(b), to = g.to || {};
-    if (pallets.some(P => { const t = P.body.translation(); return t.x > r.x0-.2 && t.x < r.x1+.2 && t.z > r.z0-.4 && t.z < r.z1+.4 && t.y > .5; })) return 'Take the pallets out of that rack first';
-    const pl = PLOTS.find(p => p.id === to.p); if (!pl || !company.plots.includes(pl.id)) return 'You do not own that land';
-    if (!(to.gx >= 0 && to.gx < GRID_NX && to.gz >= 0 && to.gz < GRID_NZ)) return null;
-    const err = bayFitErr(pl, to.gx, to.gz, b.rot ? 1 : 0, b); if (err) return err;
-    b.p = pl.id; b.gx = to.gx; b.gz = to.gz; rebuildHall(); notify(null,'sfx','buy'); return null;
-  }
-  if (a === 'spotMove'){
-    const sp = company.spots.find(o => o.id === g.id), to = g.to || {}; if (!sp) return null;
-    const pl = PLOTS.find(p => p.id === to.p); if (!pl || !company.plots.includes(pl.id)) return 'You do not own that land';
-    if (!(to.gx >= 0 && to.gx < GRID_NX && to.gz >= 0 && to.gz + SPOT_LEN <= GRID_NZ)) return 'A parking spot needs 3 free squares in a row (top to bottom)';
-    for (let k=0;k<SPOT_LEN;k++){
-      const why = cellBlocked(pl, to.gx, to.gz+k), own = spotAt(pl.id, to.gx, to.gz+k);
-      if (why && !(why === 'parking' && own && own.id === sp.id)) return `Keep that spot free (${why})`;
-      if (bayAt(pl.id, to.gx, to.gz+k)) return 'There is a rack in the way';
-    }
-    const w = spotWorld({id:sp.id, p:pl.id, gx:to.gx, gz:to.gz, face:sp.face});
-    if (somethingIn({x0:w.x0, x1:w.x1, z0:w.z0, z1:w.z1}, .1)) return 'Clear that spot first (pallet, forklift or person in the way)';
-    sp.p = pl.id; sp.gx = to.gx; sp.gz = to.gz; rebuildHall(); notify(null,'sfx','buy'); return null;
-  }
-  if (a === 'spotRot' || a === 'spotDel'){
-    const i = company.spots.findIndex(sp => sp.id === g.id); if (i < 0) return null;
-    if (a === 'spotRot'){ company.spots[i].face = -company.spots[i].face; rebuildHall(); return null; }
-    const users = forklifts.filter(F => F.home === g.id);
-    const others = company.spots.filter(sp => sp.id !== g.id && !forklifts.some(F => F.home === sp.id));
-    if (users.length > others.length) return 'Every forklift needs its own parking spot — place another spot or sell a forklift first';
-    users.forEach((F, k) => { F.home = others[k].id; });
-    company.spots.splice(i,1); earn(Math.round(SPOT_PRICE*.5)); company.fleet = fleetList();
-    rebuildHall(); if (NET.mode === 'host') broadcastFleet(); return null;
-  }
-  if (a === 'bayRot' || a === 'baySell'){
-    const i = company.bays.findIndex(b => b.p === g.p && b.gx === g.gx && b.gz === g.gz); if (i < 0) return null;
-    const b = company.bays[i], r = bayRect(b);
-    if (pallets.some(P => { const t = P.body.translation(); return t.x > r.x0-.2 && t.x < r.x1+.2 && t.z > r.z0-.4 && t.z < r.z1+.4 && t.y > .5; })) return 'Take the pallets out of that rack first';
-    if (a === 'bayRot'){
-      // vier standen: voorkant naar beneden, naar boven, gedraaid naar rechts, gedraaid naar links
-      const pl = PLOTS.find(p => p.id === b.p), states = [[0,1],[0,-1],[1,1],[1,-1]];
-      let k = states.findIndex(([r2, f]) => r2 === (b.rot ? 1 : 0) && f === b.face), done = false;
-      for (let n = 1; n <= 4 && !done; n++){
-        const [r2, f] = states[(k + n) % 4];
-        if (r2 === (b.rot ? 1 : 0) || !bayFitErr(pl, b.gx, b.gz, r2, b)){ b.rot = r2; b.face = f; done = true; }
-      }
-    }
-    else { company.bays.splice(i,1); earn(Math.round(BAY_PRICE*.5)); }
-    rebuildHall(); return null;
   }
   if (a === 'plot'){
     const pl = PLOTS.find(p => p.id === g.id); if (!pl || !plotBuyable(pl)) return null;
@@ -3637,13 +3661,14 @@ function renderPC(){
     h += `<div class="pcgrid"><div class="pcbox"><h3>Company name</h3><div style="display:flex;gap:8px"><input class="txt" id="pcNm" maxlength="28" value="${esc(company.name)}" style="margin:0;text-align:left"><button class="btn primary" id="pcNmGo" style="width:auto;margin:0;padding:0 18px">Save</button></div>
       <h3 style="margin-top:18px">Money</h3><div class="big" style="color:#9dff7a">${eur(company.cash)}</div>
       <div class="muted" style="text-align:left">Earned ${eur(s.earned)} · Spent ${eur(s.spent)} · Pallets shipped ${s.shipped}</div>
-      <label class="chk"><input type="checkbox" id="pcAuto" ${company.autoAccept?'checked':''}> Auto-accept customer orders when the goods are in stock</label></div>
+      <label class="chk"><input type="checkbox" id="pcAuto" ${company.autoAccept?'checked':''}> Auto-accept customer orders when the goods are in stock</label>
+      <button class="btn" id="pcReset" style="width:auto;padding:8px 16px">📦 Reset stuck or tipped pallets</button><div class="sub">They are put upright outside, against the warehouse next to the receiving pad. On foot you can also look at one pallet and press ${keyName(SET.keys.palletReset[0])}.</div></div>
       <div class="pcbox"><h3>Team</h3>${players.map(P => `<div style="color:${P.col};font-weight:800">● ${esc(P.name)}${P === ME ? ' (you)' : ''} <span style="color:#8a96a6;font-weight:600">${P.drive !== null ? '— driving' : '— on foot'}</span></div>`).join('')}
       ${NET.mode === 'host' ? `<div class="muted" style="text-align:left">Join code: <b style="color:#ffe14d;font-size:20px;letter-spacing:3px">${NET.code}</b><br>Every new colleague brings ${eur(JOIN_BONUS)} start money.</div>` : NET.mode === 'solo' ? `<div class="muted" style="text-align:left">Play together: main menu → Online. Every new colleague brings ${eur(JOIN_BONUS)} start money.</div>` : ''}
       <h3 style="margin-top:18px">How it works</h3><div class="muted" style="text-align:left;margin:0">1. Buy racks in the <b>Warehouse plan</b>.<br>2. Buy goods cheap on the <b>Market</b> — a truck delivers them.<br>3. Unload and store them in your racks.<br>4. Accept customer <b>Orders</b> when prices are high and load their truck.<br>Prices move all the time: buy low, store, sell high. ⚡ Rush orders pay extra but are in a hurry.</div></div></div>`;
   } else if (pcTab === 'market'){
     pcForm.truck = truckFor(pcForm.n); const tt = TTYPES['mega'], av = availOf(pcForm.prod), inc = incomingCount(), full = inc >= maxIncoming(); pcForm.n = clamp(pcForm.n, 1, Math.max(1, Math.min(tt.slots, av)));
-    h += `<div class="steps"><div><b>1</b> Pick a product (cheap = ▼)</div><div><b>2</b> Order it below</div><div><b>3</b> The supplier truck backs up to the green RECEIVING door</div><div><b>4</b> Unload it and store the pallets in your racks</div><div><b>5</b> Sell them later via Orders when the price is high</div></div>`;
+    h += `<div class="steps"><div><b>1</b> Pick a product (cheap = ▼)</div><div><b>2</b> Order it below</div><div><b>3</b> The supplier truck parks on the green RECEIVING pad</div><div><b>4</b> Unload it and store the pallets in your racks</div><div><b>5</b> Sell them later via Orders when the price is high</div></div>`;
     pcForm.truck = truckFor(pcForm.n);
     const cost = orderCost(pcForm.prod, pcForm.n, pcForm.truck, pcForm.express);
     h += `<div class="pcbox" style="margin-bottom:12px"><h3>Order ${prodById(pcForm.prod).icon} ${prodById(pcForm.prod).name} from ${prodById(pcForm.prod).supplier}</h3>
@@ -3657,7 +3682,7 @@ function renderPC(){
     const inb = company.jobs.filter(j => j.kind === 'in');
     if (inb.length) h += `<div class="pcbox" style="margin-top:12px"><h3>Incoming deliveries</h3>${inb.map(j => `<div>📥 ${j.n}× ${prodById(j.prod).icon} ${prodById(j.prod).name} · ${TTYPES[j.truck].name} · ${j.state === 'truck' ? (trucks.some(T => T.job === j && T.state === 'queue') ? 'waiting at the gate' : 'truck on its way') : j.readyAt > elapsed ? `ready in ${fmtT(j.readyAt - elapsed)}` : 'waiting for a free dock'}</div>`).join('')}</div>`;
   } else if (pcTab === 'orders'){
-    h += `<div class="steps"><div><b>1</b> A customer sends an order</div><div><b>2</b> You accept it here</div><div><b>3</b> Their truck backs up to the blue SHIPPING door (drive into it from the back)</div><div><b>4</b> Drive the pallets onto the truck</div><div><b>5</b> Truck leaves = you get paid 💰</div></div>`;
+    h += `<div class="steps"><div><b>1</b> A customer sends an order</div><div><b>2</b> You accept it here</div><div><b>3</b> Their truck parks on the blue SHIPPING pad (load it from the side)</div><div><b>4</b> Drive the pallets onto the truck</div><div><b>5</b> Truck leaves = you get paid 💰</div></div>`;
     h += `<label class="chk"><input type="checkbox" id="pcAuto" ${company.autoAccept?'checked':''}> Auto-accept orders when the goods are in stock</label>`;
     if (NET.mode !== 'client') h += `<div class="sub" style="margin-bottom:6px">Next order in about ${fmtT(offerT)} · busier when more players are online (${players.length} now)</div>`;
     h += `<h3>New orders — choose which ones you want</h3>` + (company.offers.length ? company.offers.map(o => { const c = custById(o.cust), tot = o.items.reduce((a,b) => a + b.price*b.n, 0);
@@ -3690,17 +3715,18 @@ function renderPC(){
         <div style="margin:8px 0;font-weight:900;color:#ffc61a">${'★'.repeat(l)}${'☆'.repeat(u.costs.length - l)}</div><div class="sub" style="color:#9dff7a">Now: ${l ? u.effect(l) : 'standard'}${max ? '' : ` → next: ${u.effect(l+1)}`}</div>
         <button class="btn primary" data-upg="${u.id}" ${max || company.cash < cost ? 'disabled' : ''}>${max ? 'Max level ✓' : `Upgrade ${eur(cost)}`}</button></div>`; }).join('') + `</div>`;
   } else if (pcTab === 'plan'){
-    h += `<div class="planbar"><span class="sub" style="margin-right:4px">PLACE:</span><button class="btn sm ${PMODE === 'rack' ? 'primary' : ''}" id="pmRack">▦ Rack ${eur(BAY_PRICE)}</button><button class="btn sm ${PMODE === 'spot' ? 'primary' : ''}" id="pmSpot">⚡P Parking + charger ${eur(SPOT_PRICE)}</button>${company.plots.includes('p10') && !company.sideDoor ? `<button class="btn sm" id="pmSide" style="background:#8b2a2a">🚪 Side shipping door ${eur(SIDE_DOOR_PRICE)}</button>` : ''}<span style="width:18px"></span><button class="btn sm" id="pzIn">＋ Zoom in</button><button class="btn sm" id="pzOut">－ Zoom out</button><button class="btn sm" id="pzFit">⤢ My hall</button><button class="btn sm" id="pzAll">🗺 Whole site</button>
-      <span class="sub" style="margin-left:10px">Scroll = zoom · drag = move the map</span></div>
+    const inv = invOf();
+    h += `<div class="planbar"><span class="sub" style="margin-right:4px">PLACE:</span><button class="btn sm ${PMODE === 'rack' ? 'primary' : ''}" id="pmRack">▦ Rack ${inv.bays ? `(${inv.bays} in storage)` : eur(BAY_PRICE)}</button><button class="btn sm ${PMODE === 'spot' ? 'primary' : ''}" id="pmSpot">⚡P Parking ${inv.spots ? `(${inv.spots} in storage)` : eur(SPOT_PRICE)}</button><button class="btn sm" id="pmRot">↻ Turn 90° (R)</button>${company.plots.includes('p10') && !company.sideDoor ? `<button class="btn sm" id="pmSide" style="background:#8b2a2a">🚛 Loading dock ${eur(SIDE_DOOR_PRICE)}</button>` : ''}<span style="width:14px"></span><button class="btn sm" id="pzIn">＋</button><button class="btn sm" id="pzOut">－</button><button class="btn sm" id="pzFit">⤢ My hall</button><button class="btn sm" id="pzAll">🗺 Site</button></div>
       <div style="text-align:center"><canvas id="plan" width="900" height="560" style="max-width:100%;border-radius:12px;cursor:crosshair"></canvas>
       <div id="planInfo" class="planinfo">Move the mouse over your hall.</div>
-      <div class="muted" style="margin-top:4px">Choose what to place above, then click an empty square. Click something you placed to select it: then click an empty square to <b>move</b> it (free), or use Turn / Remove. Right-click = remove (half your money back).<br>Racks: the <span style="color:#f07a1a">orange</span> side is where pallets go in. Parking spots charge the forklift battery. Leave at least 2 empty rows between racks so you can drive between them.</div></div>`;
+      <div class="muted" style="margin-top:4px">Click an empty spot to place · <b>drag</b> a rack or parking spot to move it · click it again to flip its front · <b>R</b> = turn 90° · right-click = put it in storage or sell it · scroll = zoom, drag the floor = move the map</div></div>`;
   }
   B.innerHTML = h;
   // knoppen koppelen
   const on = (sel, fn) => B.querySelectorAll(sel).forEach(el => fn(el));
   if ($('pcNmGo')) $('pcNmGo').onclick = () => doPC('name', {name:$('pcNm').value});
   if ($('pcAuto')) $('pcAuto').onchange = e => doPC('auto', {on:e.target.checked});
+  if ($('pcReset')) $('pcReset').onclick = () => doPC('resetPallets', {});
   on('tr[data-prod]', el => el.onclick = () => { pcForm.prod = el.dataset.prod; renderPC(); });
   if ($('fN')) $('fN').onchange = e => { pcForm.n = +e.target.value || 1; renderPC(); };
   if ($('fX')) $('fX').onchange = e => { pcForm.express = e.target.checked; renderPC(); };
@@ -3725,102 +3751,136 @@ function pcTick(dt){
   if (pcTab === 'plan') drawPlan(); else renderPC();
 }
 // ---------- plattegrond ----------
-let PMODE = 'rack', PSEL = null;   // PSEL = geselecteerd rek of parkeerplek om te verplaatsen
-const PV = {s:14, x:146, y:16, init:false}, PDRAG = {on:false, moved:0, lx:0, ly:0};
+let PMODE = 'rack', PSEL = null, PROT = 0;   // plaatsmodus, geselecteerd ding, draaiing voor nieuwe dingen
+const PV = {s:14, x:146, y:16, init:false}, PDRAG = {on:false, moved:0, lx:0, ly:0, item:null, off:null, ghost:null};
 function planFit(all){
   const cvp = $('plan'); if (!cvp) return;
   const own = PLOTS.filter(p => company.plots.includes(p.id));
-  const x0 = all ? -10 : Math.min(...own.map(p => p.x0)) - 1, x1 = all ? 49 : Math.max(...own.map(p => p.x1)) + 1;
-  const z0 = all ? -1 : Math.min(...own.map(p => p.z0)) - 1, z1 = all ? 37 : Math.max(...own.map(p => p.z1)) + 1;
+  const x0 = all ? -44 : Math.min(...own.map(p => p.x0)) - 1, x1 = all ? 49 : Math.max(...own.map(p => p.x1)) + 1;
+  const z0 = all ? -6 : Math.min(...own.map(p => p.z0)) - 1, z1 = all ? 58 : Math.max(...own.map(p => p.z1)) + 1;
   PV.s = Math.min(cvp.width/(x1-x0), cvp.height/(z1-z0));
   PV.x = (cvp.width - (x1-x0)*PV.s)/2 - x0*PV.s; PV.y = (cvp.height - (z1-z0)*PV.s)/2 - z0*PV.s;
   drawPlan();
 }
 function planZoom(f, cx, cy){
   const cvp = $('plan'); cx = cx ?? cvp.width/2; cy = cy ?? cvp.height/2;
-  const ns = clamp(PV.s*f, 7, 70); f = ns/PV.s;
+  const ns = clamp(PV.s*f, 7, 80); f = ns/PV.s;
   PV.x = cx - (cx - PV.x)*f; PV.y = cy - (cy - PV.y)*f; PV.s = ns; drawPlan();
 }
 const planXY = e => { const cvp = $('plan'), rc = cvp.getBoundingClientRect(), k = cvp.width/rc.width; return [(e.clientX-rc.left)*k, (e.clientY-rc.top)*k]; };
+const planW = e => { const [px, py] = planXY(e); return {x:(px - PV.x)/PV.s, z:(py - PV.y)/PV.s}; };
+const inRect = (r, x, z, m=0) => x >= r.x0 - m && x <= r.x1 + m && z >= r.z0 - m && z <= r.z1 + m;
+function itemAt(x, z){
+  const sp = company.spots.find(o => company.plots.includes(o.p) && inRect(spotRect(o), x, z)); if (sp) return {kind:'spot', id:sp.id, o:sp};
+  const b = company.bays.find(o => company.plots.includes(o.p) && inRect(bayRect(o), x, z, .15)); if (b) return {kind:'bay', id:b.id, o:b};
+  return null;
+}
+const itemRect = (kind, o) => kind === 'bay' ? bayRect(o) : spotRect(o);
+function planRotate(){
+  if (PSEL) doPC(PSEL.kind === 'bay' ? 'bayRot' : 'spotRot', {id:PSEL.id, op:'rot'});
+  else { PROT = PROT ? 0 : 1; planInfoText(); drawPlan(); }
+}
+addEventListener('keydown', e => { if (e.code === 'KeyR' && $('pc').style.display === 'flex' && pcTab === 'plan' && !(document.activeElement && document.activeElement.tagName === 'INPUT')){ e.preventDefault(); planRotate(); } });
 function setupPlan(){
   const cvp = $('plan');
   if (!PV.init){ PV.init = true; planFit(false); }
-  $('pmRack').onclick = () => { PMODE = 'rack'; renderPC(); }; $('pmSpot').onclick = () => { PMODE = 'spot'; renderPC(); };
-  if ($('pmSide')) $('pmSide').onclick = async () => { if (await ask(`Build a side shipping door in the South hall for ${eur(SIDE_DOOR_PRICE)}? Customer trucks back up to it from the south.`, 'Build')) doPC('sideDoor', {}); };
+  $('pmRack').onclick = () => { PMODE = 'rack'; PSEL = null; renderPC(); }; $('pmSpot').onclick = () => { PMODE = 'spot'; PSEL = null; renderPC(); };
+  $('pmRot').onclick = () => planRotate();
+  if ($('pmSide')) $('pmSide').onclick = async () => { if (await ask(`Build a loading dock in the South hall for ${eur(SIDE_DOOR_PRICE)}? Customer trucks back into it and you drive right into them.`, 'Build')) doPC('sideDoor', {}); };
   $('pzIn').onclick = () => planZoom(1.35); $('pzOut').onclick = () => planZoom(1/1.35);
   $('pzFit').onclick = () => planFit(false); $('pzAll').onclick = () => planFit(true);
   cvp.onwheel = e => { e.preventDefault(); const [x,y] = planXY(e); planZoom(e.deltaY < 0 ? 1.18 : 1/1.18, x, y); };
-  cvp.onmousedown = e => { if (e.button !== 0) return; PDRAG.on = true; PDRAG.moved = 0; [PDRAG.lx, PDRAG.ly] = planXY(e); };
+  cvp.onmousedown = e => {
+    if (e.button !== 0) return;
+    const w = planW(e), it = itemAt(w.x, w.z);
+    PDRAG.on = true; PDRAG.moved = 0; [PDRAG.lx, PDRAG.ly] = planXY(e); PDRAG.item = it; PDRAG.ghost = null;
+    if (it){ const r = itemRect(it.kind, it.o); PDRAG.off = {x:(r.x0 + r.x1)/2 - w.x, z:(r.z0 + r.z1)/2 - w.z}; }
+  };
   cvp.onmousemove = e => {
-    const [x,y] = planXY(e);
-    if (PDRAG.on && (e.buttons & 1)){ PDRAG.moved += Math.abs(x-PDRAG.lx) + Math.abs(y-PDRAG.ly); if (PDRAG.moved > 6){ PV.x += x-PDRAG.lx; PV.y += y-PDRAG.ly; cvp.style.cursor = 'grabbing'; } PDRAG.lx = x; PDRAG.ly = y; }
-    pcHover = planHit(e); planInfoText(); drawPlan();
-  };
-  cvp.onmouseup = () => { PDRAG.on = false; cvp.style.cursor = 'crosshair'; };
-  cvp.onmouseleave = () => { PDRAG.on = false; pcHover = null; planInfoText(); drawPlan(); };
-  cvp.oncontextmenu = async e => {
-    e.preventDefault(); const hit = planHit(e); if (!hit) return;
-    if (hit.bay && await ask(`Sell rack ${bayCode(hit.bay)}? You get ${eur(BAY_PRICE*.5)} back.`, 'Sell')) doPC('baySell', {p:hit.bay.p, gx:hit.bay.gx, gz:hit.bay.gz});
-    else if (hit.spot && await ask(`Remove parking spot P${spotNo(hit.spot.id)}? You get ${eur(SPOT_PRICE*.5)} back.`, 'Remove')) doPC('spotDel', {id:hit.spot.id});
-  };
-  cvp.onclick = async e => {
-    if (PDRAG.moved > 6) return;   // dat was slepen, geen klik
-    const hit = planHit(e); if (!hit) return;
-    if (PSEL && hit.cell){
-      const sel = PSEL; PSEL = null;
-      if (sel.kind === 'bay') doPC('bayMove', {p:sel.p, gx:sel.gx, gz:sel.gz, to:{p:hit.pl.id, gx:hit.gx, gz:hit.gz}});
-      else doPC('spotMove', {id:sel.id, to:{p:hit.pl.id, gx:hit.gx, gz:Math.min(hit.gz, GRID_NZ - SPOT_LEN)}});
+    const [px, py] = planXY(e), w = planW(e);
+    if (PDRAG.on && (e.buttons & 1)){
+      PDRAG.moved += Math.abs(px - PDRAG.lx) + Math.abs(py - PDRAG.ly);
+      if (PDRAG.moved > 6){
+        if (PDRAG.item){ PDRAG.ghost = {x:snapG(w.x + PDRAG.off.x), z:snapG(w.z + PDRAG.off.z)}; cvp.style.cursor = 'grabbing'; }
+        else { PV.x += px - PDRAG.lx; PV.y += py - PDRAG.ly; cvp.style.cursor = 'grabbing'; }
+      }
+      PDRAG.lx = px; PDRAG.ly = py;
     }
-    else if (hit.spot) PSEL = {kind:'spot', id:hit.spot.id};
-    else if (hit.bay) PSEL = {kind:'bay', p:hit.bay.p, gx:hit.bay.gx, gz:hit.bay.gz};
-    else if (PSEL){ PSEL = null; if (hit.blocked) toast(`You can't put it there: keep it free for ${BLOCKWHY[hit.blocked] || hit.blocked}`, '#ffcf5a'); }
-    else if (hit.cell && PMODE === 'spot') doPC('spot', {p:hit.pl.id, gx:hit.gx, gz:Math.min(hit.gz, GRID_NZ - SPOT_LEN), face:hit.gz < GRID_NZ/2 ? 1 : -1});
-    else if (hit.cell) doPC('bay', {p:hit.pl.id, gx:hit.gx, gz:hit.gz, face:hit.gz < GRID_NZ/2 ? 1 : -1});
-    else if (hit.plot && plotBuyable(hit.plot)){ if (company.cash < hit.plot.price) toast(`Not enough money — you need ${eur(hit.plot.price)}`, '#ff6b6b'); else if (await ask(`Buy "${hit.plot.name}" for ${eur(hit.plot.price)}?`, 'Buy')) doPC('plot', {id:hit.plot.id}); }
-    pcHover = planHit(e); planInfoText(); drawPlan();
+    pcHover = {x:w.x, z:w.z, item:itemAt(w.x, w.z), plot:plotOf(w.x, w.z)}; planInfoText(); drawPlan();
+  };
+  cvp.onmouseup = async e => {
+    if (e.button !== 0 || !PDRAG.on) return;
+    PDRAG.on = false; cvp.style.cursor = 'crosshair';
+    const w = planW(e), it = PDRAG.item;
+    if (it && PDRAG.moved > 6 && PDRAG.ghost){
+      doPC(it.kind === 'bay' ? 'bayMove' : 'spotMove', {id:it.id, x:PDRAG.ghost.x, z:PDRAG.ghost.z}); PSEL = {kind:it.kind, id:it.id};
+    } else if (PDRAG.moved <= 6){
+      if (it){ if (PSEL && PSEL.kind === it.kind && PSEL.id === it.id) doPC(it.kind === 'bay' ? 'bayRot' : 'spotRot', {id:it.id, op:'flip'}); else PSEL = {kind:it.kind, id:it.id}; }
+      else if (PSEL) PSEL = null;
+      else {
+        const pl = plotOf(w.x, w.z);
+        if (pl && company.plots.includes(pl.id)) doPC(PMODE === 'rack' ? 'bay' : 'spot', {x:w.x, z:w.z, rot:PROT, face:1});
+        else if (pl && plotBuyable(pl)){ if (company.cash < pl.price) toast(`Not enough money — you need ${eur(pl.price)}`, '#ff6b6b'); else if (await ask(`Buy "${pl.name}" for ${eur(pl.price)}?`, 'Buy')) doPC('plot', {id:pl.id}); }
+      }
+    }
+    PDRAG.item = null; PDRAG.ghost = null; planInfoText(); drawPlan();
+  };
+  cvp.onmouseleave = () => { if (!PDRAG.item) PDRAG.on = false; pcHover = null; planInfoText(); drawPlan(); };
+  cvp.oncontextmenu = async e => {
+    e.preventDefault(); const w = planW(e), it = itemAt(w.x, w.z); if (!it) return;
+    const isBay = it.kind === 'bay', name = isBay ? `rack ${bayCode(it.o)}` : `parking spot P${spotNo(it.id)}`, half = eur((isBay ? BAY_PRICE : SPOT_PRICE)*.5);
+    const i = await choose(`What do you want to do with ${name}?`, [{label:'📦 Put it in storage (place it again later for free)', primary:true}, {label:`💰 Sell it (${half} back)`}, {label:'Cancel'}]);
+    if (i === 0) doPC(isBay ? 'bayStore' : 'spotStore', {id:it.id}); else if (i === 1) doPC(isBay ? 'baySell' : 'spotDel', {id:it.id});
+    if (i === 0 || i === 1) PSEL = null;
   };
   planInfoText(); drawPlan();
 }
-const BLOCKWHY = {office:'the office and its door', parking:'forklift parking and charging', door:'the area in front of the roller door (trucks are unloaded here)'};
 function planInfoText(){
   const el = $('planInfo'); if (!el) return;
   const h = pcHover;
   if (PSEL){
-    const what = PSEL.kind === 'bay' ? `rack ${bayCode(PSEL)}` : `parking spot P${spotNo(PSEL.id)}`;
-    el.innerHTML = `<span style="color:#ffe14d">✋ Selected ${what}</span> — click an empty square to move it there (free) <button class="btn sm" id="psTurn">↻ Turn</button><button class="btn sm" id="psDel">✖ Remove</button><button class="btn sm" id="psX">Cancel</button>`;
-    const sel = PSEL;
-    $('psTurn').onclick = () => { if (sel.kind === 'bay') doPC('bayRot', {p:sel.p, gx:sel.gx, gz:sel.gz}); else doPC('spotRot', {id:sel.id}); };
-    $('psDel').onclick = async () => { PSEL = null; if (sel.kind === 'bay'){ if (await ask(`Sell rack ${bayCode(sel)}? You get ${eur(BAY_PRICE*.5)} back.`, 'Sell')) doPC('baySell', {p:sel.p, gx:sel.gx, gz:sel.gz}); } else if (await ask(`Remove parking spot P${spotNo(sel.id)}? You get ${eur(SPOT_PRICE*.5)} back.`, 'Remove')) doPC('spotDel', {id:sel.id}); planInfoText(); };
+    const o = (PSEL.kind === 'bay' ? company.bays : company.spots).find(x => x.id === PSEL.id); if (!o){ PSEL = null; return planInfoText(); }
+    const what = PSEL.kind === 'bay' ? `rack ${bayCode(o)}` : `parking spot P${spotNo(o.id)}`;
+    el.innerHTML = `<span style="color:#ffe14d">✋ Selected ${what}</span> — drag it to move · <button class="btn sm" id="psFlip">⇅ Flip front</button><button class="btn sm" id="psRot">↻ Turn 90°</button><button class="btn sm" id="psStore">📦 Storage</button><button class="btn sm" id="psSell">💰 Sell</button><button class="btn sm" id="psX">Done</button>`;
+    const sel = PSEL, k = sel.kind === 'bay' ? 'bay' : 'spot';
+    $('psFlip').onclick = () => doPC(k + 'Rot', {id:sel.id, op:'flip'});
+    $('psRot').onclick = () => doPC(k + 'Rot', {id:sel.id, op:'rot'});
+    $('psStore').onclick = () => { PSEL = null; doPC(k === 'bay' ? 'bayStore' : 'spotStore', {id:sel.id}); };
+    $('psSell').onclick = async () => { if (await ask(`Sell it? You get ${eur((k === 'bay' ? BAY_PRICE : SPOT_PRICE)*.5)} back.`, 'Sell')){ PSEL = null; doPC(k === 'bay' ? 'baySell' : 'spotDel', {id:sel.id}); } };
     $('psX').onclick = () => { PSEL = null; planInfoText(); drawPlan(); };
     return;
   }
-  if (!h) el.innerHTML = 'Move the mouse over your hall.';
-  else if (h.bay) el.innerHTML = `<b>Rack ${bayCode(h.bay)}</b> — pallets go in from the <b style="color:#f07a1a">${h.bay.rot ? (h.bay.face < 0 ? 'left' : 'right') : (h.bay.face < 0 ? 'top' : 'bottom')}</b> side (orange). Click = select (then move or turn it) · right-click = sell`;
-  else if (h.spot) el.innerHTML = `<b>Parking spot P${spotNo(h.spot.id)}</b> (charges the battery)${forklifts.some(F => F.home === h.spot.id) ? ' — home of a forklift' : ' — free'}. Click = select (then move or turn it) · right-click = remove`;
-  else if (h.cell) el.innerHTML = PMODE === 'spot' ? `<b style="color:#9dff7a">Empty square</b> — click to place a parking spot with charger here (3 squares long) for ${eur(SPOT_PRICE)}` : `<b style="color:#9dff7a">Empty square ${bayCode({p:h.pl.id, gx:h.gx, gz:h.gz})}</b> — click to place a rack here for ${eur(BAY_PRICE)}`;
-  else if (h.blocked) el.innerHTML = `<span style="color:#ffcf5a">You can't build here: keep it free for ${BLOCKWHY[h.blocked] || h.blocked}</span>`;
-  else if (h.plot) el.innerHTML = plotBuyable(h.plot) ? `<b>${h.plot.name}</b> — click to buy this land for ${eur(h.plot.price)}` : `<b>${h.plot.name}</b> — buy the land next to it first`;
-  else el.innerHTML = 'Walkway along the walls — racks only fit on the squares.';
+  const inv = invOf();
+  if (!h) el.innerHTML = `Placing: <b>${PMODE === 'rack' ? 'rack' : 'parking spot'}</b> ${PROT ? '(turned 90°)' : ''} — move the mouse over your hall.${inv.bays || inv.spots ? ` In storage: ${inv.bays} rack${inv.bays===1?'':'s'}, ${inv.spots} parking spot${inv.spots===1?'':'s'}.` : ''}`;
+  else if (h.item) el.innerHTML = h.item.kind === 'bay' ? `<b>Rack ${bayCode(h.item.o)}</b> — click to select, drag to move, click again to flip the front` : `<b>Parking spot P${spotNo(h.item.id)}</b> (charges the battery) — click to select, drag to move`;
+  else if (h.plot && !company.plots.includes(h.plot.id)) el.innerHTML = plotBuyable(h.plot) ? `<b>${h.plot.name}</b> — click to buy this land for ${eur(h.plot.price)}` : `<b>${h.plot.name}</b> — buy the land next to it first`;
+  else if (h.plot){ const o = {x:snapG(h.x), z:snapG(h.z), rot:PROT, face:1, p:h.plot.id}, r = PMODE === 'rack' ? bayRect(o) : spotRect(o), why = placeBlocked(r, null);
+    el.innerHTML = why ? `<span style="color:#ffcf5a">${REASON[why]}</span>` : `<b style="color:#9dff7a">Click to place a ${PMODE === 'rack' ? 'rack' : 'parking spot'} here</b> — ${PMODE === 'rack' ? (inv.bays ? 'from storage (free)' : eur(BAY_PRICE)) : (inv.spots ? 'from storage (free)' : eur(SPOT_PRICE))}`; }
+  else el.innerHTML = 'Outside your land.';
 }
-function planHit(e){
-  const [px, py] = planXY(e);
-  const x = (px - PV.x)/PV.s, z = (py - PV.y)/PV.s;
-  const pl = PLOTS.find(p => x >= p.x0 && x < p.x1 && z >= p.z0 && z < p.z1); if (!pl) return null;
-  if (!company.plots.includes(pl.id)) return {plot:pl};
-  const gx = Math.floor((x - gridX0(pl))/BAY), gz = Math.floor((z - gridZ0(pl))/CELL_Z);
-  if (gx < 0 || gx >= GRID_NX || gz < 0 || gz >= GRID_NZ) return {pl};
-  const sp = spotAt(pl.id, gx, gz); if (sp) return {pl, spot:sp, gx, gz};
-  const bay = bayAt(pl.id, gx, gz);
-  if (bay) return {pl, bay, gx, gz};
-  return {pl, cell:!cellBlocked(pl, gx, gz), blocked:cellBlocked(pl, gx, gz), gx, gz};
+function drawItem(g, kind, o, alpha, col){
+  const r = itemRect(kind, o); g.globalAlpha = alpha;
+  if (kind === 'bay'){
+    g.fillStyle = col || '#2459b8'; g.fillRect(r.x0, r.z0, r.x1-r.x0, r.z1-r.z0);
+    g.fillStyle = '#f07a1a'; const f = o.face < 0 ? -1 : 1;
+    if (o.rot) g.fillRect(f < 0 ? r.x0 : r.x1 - .22, r.z0, .22, r.z1-r.z0); else g.fillRect(r.x0, f < 0 ? r.z0 : r.z1 - .22, r.x1-r.x0, .22);
+    if (o.id){ g.fillStyle = '#fff'; g.font = '800 .5px system-ui'; g.fillText(bayCode(o), (r.x0+r.x1)/2, (r.z0+r.z1)/2); }
+  } else {
+    g.fillStyle = col || 'rgba(40,110,220,.75)'; g.fillRect(r.x0+.08, r.z0+.08, r.x1-r.x0-.16, r.z1-r.z0-.16);
+    g.strokeStyle = '#fff'; g.lineWidth = .06; g.strokeRect(r.x0+.08, r.z0+.08, r.x1-r.x0-.16, r.z1-r.z0-.16);
+    const w = spotWorld(o); g.fillStyle = '#ffe14d'; g.font = '900 .7px system-ui'; g.fillText(o.id && spotNo(o.id) ? '⚡P' + spotNo(o.id) : '⚡P', (r.x0+r.x1)/2, (r.z0+r.z1)/2);
+    // pijl: waar de vork naartoe wijst
+    g.strokeStyle = '#ffe14d'; g.lineWidth = .12; g.beginPath(); g.moveTo(w.x, w.z); g.lineTo(w.x + Math.cos(w.yaw)*1.2, w.z - Math.sin(w.yaw)*1.2); g.stroke();
+  }
+  g.globalAlpha = 1;
 }
 function drawPlan(){
   const cvp = $('plan'); if (!cvp) return;
   const g = cvp.getContext('2d'); g.setTransform(1,0,0,1,0,0);
   g.fillStyle = '#16202b'; g.fillRect(0,0,cvp.width,cvp.height);
   g.setTransform(PV.s,0,0,PV.s,PV.x,PV.y);
-  g.fillStyle = '#3e5f33'; g.fillRect(-10,-1,59,38);
-  g.fillStyle = '#4a4c52'; g.fillRect(-10,-1,10,38);
+  g.fillStyle = '#3e5f33'; g.fillRect(-44,-6,93,64);
+  g.fillStyle = '#4a4c52'; g.fillRect(-44,-6,44,64);
   g.textAlign = 'center'; g.textBaseline = 'middle';
   for (const pl of PLOTS){
     const own = company.plots.includes(pl.id), buy = plotBuyable(pl), w = pl.x1-pl.x0, h = pl.z1-pl.z0;
@@ -3832,56 +3892,37 @@ function drawPlan(){
       g.font = '800 1.1px system-ui'; g.fillStyle = buy ? '#9dff7a' : '#8a96a6'; g.fillText(`${eur(pl.price)}${buy ? ' — click to buy' : ' 🔒'}`, pl.x0+w/2, pl.z0+h/2+.8);
       continue;
     }
-    for (let gx=0; gx<GRID_NX; gx++) for (let gz=0; gz<GRID_NZ; gz++){
-      const x0 = gridX0(pl) + gx*BAY, z0 = gridZ0(pl) + gz*CELL_Z, bl = cellBlocked(pl, gx, gz);
-      const hov = pcHover && pcHover.pl === pl && pcHover.gx === gx && pcHover.gz === gz;
-      g.fillStyle = bl ? 'rgba(0,0,0,.25)' : hov ? 'rgba(157,255,122,.45)' : 'rgba(157,255,122,.09)';
-      g.fillRect(x0+.06, z0+.06, BAY-.12, CELL_Z-.12);
-      if (!bl){ g.strokeStyle = 'rgba(157,255,122,.35)'; g.lineWidth = .04; g.strokeRect(x0+.06, z0+.06, BAY-.12, CELL_Z-.12); }
-      else if (PV.s > 22){ g.strokeStyle = 'rgba(255,207,90,.25)'; g.lineWidth = .05; g.beginPath(); g.moveTo(x0+.2, z0+.2); g.lineTo(x0+BAY-.2, z0+CELL_Z-.2); g.stroke(); }
-      if (!bl && PV.s > 26 && !bayAt(pl.id, gx, gz)){ g.fillStyle = 'rgba(255,255,255,.35)'; g.font = '700 .42px system-ui'; g.fillText(bayCode({p:pl.id, gx, gz}), x0+BAY/2, z0+CELL_Z/2); }
-    }
+    // rooster van 1 m (fijner als je inzoomt)
+    const step = PV.s > 30 ? .5 : 1;
+    g.strokeStyle = 'rgba(255,255,255,.07)'; g.lineWidth = .03; g.beginPath();
+    for (let x = pl.x0; x <= pl.x1; x += step){ g.moveTo(x, pl.z0); g.lineTo(x, pl.z1); }
+    for (let z = pl.z0; z <= pl.z1; z += step){ g.moveTo(pl.x0, z); g.lineTo(pl.x1, z); }
+    g.stroke();
     if (pl.id === 'p00'){ g.fillStyle = '#2f6fb8'; g.fillRect(OFFICE.x0, OFFICE.z0, OFFICE.x1-OFFICE.x0, OFFICE.z1-OFFICE.z0); g.fillStyle = '#fff'; g.font = '800 .9px system-ui'; g.fillText('OFFICE', (OFFICE.x0+OFFICE.x1)/2, (OFFICE.z0+OFFICE.z1)/2); }
   }
-  for (const sp of SPOTS){
-    const hov = pcHover && pcHover.spot === sp;
-    g.fillStyle = hov ? 'rgba(80,150,255,.85)' : 'rgba(40,110,220,.7)'; g.fillRect(sp.x0+.08, sp.z0+.08, BAY-.16, SPOT_LEN*CELL_Z-.16);
-    g.strokeStyle = '#fff'; g.lineWidth = .06; g.strokeRect(sp.x0+.08, sp.z0+.08, BAY-.16, SPOT_LEN*CELL_Z-.16);
-    g.fillStyle = '#ffe14d'; g.font = '900 .75px system-ui'; g.fillText('⚡P' + spotNo(sp.id), sp.x, (sp.z0+sp.z1)/2 - .3);
-    g.fillStyle = '#fff'; g.font = '800 .5px system-ui'; g.fillText(sp.face > 0 ? 'forks ▼' : 'forks ▲', sp.x, (sp.z0+sp.z1)/2 + .5);
-  }
-  for (const b of company.bays){
-    if (!company.plots.includes(b.p)) continue;
-    const r = bayRect(b), hov = pcHover && pcHover.bay === b;
-    g.fillStyle = hov ? '#4c86d8' : '#2459b8'; g.fillRect(r.x0, r.z0, r.x1-r.x0, r.z1-r.z0);
-    g.fillStyle = '#f07a1a';
-    if (b.rot) g.fillRect(b.face < 0 ? r.x0 : r.x1 - .22, r.z0, .22, r.z1-r.z0); else g.fillRect(r.x0, b.face < 0 ? r.z0 : r.z1 - .22, r.x1-r.x0, .22);
-    g.fillStyle = '#fff'; g.font = '800 .55px system-ui'; g.fillText(bayCode(b) + (PV.s > 22 ? (b.rot ? (b.face < 0 ? '  ◀' : '  ▶') : (b.face < 0 ? '  ▲' : '  ▼')) : ''), (r.x0+r.x1)/2, (r.z0+r.z1)/2);
-  }
-  // voorbeeld van het rek op het vakje waar je boven hangt
-  if (PSEL){
-    g.strokeStyle = '#ffe14d'; g.lineWidth = .16;
-    if (PSEL.kind === 'bay'){ const b = bayAt(PSEL.p, PSEL.gx, PSEL.gz); if (b){ const r = bayRect(b); g.strokeRect(r.x0-.08, r.z0-.08, r.x1-r.x0+.16, r.z1-r.z0+.16); } else PSEL = null; }
-    else { const sp = spotById(PSEL.id); if (sp) g.strokeRect(sp.x0, sp.z0, BAY, SPOT_LEN*CELL_Z); else PSEL = null; }
-  }
-  if (pcHover && pcHover.cell && (PSEL ? PSEL.kind === 'spot' : PMODE === 'spot')){
-    const gz = Math.min(pcHover.gz, GRID_NZ - SPOT_LEN), w = spotWorld({id:0, p:pcHover.pl.id, gx:pcHover.gx, gz, face:1});
-    g.globalAlpha = .5; g.fillStyle = '#2860dc'; g.fillRect(w.x0+.08, w.z0+.08, BAY-.16, SPOT_LEN*CELL_Z-.16); g.globalAlpha = 1;
-  } else if (pcHover && pcHover.cell){
-    const selB = PSEL && PSEL.kind === 'bay' ? bayAt(PSEL.p, PSEL.gx, PSEL.gz) : null;
-    const r = bayRect({p:pcHover.pl.id, gx:pcHover.gx, gz:pcHover.gz, face:1, rot:selB && selB.rot ? 1 : 0}), face = selB ? selB.face : (pcHover.gz < GRID_NZ/2 ? 1 : -1);
-    g.globalAlpha = .55; g.fillStyle = '#2459b8'; g.fillRect(r.x0, r.z0, r.x1-r.x0, r.z1-r.z0);
-    g.fillStyle = '#f07a1a'; if (r.rot) g.fillRect(face < 0 ? r.x0 : r.x1 - .22, r.z0, .22, r.z1-r.z0); else g.fillRect(r.x0, face < 0 ? r.z0 : r.z1 - .22, r.x1-r.x0, .22); g.globalAlpha = 1;
+  // vrij te houden zones voor de deuren
+  g.fillStyle = 'rgba(255,207,90,.13)';
+  for (const d of docks){ if (d.axis === 'z') g.fillRect(d.a0 - 1, d.c - 6, d.a1 - d.a0 + 2, 6); else g.fillRect(d.c, d.a0 - 1, 6, d.a1 - d.a0 + 2); }
+  for (const sp of company.spots) if (company.plots.includes(sp.p) && !(PDRAG.item && PDRAG.ghost && PDRAG.item.id === sp.id)) drawItem(g, 'spot', sp, 1, pcHover && pcHover.item && pcHover.item.id === sp.id ? 'rgba(80,150,255,.9)' : null);
+  for (const b of company.bays) if (company.plots.includes(b.p) && !(PDRAG.item && PDRAG.ghost && PDRAG.item.id === b.id)) drawItem(g, 'bay', b, 1, pcHover && pcHover.item && pcHover.item.id === b.id ? '#4c86d8' : null);
+  if (PSEL){ const o = (PSEL.kind === 'bay' ? company.bays : company.spots).find(x => x.id === PSEL.id); if (o){ const r = itemRect(PSEL.kind, o); g.strokeStyle = '#ffe14d'; g.lineWidth = .16; g.strokeRect(r.x0-.1, r.z0-.1, r.x1-r.x0+.2, r.z1-r.z0+.2); } }
+  // slepen of plaatsen: spookbeeld, groen = past, rood = past niet
+  if (PDRAG.item && PDRAG.ghost){
+    const o = Object.assign({}, PDRAG.item.o, PDRAG.ghost), r = itemRect(PDRAG.item.kind, o), ok = !placeBlocked(r, PDRAG.item.o);
+    drawItem(g, PDRAG.item.kind, o, .75, ok ? (PDRAG.item.kind === 'bay' ? '#2f9a4a' : 'rgba(46,160,84,.8)') : '#b03a3a');
+  } else if (pcHover && !pcHover.item && !PSEL && pcHover.plot && company.plots.includes(pcHover.plot.id)){
+    const o = {x:snapG(pcHover.x), z:snapG(pcHover.z), rot:PROT, face:1}, kind = PMODE === 'rack' ? 'bay' : 'spot', ok = !placeBlocked(itemRect(kind, o), null);
+    drawItem(g, kind, o, .5, ok ? (kind === 'bay' ? '#2f9a4a' : 'rgba(46,160,84,.8)') : '#b03a3a');
   }
   for (const d of docks){ g.fillStyle = d.open > .5 ? '#9dff7a' : '#ffc61a'; if (d.axis === 'z') g.fillRect(d.a0, d.c - .35, d.a1 - d.a0, .7); else g.fillRect(d.c - .35, d.a0, .7, d.a1 - d.a0); }
-  for (const st of stations()){ const a = vadd(st.door, st.dir, .6), b = vadd(st.door, st.dir, PIT_LEN); g.fillStyle = st.col; g.globalAlpha = .45; g.fillRect(Math.min(a.x,b.x) - (st.dir.x ? 0 : 1.8), Math.min(a.z,b.z) - (st.dir.z ? 0 : 1.8), Math.abs(a.x-b.x) || 3.6, Math.abs(a.z-b.z) || 3.6); g.globalAlpha = 1; }
+  for (const st of stations()){ const gm = stationGeom(st), r = st.pit ? {x0:Math.min(st.door.x, gm.Q.x) - (st.dir.x ? 0 : 1.8), x1:Math.max(st.door.x, gm.Q.x) + (st.dir.x ? 0 : 1.8), z0:Math.min(st.door.z, gm.Q.z) - (st.dir.z ? 0 : 1.8), z1:Math.max(st.door.z, gm.Q.z) + (st.dir.z ? 0 : 1.8)} : {x0:-21.5, x1:0, z0:Math.min(st.door.z - 2.4, gm.D.z - 1.6), z1:gm.D.z + 1.9};
+    g.fillStyle = st.col; g.globalAlpha = .35; g.fillRect(r.x0, r.z0, r.x1-r.x0, r.z1-r.z0); g.globalAlpha = 1; g.fillStyle = '#fff'; g.font = '800 .9px system-ui'; g.fillText(st.name.toUpperCase(), (r.x0+r.x1)/2, (r.z0+r.z1)/2); }
   for (const T of trucks){ if (!T.pose) continue; g.save(); g.translate(T.pose.x, T.pose.z); g.rotate(-T.pose.yaw); g.fillStyle = '#cfe3ff'; g.fillRect(0, -T.tt.w/2, T.pose.L, T.tt.w); g.restore(); }
   for (const Q of pallets){ const t = Q.body.translation(); g.fillStyle = Q.col; g.fillRect(t.x-.5, t.z-.6, 1, 1.2); }
   for (const F of forklifts){ if (!F.ch) continue; const c = chassisInfo(F); g.save(); g.translate(c.t.x, c.t.z); g.rotate(-c.yaw); g.fillStyle = '#' + F.model.color.toString(16).padStart(6,'0'); g.fillRect(-2, -.6, 2.8, 1.2); g.restore(); }
   for (const P of players) if (P.drive === null){ g.fillStyle = P.col; g.beginPath(); g.arc(P.walk.x, P.walk.z, .45, 0, 7); g.fill(); }
-  g.fillStyle = '#cfe3ff'; g.font = '800 1px system-ui'; g.fillText('TRUCK YARD', -5, 12);
+  g.fillStyle = '#cfe3ff'; g.font = '800 1.4px system-ui'; g.fillText('TRUCK YARD', -33, -3);
 }
-
 // ---------- instellingen ----------
 let setTab = 'keys';
 function openSettings(tab){ setTab = tab || setTab; $('settings').style.display = 'flex'; freeMouse(); renderSettings(); }
@@ -4011,7 +4052,8 @@ function updateHUD(dt){
   $('prompt').style.display = tg || near ? 'block' : 'none';
   if (tg) $('prompt').textContent = `${keyName(SET.keys.gebruik[0])}: ${tg.label}`;
   else if (near) $('prompt').textContent = `${keyName(SET.keys.uitstappen[0])}: get in the ${near.model.name}`;
-  if (!tg && !near && state === 'play' && !TRACK){ const tc = trackCandidate(); if (tc){ $('prompt').style.display = 'block'; $('prompt').textContent = `${keyName(SET.keys.volgen[0])}: show where the products for ${tc.label} are`; } }
+  if (!tg && !near && state === 'play'){ const Q = palletAim(ME); if (Q){ $('prompt').style.display = 'block'; $('prompt').textContent = `${keyName(SET.keys.palletReset[0])}: reset this pallet (puts it outside against the warehouse)`; } }
+  if (!tg && !near && state === 'play' && !TRACK && !palletAim(ME)){ const tc = trackCandidate(); if (tc){ $('prompt').style.display = 'block'; $('prompt').textContent = `${keyName(SET.keys.volgen[0])}: show where the products for ${tc.label} are`; } }
   drawMini();
   if (!MF){ $('warn').style.display = 'none'; $('strapBar').style.display = 'none'; return; }
   const F = MF, n = F.net;
@@ -4167,7 +4209,7 @@ function updateTracking(){
     const todo = [];
     for (const it of T.job.items || []) for (let k=(have[it.prod]||0); k<it.n; k++) todo.push(it.prod);
     // het label ligt plat in de laadbak; de bovenkant wijst van de laadkant af, zodat je het vanaf de heftruck kunt lezen
-    const sY = Math.sin(T.pose.yaw), cY = Math.cos(T.pose.yaw), yawL = Math.atan2(-cY, sY);
+    const sY = Math.sin(T.pose.yaw), cY = Math.cos(T.pose.yaw), yawL = T.cfg === 'rear' ? Math.atan2(-cY, sY) : Math.atan2(sY, cY);
     for (let k=0; k<n && todo.length && li < slotLabels.length; k++){
       if (filled[k]) continue;
       const prod = todo.shift(), w = bedSlotWorld(T, k);
@@ -4197,15 +4239,16 @@ for (const k of ['offers','jobs','joined','bays','customers']) if (!Array.isArra
 elapsed = company.time || 0;
 if (company.customers.includes('local')){ company.customers = company.customers.filter(c => c !== 'local'); for (const c of ['hoek','plein']) if (!company.customers.includes(c)) company.customers.push(c); company.offers = company.offers.filter(o => o.cust !== 'local'); for (const j of company.jobs) if (j.cust === 'local') j.cust = 'hoek'; }
 for (const j of company.jobs) if (j.state === 'truck') j.state = 'queued';
+// oude saves: vakjes (gx/gz) omzetten naar vrije posities
+for (const b of company.bays) if (b.gx !== undefined && b.x === undefined){ const pl = PLOTS.find(p => p.id === b.p), cx0 = gridX0(pl) + b.gx*BAY, cz0 = gridZ0(pl) + b.gz*CELL_Z; if (b.rot){ b.x = cx0 + BAY/2; b.z = cz0 + 1.35; } else { b.x = cx0 + BAY/2; b.z = cz0 + .1 + RD/2; } b.id = b.id || company.nextId++; delete b.gx; delete b.gz; }
+for (const b of company.bays) if (!b.id) b.id = company.nextId++;
+if (Array.isArray(company.spots)) for (const sp of company.spots) if (sp.gx !== undefined && sp.x === undefined){ const pl = PLOTS.find(p => p.id === sp.p); sp.x = gridX0(pl) + sp.gx*BAY + BAY/2; sp.z = gridZ0(pl) + sp.gz*CELL_Z + 1.95; sp.rot = 0; delete sp.gx; delete sp.gz; }
+company.inv = company.inv || {bays:0, spots:0};
 if (!Array.isArray(company.spots)){
-  // oude save zonder eigen parkeerplekken: voor elke heftruck een plek zoeken
+  // heel oude save zonder parkeerplekken: voor elke heftruck een plek in de eerste loods
   company.spots = [];
-  const cand = []; for (const p of company.plots) for (const gz of [0,3,6,9]) for (const gx of [3,2,1,0]) cand.push({p, gx, gz});
-  const taken = (c) => { const pl = PLOTS.find(q => q.id === c.p); if (c.gz + SPOT_LEN > GRID_NZ) return true;
-    for (let k=0;k<SPOT_LEN;k++){ const gz = c.gz + k; if (bayAt(c.p, c.gx, gz)) return true; if (company.spots.some(s => s.p === c.p && s.gx === c.gx && gz >= s.gz && gz < s.gz + SPOT_LEN)) return true;
-      const x0 = gridX0(pl) + c.gx*BAY, z0 = gridZ0(pl) + gz*CELL_Z; if (c.p === 'p00' && x0 < OFFICE.x1 + 1.6 && x0 + BAY > OFFICE.x0 && z0 < OFFICE.z1 && z0 + CELL_Z > OFFICE.z0 - 1) return true; if (pl.dock && x0 < 7 && z0 < pl.dock.z1 + 1.5 && z0 + CELL_Z > pl.dock.z0 - 1.5) return true; }
-    return false; };
-  for (const f of company.fleet){ const c = cand.find(c => !taken(c)); if (!c) break; const id = company.nextId++; company.spots.push({id, p:c.p, gx:c.gx, gz:c.gz, face:1}); f.home = id; f.pos = null; }
+  const cand = [[12.05, 2.55], [9.35, 2.55], [12.05, 8.5], [9.35, 8.5], [12.05, 12.5]];
+  company.fleet.forEach((f, k) => { const c = cand[k % cand.length]; const id = company.nextId++; company.spots.push({id, p:'p00', x:c[0], z:c[1], rot:0, face:1}); f.home = id; f.pos = null; });
 }
 buildHall(company.plots, company.bays, company.spots);
 buildGround();
@@ -4218,7 +4261,7 @@ setState('menu');
 window.__g = {world, forklifts, pallets, trucks, players, keys, padAct, NET, get docks(){return docks;}, get company(){return company;}, get ME(){return ME;}, get MF(){return MF;}, get state(){return state;},
   setState, play, buildHall, MODELS, PRODUCTS, CUSTOMERS, get SET(){return SET;}, hostSpawn, chassisInfo, strapPallet, saveCompany, get SLOTS(){return SLOTS;}, get BAYS(){return BAYS;},
   pcAction, doPC, openComputer, closePC, renderPC, setPcTab(t){ pcTab = t; renderPC(); }, toggleWalk, enterForklift, exitForklift, interactTarget, useTarget, toggleDoor, resetForklift, placeOrder, acceptOffer, genOffer, economyStep,
-  get elapsed(){return elapsed;}, set elapsed(v){ elapsed = v; }, truckPose, truckWorld, TTYPES, STATIONS, stations, buildGround, bedSlotWorld, get TRACK(){return TRACK;}, truckLocal, bedPallets, makePlayer, teleportBody, buildForkliftPhysics, newCompanyNow, hostGame, joinGame,
+  get elapsed(){return elapsed;}, set elapsed(v){ elapsed = v; }, truckPose, truckWorld, TTYPES, resetPallet, palletAim, STATIONS, stations, buildGround, bedSlotWorld, get TRACK(){return TRACK;}, truckLocal, bedPallets, makePlayer, teleportBody, buildForkliftPhysics, newCompanyNow, hostGame, joinGame,
   step(n){ for (let i=0;i<n;i++){ physicsStep(1/60); NET.tick++; } syncVisuals(1/60); updateCamera(1/60); updateHUD(1/60); updateGhosts(); updateMarkers(); renderer.render(scene,camera); }};
 let last = performance.now(), ghostT = 0, coT = 0;
 function loop(now){
