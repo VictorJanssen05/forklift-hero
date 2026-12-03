@@ -2407,11 +2407,11 @@ function controlStep(F, inp, h){
   F.steer += clamp(diff, -rate*h, rate*h) * (Math.abs(diff) < .15 ? .6 : 1);
   for (let i=0;i<F.nWheels;i++){
     vc.setWheelEngineForce(i, i < 2 ? eng : 0);
-    vc.setWheelBrake(i, brake);
+    vc.setWheelBrake(i, inp.auto ? 0 : brake);
     vc.setWheelSteering(i, i >= 2 ? -F.steer : 0);
   }
   // stilstaan = echt stilstaan (geen achteruit kruipen)
-  if (!fw && !bw && Math.abs(v) < .25 && !F.tipped){
+  if (!fw && !bw && Math.abs(v) < .25 && !F.tipped && !inp.auto){
     const t = F.ch.translation(), lv = F.ch.linvel(), av = F.ch.angvel();
     if (!F.hold || Math.hypot(F.hold.x-t.x, F.hold.z-t.z) > .3) F.hold = {x:t.x, z:t.z};
     F.ch.setLinvel({x:(F.hold.x-t.x)*6, y:lv.y, z:(F.hold.z-t.z)*6}, true); F.ch.setAngvel({x:av.x, y:av.y*.2, z:av.z}, true);
@@ -3071,7 +3071,7 @@ function enterTruck(P, T){
       if (!st.complete) return `Load it first: ${(job.items || []).map(o => `${prodById(o.prod).icon} ${(st.have[o.prod] || 0)}/${o.n}`).join(' · ')}`;
       loadOwn(T, st.list); T.dest = job.cust;
     }
-    T.mp = {x:T.pose.x, z:T.pose.z, y:T.pose.y || 0, yaw:T.pose.yaw, pitch:0, v:0, steer:0}; T.state = 'manual'; T.v = 0; T.mdel = 0;
+    T.mp = {x:T.pose.x, z:T.pose.z, y:T.pose.y || 0, yaw:T.pose.yaw, pitch:0, v:0, steer:0}; T.state = 'manual'; T.v = 0; T.mdel = 0; T.mLeft = false;
     if (T.dock && T.dock.truck === T) T.dock.truck = T;
   } else if (T.state !== 'manual') return 'It is on its way — wait until it is back';
   P.truck = T.id; ensureBody(P); P.col.setEnabled(false);
@@ -3101,6 +3101,7 @@ function manualStep(T, h){
   m.x += mx; m.z += mz; m.v = v; T.v = v;
   const fx = m.x + Math.cos(m.yaw)*T.L, fz = m.z - Math.sin(m.yaw)*T.L, hr = Math.max(0, terrainH(m.x, m.z) + .04), hf = Math.max(0, terrainH(fx, fz) + .04);
   m.y = hr; m.pitch = Math.atan2(hf - hr, T.L);
+  if (T.dock){ const D0 = stationGeom(T.dock).D; if (Math.hypot(m.x - D0.x, m.z - D0.z) > 6) T.mLeft = true; }   // pas inparkeren als je eerst echt bent weggereden
   // afleveren: stilstaan bij de gele afleverplek voor de winkel
   const cx = m.x + Math.cos(m.yaw)*T.L*.5, cz = m.z - Math.sin(m.yaw)*T.L*.5;
   if (T.dest && T.job && SHOPS[T.dest]){
@@ -3109,8 +3110,8 @@ function manualStep(T, h){
     else T.mdel = 0;
   } else if (T.dock){
     // inparkeren: achterkant bij de loods, voorkant naar de weg
-    const D = stationGeom(T.dock).D, dyaw = Math.abs(wrapA(m.yaw - Math.PI));
-    if (Math.hypot(m.x - D.x, m.z - D.z) < 2.4 && dyaw < .35 && Math.abs(v) < .5){
+    const D = stationGeom(T.dock).D, dyaw = Math.abs(wrapA(m.yaw - Math.PI)), dd = Math.hypot(m.x - D.x, m.z - D.z);
+    if (T.mLeft && dd < 2.4 && dyaw < .35 && Math.abs(v) < .5){
       T.mp = null; T.state = 'parked'; T.dest = null; setTruckPath(T); T.u = T.path.len; placeTruck(T);
       if (P){ exitTruck(P); notify(P.id, 'toast', `🅿️ Parked at ${T.dock.name.toLowerCase()} — nicely done!`, '#9dff7a'); }
     }
@@ -3193,7 +3194,7 @@ function buildNav(ignore, self){
     for (let i=i0;i<=i1;i++) for (let j=j0;j<=j1;j++) g[i + j*NAV.nx] = 1;
   };
   const markDisc = (x, z, r) => markRect(x - r, z - r, x + r, z + r);
-  for (const o of OBST){ const c = Math.abs(Math.cos(o.rot)), s = Math.abs(Math.sin(o.rot)), ex = o.hx*c + o.hz*s, ez = o.hx*s + o.hz*c; markRect(o.x - ex, o.z - ez, o.x + ex, o.z + ez); }
+  for (const o of OBST){ const c = Math.abs(Math.cos(o.rot)), s = Math.abs(Math.sin(o.rot)), ex = o.hx*c + o.hz*s + .3, ez = o.hx*s + o.hz*c + .3; markRect(o.x - ex, o.z - ez, o.x + ex, o.z + ez); }
   for (const b of BAYS) { const r = bayRect(b); markRect(r.x0, r.z0, r.x1, r.z1); }
   for (const T of trucks) if (T.pose) for (const [x, z] of truckPoints(T)) markDisc(x, z, .4);
   for (const P of pallets){ if (ignore && ignore.includes(P)) continue; const t = P.body.translation(); if (t.y < .6 && P.onFork === null) markDisc(t.x, t.z, .7); }
@@ -3270,6 +3271,9 @@ function freeFloorSpot(near){
 }
 function findTask(npc){
   const F = npc.F, res = reserved(), here = F.ch.translation(), rec = (company.staff || []).find(x => x.id === npc.id) || {}, job = rec.job || 'all';
+  // 0) eerst een pallet opruimen die de weg verspert
+  if (npc.blocker){ const B = npc.blocker; npc.blocker = null;
+    if (pallets.includes(B) && B.onFork === null && !res.has(B.id) && !palletUse(B).truck){ const t0 = B.body.translation(), dest = freeFloorSpot({x:t0.x + 3, z:t0.z + 3}); if (dest) return {kind:'clear', P:B, dest, label:`moving ${B.prod.icon} ${B.prod.name} out of the way`}; } }
   // 1) klanten laden
   if (job !== 'unload') for (const T of trucks){
     if (T.state !== 'parked' || !T.job || (T.job.kind !== 'out' && T.job.kind !== 'own')) continue;
@@ -3316,6 +3320,29 @@ function steerTo(npc, F, pt, maxV, rev=false){
 }
 function forkTo(npc, F, y){ const fy = F.fk.translation().y; npc.input.vorkOp = fy < y - .025; npc.input.vorkNeer = fy > y + .025; return Math.abs(fy - y) < .04; }
 // hoe ver is het eerste obstakel recht voor je (andere heftruck of persoon)?
+// rijden "op rails": de heftruck volgt de route precies (snelheid en draaien direct gestuurd, geen glijden of uitzwaaien)
+function railDrive(npc, F, target, speed, h){
+  const ci = chassisInfo(F), lv = F.ch.linvel();
+  const err = wrapA(Math.atan2(-(target.z - ci.t.z), target.x - ci.t.x) - ci.yaw);
+  const v0 = (lv.x*ci.fwd.x + lv.z*ci.fwd.z), want = speed*clamp(1 - Math.abs(err)/1.6, .2, 1);
+  const v = v0 + clamp(want - v0, -4*h, 3*h);
+  F.ch.setLinvel({x:ci.fwd.x*v, y:Math.min(lv.y, .5), z:ci.fwd.z*v}, true);
+  F.ch.setAngvel({x:0, y:clamp(err*2.8, -1.3, 1.3)*Math.min(1, .35 + Math.abs(v)), z:0}, true);
+  npc.input = Object.assign({auto:1, links:err > .08, rechts:err < -.08}, {vorkOp:npc.input.vorkOp, vorkNeer:npc.input.vorkNeer});
+  return {err, dist:Math.hypot(target.x - ci.t.x, target.z - ci.t.z)};
+}
+function railBack(npc, F, speed){
+  const ci = chassisInfo(F), lv = F.ch.linvel();
+  F.ch.setLinvel({x:-ci.fwd.x*speed, y:Math.min(lv.y, .5), z:-ci.fwd.z*speed}, true); F.ch.setAngvel({x:0, y:0, z:0}, true);
+  npc.input = Object.assign({auto:1}, {vorkOp:npc.input.vorkOp, vorkNeer:npc.input.vorkNeer});
+}
+// staat er een muur of rek vlak voor de heftruck (binnen ~1,8 m)?
+function wallAhead(F){
+  const ci = chassisInfo(F);
+  for (const k of [1.4, 2.2]){ const px = ci.t.x + ci.fwd.x*k, pz = ci.t.z + ci.fwd.z*k;
+    for (const o of OBST){ const c = Math.cos(o.rot), s = Math.sin(o.rot), dx = px - o.x, dz = pz - o.z, lx = dx*c + dz*s, lz = -dx*s + dz*c; if (Math.abs(lx) < o.hx + .45 && Math.abs(lz) < o.hz + .45) return true; } }
+  return false;
+}
 function aheadInfo(F, rev){
   const ci = chassisInfo(F), dir = rev ? -1 : 1, fx = ci.fwd.x*dir, fz = ci.fwd.z*dir; let best = {d:Infinity, who:null};
   const look = (x, z, r, who) => { const dx = x - ci.t.x, dz = z - ci.t.z, along = dx*fx + dz*fz, lat = Math.abs(dx*fz - dz*fx); if (along > .3 && along < 7 && lat < 1.1 + r && along < best.d) best = {d:along, who}; };
@@ -3337,6 +3364,13 @@ function obstacleAhead(F, rev){
   return false;
 }
 function openDoorsNear(F){ const t = F.ch.translation(); for (const d of docks) if (d.target < .5 && Math.hypot(d.cx - t.x, d.cz - t.z) < 7) toggleDoor(d); }
+// de losse pallet die het dichtst bij de rechte lijn naar het doel staat (en de weg verspert)
+function blockerOn(F, goal, ignore){
+  const a = F.ch.translation(), dx = goal.x - a.x, dz = goal.z - a.z, L = Math.hypot(dx, dz) || 1; let best = null, bd = 1.8;
+  for (const Q of pallets){ if (Q === ignore || Q.onFork !== null) continue; const t = Q.body.translation(); if (t.y > .6) continue;
+    const k = ((t.x - a.x)*dx + (t.z - a.z)*dz)/L; if (k < 0 || k > L) continue; const lat = Math.abs((t.x - a.x)*dz - (t.z - a.z)*dx)/L; if (lat < bd){ bd = lat; best = Q; } }
+  return best;
+}
 // ---------- geen werk of lege accu: terug naar de eigen parkeerplek (daar laadt hij op) ----------
 function parkStep(npc, F, h){
   const s = spotById(F.home) || SPOTS[0]; if (!s){ npc.input = {rem:true}; return; }
@@ -3345,7 +3379,7 @@ function parkStep(npc, F, h){
   if (!npc.park || npc.park.t > 4 || !npc.park.path){ const p = navFindPath(buildNav(null, F), c, s); npc.park = {path:p ? [...p, {x:s.x, z:s.z}] : null, pi:0, t:0, backT:0}; }
   npc.park.t += h;
   npc.status = npc.charging ? 'battery low — driving to its parking spot' : 'no work — driving back to its parking spot';
-  if (npc.park.backT > 0){ npc.park.backT -= h; npc.input = {achteruit:true}; return; }
+  if (npc.park.backT > 0){ npc.park.backT -= h; railBack(npc, F, .8); return; }
   const save = npc.task; npc.task = npc.park; const r = followPath(npc, F, h, Math.min(F.model.vmax*.6, 2.4)); npc.task = save;
   if (r === 'fail') npc.park.t = 99;
 }
@@ -3356,6 +3390,12 @@ function staffUpright(h){
     const t = Q.body.translation(), near = staff.some(n => n.F && n.F.ch && Math.hypot(n.F.ch.translation().x - t.x, n.F.ch.translation().z - t.z) < 7);
     if (!near){ Q.npcUp = 0; continue; }
     Q.npcUp = (Q.npcUp || 0) + h; if (Q.npcUp > 2){ Q.npcUp = 0; doClean(Q, -1); }
+  }
+  for (const Q of pallets) for (let bi = Q.boxes.length - 1; bi >= 0; bi--){
+    const b = Q.boxes[bi]; if (!b.fallen && !b.broken) continue;
+    const t = b.body.translation(), n = staff.find(n => n.F && n.F.ch && Math.hypot(n.F.ch.translation().x - t.x, n.F.ch.translation().z - t.z) < 7);
+    if (!n){ b.npcUp = 0; continue; }
+    b.npcUp = (b.npcUp || 0) + h; if (b.npcUp > 2.5){ n.status = 'cleaned up fallen cargo'; doClean(Q, bi); }
   }
 }
 // ---------- de medewerker zelf ----------
@@ -3376,6 +3416,7 @@ function followPath(npc, F, h, maxV){
   const t = F.ch.translation();
   while (T.pi < T.path.length - 1 && Math.hypot(wp.x - t.x, wp.z - t.z) < 2.0){ T.pi++; wp = T.path[T.pi]; }
   if (T.pi === T.path.length - 1 && Math.hypot(wp.x - t.x, wp.z - t.z) < .7) return 'done';
+  { const ci0 = chassisInfo(F); for (const d of docks){ const dx = d.cx - t.x, dz = d.cz - t.z, along = dx*ci0.fwd.x + dz*ci0.fwd.z; if (along > -.5 && along < 5 && Math.hypot(dx, dz) < 5.5 && d.open < .92){ if (d.target < .5) toggleDoor(d); npc.input = {rem:true}; npc.status = 'waiting for the roller door'; return 'wait'; } } }
   const ah = aheadInfo(F, false);
   if (ah.d < 2.3){
     npc.input = {rem:true}; T.waitT = (T.waitT || 0) + h;
@@ -3389,10 +3430,10 @@ function followPath(npc, F, h, maxV){
   if (T.replanT > 3.5){ T.replanT = 0; T.path = null; return 'replan'; }
   const last = T.path[T.path.length - 1], dl = Math.hypot(last.x - t.x, last.z - t.z), v = Math.abs(F.net.speed);
   // vooruitkijken: snelheid afhankelijk van bocht, afstand tot het doel en het verkeer voor je
-  const lp = lookPoint(T.path, T.pi, t, 1.8 + v*.7), ci = chassisInfo(F);
+  const lp = lookPoint(T.path, T.pi, t, 1.2 + v*.45), ci = chassisInfo(F);
   const turn = Math.abs(wrapA(Math.atan2(-(lp.z - t.z), lp.x - t.x) - ci.yaw));
-  const lim = maxV*clamp(dl/2.8, .45, 1)*clamp(1.3 - turn/2.2, .5, 1)*(ah.d < 6 ? clamp((ah.d - 2.3)/3.5, .25, 1) : 1);
-  steerTo(npc, F, lp, lim);
+  const lim = maxV*clamp(dl/4, .25, 1)*clamp(1.3 - turn/2.2, .5, 1)*(ah.d < 6 ? clamp((ah.d - 2.3)/3.5, .25, 1) : 1);
+  railDrive(npc, F, lp, wallAhead(F) ? Math.min(lim, .6) : lim, h);
   return 'go';
 }
 function staffStep(h){
@@ -3437,12 +3478,21 @@ function staffStep(h){
     if (P && P.tipped && P.onFork === null){ endTask(npc, 'a pallet fell over — setting it upright'); continue; }
     if (!pallets.includes(P) || T.t > 180){ endTask(npc, T.t > 180 ? 'gave up on a pallet' : 'looking for work'); continue; }
     openDoorsNear(F);
-    const maxV = Math.min(F.model.vmax*.75, 3.0);
+    const maxV = Math.min(F.model.vmax*.85, 3.4);
     if (T.phase === 'goPick' || T.phase === 'goDrop'){
       const target = T.phase === 'goPick' ? P.body.translation() : T.dest;
       const u = T.phase === 'goPick' ? (T.uPick || (T.uPick = pickDir(F, P))) : (T.dest.u || (T.dest.u = dropDir(F, T.dest)));
       const ap = approachFor(F, target, u);
-      if (!T.path){ if (!planPath(npc, F, ap.B, [P])){ T.tries++; if (T.tries > 3){ endTask(npc, 'could not reach a pallet'); continue; } T.path = null; npc.input = {rem:true}; continue; } T.ap = ap; T.u = u; }
+      if (!T.path){ if (!planPath(npc, F, ap.B, [P])){ T.tries++;
+          if (T.tries > 2){
+            // geen route: welke losse pallet versperrt de weg? eerst je eigen lading aan de kant, dan die pallet opruimen
+            const blk = blockerOn(F, ap.B, P);
+            if (blk){ npc.blocker = blk;
+              if (T.phase === 'goDrop' && P.onFork === F.id){ const fs = freeFloorSpot(F.ch.translation()); if (fs){ T.dest = fs; T.tries = 0; T.path = null; npc.status = 'putting its load aside — a pallet blocks the way'; continue; } }
+              endTask(npc, 'a pallet blocks the way — clearing it'); continue; }
+            if (T.tries > 3){ endTask(npc, 'could not reach a pallet'); continue; }
+          }
+          T.path = null; npc.input = {rem:true}; continue; } T.ap = ap; T.u = u; }
       const fy = T.phase === 'goPick' ? target.y + .03 : (T.dest.y + .2);
       forkTo(npc, F, T.phase === 'goPick' ? Math.max(.05, Math.min(fy, .3)) : Math.max(.25, Math.min(fy, .4)));
       const r = followPath(npc, F, h, maxV);
@@ -3450,8 +3500,8 @@ function staffStep(h){
       const v = Math.abs(F.net.speed);
       T.stuckT = (r === 'go' && v < .08) ? T.stuckT + h : 0;
       if (T.stuckT > 3){ T.stuckT = 0; T.tries++; T.backT = 1.2; T.path = null; }
-      if (T.backT > 0){ T.backT -= h; npc.input = {achteruit:true, links:T.tries % 2 === 0}; continue; }
-      if (r === 'done'){ T.phase = T.phase === 'goPick' ? 'inPick' : 'inDrop'; T.path = null; T.inT = 0; T.ready = 0; }
+      if (T.backT > 0){ T.backT -= h; railBack(npc, F, .8); continue; }
+      if (r === 'done'){ T.phase = T.phase === 'goPick' ? 'inPick' : 'inDrop'; T.path = null; T.inT = 0; T.ready = 0; T.aligned = 0; }
       else if (r === 'replan'){ /* volgende stap plant een nieuwe (kortste) route vanaf hier */ }
       else if (r === 'fail'){ T.path = null; T.tries++; if (T.tries > 4) endTask(npc, 'could not find a route'); }
       continue;
@@ -3464,9 +3514,11 @@ function staffStep(h){
       const ready = forkTo(npc, F, fy) || T.ready; if (ready && !T.ready) T.ready = 1;
       if (!ready){ npc.input.vooruit = false; npc.input.achteruit = false; npc.input.rem = true; continue; }
       const c0 = chassisInfo(F), rx = c0.t.x - ap.O.x, rz = c0.t.z - ap.O.z, proj = rx*T.u.x + rz*T.u.z;
+      // eerst recht voor het vak gaan staan (op de plek draaien), dan pas naar binnen
+      if (!T.aligned){ const eU = wrapA(Math.atan2(-T.u.z, T.u.x) - c0.yaw); if (Math.abs(eU) > .12){ railDrive(npc, F, {x:c0.t.x + T.u.x*3, z:c0.t.z + T.u.z*3}, 0, h); continue; } T.aligned = 1; }
       const aim = {x:ap.O.x + T.u.x*(proj + 2.2), z:ap.O.z + T.u.z*(proj + 2.2)};
       const fc = forkCenter(F), d = Math.hypot(fc.x - target.x, fc.z - target.z);
-      steerTo(npc, F, aim, clamp(d*.6, .45, 1.4));
+      railDrive(npc, F, aim, clamp(d*.5, .35, 1.1), h);
       const ci = chassisInfo(F), along = (fc.x - target.x)*T.u.x + (fc.z - target.z)*T.u.z, lat = Math.abs((fc.x - target.x)*T.u.z - (fc.z - target.z)*T.u.x);
       T.inT = (T.inT || 0) + h;
       // naast de pallet of het vak? terug en opnieuw recht aanrijden
@@ -3482,13 +3534,14 @@ function staffStep(h){
       }
       continue;
     }
+    if (T.phase === 'lift' || T.phase === 'backOut'){ if (P && !P.strapped){ const fc0 = forkCenter(F), q0 = P.body.translation(); if (P.onFork === F.id || Math.hypot(fc0.x - q0.x, fc0.z - q0.z) < 1.1) doStrap(P); } }
     if (T.phase === 'lift'){ npc.input = {rem:true}; if (forkTo(npc, F, T.liftTo)){ T.phase = 'backOut'; T.backD = 0; T.from = F.ch.translation(); } continue; }
     if (T.phase === 'lower'){ npc.input = {rem:true}; if (T.lowTo === undefined) T.lowTo = Math.max(.03, T.dest.y + .05); if (forkTo(npc, F, T.lowTo) || (T.inT += h) > 1.5){ T.phase = 'backOff'; T.from = F.ch.translation(); T.stuckT = 0; } continue; }
     if (T.phase === 'backOut' || T.phase === 'backOff'){
       const t = F.ch.translation(), dd = Math.hypot(t.x - T.from.x, t.z - T.from.z);
       // pallet blijft staan waar hij neergezet is (de vork mag hem niet meeslepen)
       if (T.phase === 'backOff' && dd < 1.8 && pallets.includes(P)){ const q = P.body.translation(); if (Math.hypot(q.x - T.dest.x, q.z - T.dest.z) > .03 || q.y > T.dest.y + .03) placePalletAt(P, T.dest.x, T.dest.z, T.dest.yaw, T.dest.y); P.onFork = null; }
-      npc.input = {achteruit:Math.abs(F.net.speed) < 1.0};
+      railBack(npc, F, 1.0);
       if (T.phase === 'backOut') forkTo(npc, F, Math.max(.3, T.liftTo)); else if (T.lowTo !== undefined) forkTo(npc, F, T.lowTo);
       // klem? vork een stukje omhoog en opnieuw
       T.stuckT = Math.abs(F.net.speed) < .05 ? (T.stuckT || 0) + h : 0;
