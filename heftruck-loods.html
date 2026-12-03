@@ -398,7 +398,8 @@ function textOn(g,txt,x,y,size,col,weight=900,align='center'){ g.fillStyle = col
 //  PHYSICS WERELD
 // =====================================================================
 const world = new RAPIER.World({x:0, y:-9.81, z:0});
-const PHYS_DT = 1/120;
+const PHYS_DT = 1/60;
+let ALPHA = 1;   // hoe ver we tussen de vorige en de huidige natuurkundestap zitten (voor vloeiend beeld)
 world.timestep = PHYS_DT;
 try { world.numSolverIterations = 10; } catch(e){ try { world.integrationParameters.numSolverIterations = 10; } catch(e2){} }
 const fixedBody = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
@@ -418,7 +419,14 @@ function solid(w,h,d,mat,x,y,z,rotY=0,r=0,parent=PARENT){
   return m;
 }
 const dynObjs = [];
-function syncMesh(o){ const t = o.body.translation(), r = o.body.rotation(); o.mesh.position.set(t.x,t.y,t.z); o.mesh.quaternion.set(r.x,r.y,r.z,r.w); }
+const _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion();
+function syncMesh(o){
+  const b = o.body, t = b.translation(), r = b.rotation(), p = b._p0;
+  if (p && ALPHA < 1){ const a = ALPHA; o.mesh.position.set(p.x + (t.x - p.x)*a, p.y + (t.y - p.y)*a, p.z + (t.z - p.z)*a); _qa.set(p.qx, p.qy, p.qz, p.qw); _qb.set(r.x, r.y, r.z, r.w); o.mesh.quaternion.slerpQuaternions(_qa, _qb, a); }
+  else { o.mesh.position.set(t.x,t.y,t.z); o.mesh.quaternion.set(r.x,r.y,r.z,r.w); }
+}
+// stand vóór een natuurkundestap onthouden (alleen voor wat beweegt)
+function snapBody(b){ if (!b) return; if (b.isSleeping && b.isSleeping()){ b._p0 = null; return; } const t = b.translation(), r = b.rotation(); b._p0 = {x:t.x, y:t.y, z:t.z, qx:r.x, qy:r.y, qz:r.z, qw:r.w}; }
 // klantenlijst (vroeg gedefinieerd: de winkels in het dorp worden in 06 gebouwd)
 const CUSTOMERS = [
   // gratis vanaf het begin
@@ -509,11 +517,11 @@ function makeKit(THREE){
     for (const s2 of [-1, 1]){ cbox(G, .28, .04, .14, mat(0x454a51), .1, .36, s2*(W/2 + .02), .01); box(G, .24, .005, .1, mat(0xffc61a), .1, .385, s2*(W/2 + .02)); }
     prof(G, [[.2, .62], [.42, .62], [.42, .96], [.3, 1.06], [.2, 1.0]], .86, paint, .03);
     const scr = box(G, .01, .1, .18, o.screenTex ? new THREE.MeshStandardMaterial({map:o.screenTex, emissive:0xffffff, emissiveMap:o.screenTex, emissiveIntensity:.95}) : mat(0x163a52, {emissive:0x2a8fd0, emissiveIntensity:.9}), .262, 1.04, -.2); scr.rotation.z = .9;
-    cbox(G, .46, .07, .5, seatM, -.4, .96, 0, .02); cbox(G, .46, .1, .5, seatM, -.4, 1.04, 0, .04);
-    const bk = cbox(G, .1, .56, .48, seatM, -.66, 1.36, 0, .04); bk.rotation.z = -.13;
-    const hr = cbox(G, .08, .14, .3, seatM, -.72, 1.72, 0, .03); hr.rotation.z = -.13;
+    cbox(G, .56, .07, .5, seatM, -.47, .96, 0, .02); cbox(G, .56, .1, .5, seatM, -.47, 1.04, 0, .04);
+    const bk = cbox(G, .1, .56, .48, seatM, -.8, 1.36, 0, .04); bk.rotation.z = -.13;
+    const hr = cbox(G, .08, .14, .3, seatM, -.86, 1.72, 0, .03); hr.rotation.z = -.13;
     cbox(G, .3, .05, .08, seatM, -.43, 1.22, .28, .02);
-    box(G, .012, .5, .05, mat(0xff7a1a), -.6, 1.33, -.16).rotation.z = -.13;
+    box(G, .012, .5, .05, mat(0xff7a1a), -.74, 1.33, -.16).rotation.z = -.13;
     rod(G, V(.3, .95, 0), V(.13, 1.2, 0), .035, graph, 8);
     const sw = new THREE.Group(); sw.position.set(.11, 1.22, 0); sw.rotation.set(Math.PI/2, 0, .62, 'ZYX'); G.add(sw);
     const spin = new THREE.Group(); sw.add(spin);
@@ -672,18 +680,22 @@ function makeKit(THREE){
     for (const z of [-.95, -.15, .25, 1.0]){ cbox(C, .03, .1, .2, mat(0x1d1f23), cx + cl - .54, fy + .7, z, .01); for (let k = 0; k < 3; k++) box(C, .01, .01, .18, trim, cx + cl - .555, fy + .67 + k*.03, z); }
     const wing = cbox(C, .45, .5, .1, dashLow, cx + cl - .62, fy + .45, -.15, .03); wing.rotation.y = -.5;   // stuk naar de bestuurder toe gedraaid
     // instrumentenpaneel hoger (je ziet het boven het stuur)
-    const dialTex = (() => { const c = document.createElement('canvas'); c.width = 384; c.height = 128; const g2 = c.getContext('2d'); g2.fillStyle = '#0b1016'; g2.fillRect(0, 0, 384, 128);
-      for (const [x, lbl, f] of [[70, 'km/h', .55], [314, 'rpm', .3]]){ g2.strokeStyle = '#6fd3ff'; g2.lineWidth = 4; g2.beginPath(); g2.arc(x, 66, 50, Math.PI*.8, Math.PI*2.2); g2.stroke(); for (let k = 0; k <= 10; k++){ const a = Math.PI*.8 + k/10*Math.PI*1.4; g2.beginPath(); g2.moveTo(x + Math.cos(a)*41, 66 + Math.sin(a)*41); g2.lineTo(x + Math.cos(a)*50, 66 + Math.sin(a)*50); g2.stroke(); }
-        const na = Math.PI*.8 + f*Math.PI*1.4; g2.strokeStyle = '#ff6b3d'; g2.lineWidth = 4; g2.beginPath(); g2.moveTo(x, 66); g2.lineTo(x + Math.cos(na)*42, 66 + Math.sin(na)*42); g2.stroke(); g2.fillStyle = '#9fe4ff'; g2.font = '700 15px system-ui'; g2.textAlign = 'center'; g2.fillText(lbl, x, 108); }
-      g2.fillStyle = '#12324a'; g2.fillRect(140, 22, 104, 84); g2.fillStyle = '#9fe4ff'; g2.font = '800 30px system-ui'; g2.textAlign = 'center'; g2.fillText('D', 192, 62); g2.font = '600 13px system-ui'; g2.fillText('fuel ▮▮▮▮▯', 192, 92);
-      g2.fillStyle = '#ffb000'; g2.fillRect(150, 8, 12, 8); g2.fillStyle = '#26d07c'; g2.fillRect(222, 8, 12, 8);
-      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
-    cbox(C, .12, .26, .72, dashTop, cx + cl - .5, fy + .9, -.55, .03);
+    // meters: snelheid en toerental bewegen echt mee (wordt elke frame opnieuw getekend als jij rijdt)
+    const dialC = document.createElement('canvas'); dialC.width = 384; dialC.height = 128; const dialTex = new THREE.CanvasTexture(dialC); dialTex.colorSpace = THREE.SRGBColorSpace;
+    const drawDial = (kmh, rpm, gear) => { const g2 = dialC.getContext('2d'); g2.fillStyle = '#0b1016'; g2.fillRect(0, 0, 384, 128);
+      for (const [x, lbl, f, max] of [[70, 'km/h', kmh/60, 60], [314, 'x1000 rpm', rpm/3, 3]]){ g2.strokeStyle = '#2f5a73'; g2.lineWidth = 6; g2.beginPath(); g2.arc(x, 66, 50, Math.PI*.8, Math.PI*2.2); g2.stroke(); g2.strokeStyle = '#6fd3ff'; g2.lineWidth = 3;
+        for (let k = 0; k <= 6; k++){ const a = Math.PI*.8 + k/6*Math.PI*1.4; g2.beginPath(); g2.moveTo(x + Math.cos(a)*40, 66 + Math.sin(a)*40); g2.lineTo(x + Math.cos(a)*50, 66 + Math.sin(a)*50); g2.stroke(); g2.fillStyle = '#9fe4ff'; g2.font = '600 11px system-ui'; g2.textAlign = 'center'; g2.fillText(String(Math.round(k/6*max)), x + Math.cos(a)*31, 70 + Math.sin(a)*31); }
+        const na = Math.PI*.8 + Math.max(0, Math.min(1, f))*Math.PI*1.4; g2.strokeStyle = '#ff6b3d'; g2.lineWidth = 4; g2.beginPath(); g2.moveTo(x, 66); g2.lineTo(x + Math.cos(na)*44, 66 + Math.sin(na)*44); g2.stroke(); g2.fillStyle = '#ff6b3d'; g2.beginPath(); g2.arc(x, 66, 6, 0, 7); g2.fill(); g2.fillStyle = '#9fe4ff'; g2.font = '700 12px system-ui'; g2.fillText(lbl, x, 116); }
+      g2.fillStyle = '#12324a'; g2.fillRect(140, 18, 104, 92); g2.fillStyle = '#ffffff'; g2.font = '800 34px system-ui'; g2.textAlign = 'center'; g2.fillText(String(Math.round(kmh)), 192, 58); g2.font = '600 13px system-ui'; g2.fillStyle = '#9fe4ff'; g2.fillText('km/h · ' + (gear || 'D'), 192, 80); g2.fillText('fuel ▮▮▮▮▯', 192, 100);
+      dialTex.needsUpdate = true; };
+    drawDial(0, .6, 'P');
+    // dunne rand om het meterscherm (geen dikke balk meer)
+    for (const [w, h, y, z] of [[.02, .015, fy + 1.05, -.55], [.02, .015, fy + .81, -.55]]) box(C, w, h, .7, trim, cx + cl - .57, y, z);
+    for (const z of [-.9, -.2]) box(C, .02, .25, .015, trim, cx + cl - .57, fy + .93, z);
     const cl1 = box(C, .01, .22, .66, new THREE.MeshStandardMaterial({map:dialTex, emissive:0xffffff, emissiveMap:dialTex, emissiveIntensity:.85}), cx + cl - .565, fy + .93, -.55); cl1.rotation.z = -.4;
     // middenconsole met navigatiescherm en verlichte knoppen
-    const navT = (() => { const c = document.createElement('canvas'); c.width = 192; c.height = 128; const g2 = c.getContext('2d'); g2.fillStyle = '#1d3b2a'; g2.fillRect(0, 0, 192, 128); g2.strokeStyle = '#6b7078'; g2.lineWidth = 14; g2.beginPath(); g2.moveTo(30, 128); g2.lineTo(90, 60); g2.lineTo(192, 46); g2.stroke(); g2.strokeStyle = '#3da5ff'; g2.lineWidth = 6; g2.stroke();
-      g2.fillStyle = '#ffd84d'; g2.beginPath(); g2.moveTo(40, 112); g2.lineTo(50, 92); g2.lineTo(60, 112); g2.fill(); g2.fillStyle = 'rgba(0,0,0,.6)'; g2.fillRect(0, 0, 192, 24); g2.fillStyle = '#fff'; g2.font = '700 15px system-ui'; g2.fillText('➜ 350 m', 8, 17);
-      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+    const navC = document.createElement('canvas'); navC.width = 256; navC.height = 160; const navT = new THREE.CanvasTexture(navC); navT.colorSpace = THREE.SRGBColorSpace;
+    { const g2 = navC.getContext('2d'); g2.fillStyle = '#163a2a'; g2.fillRect(0, 0, 256, 160); g2.fillStyle = '#9fe4ff'; g2.font = '700 18px system-ui'; g2.textAlign = 'center'; g2.fillText('🧭 Navigation', 128, 86); }
     cbox(C, .1, .3, .45, dashTop, cx + cl - .5, fy + .62, .08, .03);
     const cs = box(C, .01, .24, .38, new THREE.MeshStandardMaterial({map:navT, emissive:0xffffff, emissiveMap:navT, emissiveIntensity:.85}), cx + cl - .556, fy + .64, .08); cs.rotation.z = -.15;
     const btnCols = [0xe23b3b, 0x26d07c, 0xffb000, 0xf2f2f2, 0x3da5ff];
@@ -693,7 +705,7 @@ function makeKit(THREE){
     for (const x of [cx + 1.35, cx + 1.48]) cyl(C, .045, .045, .04, 10, mat(0x1b1c1f), x, fy + .42, .1, 'y');   // bekerhouders
     // stuur: dikke krans met greepstukken, vier spaken met knoppen, kussen met logo
     rod(C, V(cx + cl - .45, fy + .45, -.55), V(cx + cl - .78, fy + .72, -.55), .05, dashTop, 8);
-    const sw = new THREE.Group(); sw.position.set(cx + cl - .82, fy + .76, -.55); sw.rotation.set(Math.PI/2, 0, .85, 'ZYX'); C.add(sw);
+    const swT = new THREE.Group(); swT.position.set(cx + cl - .82, fy + .76, -.55); swT.rotation.set(Math.PI/2, 0, .85, 'ZYX'); C.add(swT); const sw = new THREE.Group(); swT.add(sw);
     add(sw, new THREE.TorusGeometry(.23, .033, 8, 24), mat(0x24262a, {roughness:.85}));
     for (const a of [Math.PI*.25, Math.PI*.75]){ const gp = add(sw, new THREE.TorusGeometry(.23, .037, 8, 6, .5), mat(0x3a3e45, {roughness:.95})); gp.rotation.z = a - .25; }
     for (const a of [0, Math.PI, -Math.PI*.35, -Math.PI*.65]){ const sp = box(sw, .19, .045, .025, dashTop, Math.cos(a)*.11, Math.sin(a)*.11, 0); sp.rotation.z = a; }
@@ -728,7 +740,7 @@ function makeKit(THREE){
     for (const z of [-.6, .6]) box(C, .18, .02, .22, mat(0xffffff, {emissive:0xfff2c8, emissiveIntensity:.9}), cx + 1.2, ry - .075, z);
     for (const z of [-.55, .55]){ const sv = cbox(C, .03, .26, .56, mat(0x9aa1a9, {roughness:.85}), cx + cl - .6, ry - .2, z, .01); sv.rotation.z = .3; }
     if (o.cabLight){ const L2 = new THREE.PointLight(0xfff0d8, 1.4, 4, 1.6); L2.position.set(cx + 1.3, ry - .3, 0); C.add(L2); }
-    return {g:C, eye:{x:1.0, y:2.5, z:-.55}};
+    return {g:C, eye:{x:1.0, y:2.5, z:-.55}, spin:sw, dial:{draw:drawDial}, nav:{canvas:navC, tex:navT}};
   }
   // tanks, uitlaten en wielen van de trekker (achter de cabine)
   function cabin_extras(C, W, chrome, grey, trimDark){
@@ -1098,6 +1110,7 @@ fence(-.6,-4,49,-4); fence(-.6,62,49,62); fence(49,-4,49,62); fence(-44,-4,-44,3
     mbox((w + 1)/2 - dx0 - gap/2, .75, .6, hedgeM, ((w + 1)/2 + dx0 + gap/2)/2, .37, hz, g);
     mbox(1.1, .04, 2.2, pathM, dx0, .02, d/2 + 1.6, g);
     HOUSES.push([x, z, Math.max(w, d)*.75 + 2]);
+    fixedBox(w/2 + .15, (H + 1)/2, d/2 + .15, x, terrainH(x, z) + (H + 1)/2, z, .6, rotY);
   }
   function randHouse(){
     const front = rand(0, 1) < .35;
@@ -1115,7 +1128,7 @@ fence(-.6,-4,49,-4); fence(-.6,62,49,62); fence(49,-4,49,62); fence(-44,-4,-44,3
       else { mbox(L, .12, 1.6, walkM, m, .02, o, P); mbox(L, .16, .15, kerbM, m, .04, c + sd*wide/2, P); }
       for (let t = a0 + 8; t < a1 - 4; t += 26){
         const lx = ax === 'z' ? o : t + (sd > 0 ? 13 : 0), lz = ax === 'z' ? t + (sd > 0 ? 13 : 0) : o;
-        mcyl(.08, 4.6, 8, sLampM, P).position.set(lx, 2.3, lz); mbox(.36, .16, .36, sBulbM, lx, 4.65, lz, P, false);
+        mcyl(.08, 4.6, 8, sLampM, P).position.set(lx, 2.3, lz); mbox(.36, .16, .36, sBulbM, lx, 4.65, lz, P, false); fixedCyl(.12, 2.3, lx, 2.3, lz);
         TOWN_TREES.push(ax === 'z' ? [lx, lz + 6.5] : [lx + 6.5, lz]);
       }
     }
@@ -1144,7 +1157,7 @@ fence(-.6,-4,49,-4); fence(-.6,62,49,62); fence(49,-4,49,62); fence(-44,-4,-44,3
       const sg = new THREE.Mesh(new THREE.PlaneGeometry(9, 1.4), new THREE.MeshStandardMaterial({map:signTex(c.name, c.col, '#fff', 1024, 170, c.name.length > 20 ? 56 : 72)})); sg.position.set(0, 4.15, 4.02); g.add(sg);
       for (const sx of [-3.5, 3.5]) mbox(2.6, 2.2, .1, M(0x9fd3f2,{roughness:.2, emissive:0x223344}), sx, 1.6, 4.02, g, false);
       mbox(1.6, 2.4, .1, M(0x6d4c2e), 0, 1.4, 4.02, g, false);
-      HOUSES.push([x, z, 9]);
+      HOUSES.push([x, z, 9]); fixedBox(5.8, 2.6, 4.3, x, terrainH(x, z) + 2.6, z, .6, s.east ? Math.PI : 0);
       // afleverplek op straat voor de winkel
       const dp = new THREE.Mesh(new THREE.PlaneGeometry(10, 2.6), new THREE.MeshBasicMaterial({map:ctex(512, 128, (gg, w, h) => { gg.clearRect(0,0,w,h); gg.strokeStyle = '#ffd400'; gg.lineWidth = 8; gg.strokeRect(6,6,w-12,h-12); textOn(gg, 'DELIVERY · ' + c.name.toUpperCase(), w/2, h/2, 34, '#ffd400'); }), transparent:true}));
       dp.rotation.x = -Math.PI/2; if (!s.east) dp.rotation.z = Math.PI; dp.position.set(x, .06, s.stopZ); scene.add(dp);
@@ -1179,7 +1192,7 @@ fence(-.6,-4,49,-4); fence(-.6,62,49,62); fence(49,-4,49,62); fence(-44,-4,-44,3
     HOUSES.push([x, z, 6]); }
   // ---- straatlantaarns langs de weg buiten het terrein ----
   const lampMat = M(0x3a3f47,{metalness:.6, roughness:.4}), bulbMat = new THREE.MeshStandardMaterial({color:0xfff3c4, emissive:0xffe29a, emissiveIntensity:1.2});
-  for (let z = -300; z <= 300; z += 22){ if (z > -88 && z < 62) continue; for (const x0 of [-40.5, -25.5]){ const x = x0 < -33 && z > 62 ? -44.6 : x0; mcyl(.09, 5.5, 8, lampMat, scene).position.set(x, 2.75, z); mbox(.9, .1, .1, lampMat, x + (x < -33 ? .45 : -.45), 5.45, z, scene); mbox(.35, .14, .25, bulbMat, x + (x < -33 ? .9 : -.9), 5.35, z, scene, false); } }
+  for (let z = -300; z <= 300; z += 22){ if (z > -88 && z < 62) continue; for (const x0 of [-40.5, -25.5]){ const x = x0 < -33 && z > 62 ? -44.6 : x0; mcyl(.09, 5.5, 8, lampMat, scene).position.set(x, 2.75, z); fixedCyl(.12, 2.75, x, 2.75, z); mbox(.9, .1, .1, lampMat, x + (x < -33 ? .45 : -.45), 5.45, z, scene); mbox(.35, .14, .25, bulbMat, x + (x < -33 ? .9 : -.9), 5.35, z, scene, false); } }
   { const rr = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 420), new THREE.MeshStandardMaterial({map:asphaltTex, roughness:.92})); rr.rotation.x = -Math.PI/2; rr.position.set(-41.5, -.015, 270); rr.receiveShadow = true; scene.add(rr); }
   // ---- parkeerplaatsje met auto's ten noorden van de loods, bloembakken langs het hek, bankje en borden ----
   { const pk = new THREE.Mesh(new THREE.PlaneGeometry(26, 9), new THREE.MeshStandardMaterial({map:asphaltTex, roughness:.92})); pk.rotation.x = -Math.PI/2; pk.position.set(18, -.015, -11); pk.receiveShadow = true; scene.add(pk);
@@ -1220,6 +1233,8 @@ fence(-.6,-4,49,-4); fence(-.6,62,49,62); fence(49,-4,49,62); fence(-44,-4,-44,3
     }
   }
   for (const [x, z] of TOWN_TREES){ const y = terrainH(x, z), sc = rand(.8, 1.1); trunks.push([x, y + 1.2*sc, z, 0, sc, 2.4*sc]); for (let k=0;k<2;k++){ crowns.push([x + rand(-.4,.4), y + (2.9 + k*.8)*sc, z + rand(-.4,.4), rand(0,6), rand(1.2,1.6)*sc, rand(1,1.3)*sc]); crownCols.push(pick(greens)); } }
+  // boomstammen bij de wegen en in het dorp zijn hard (je rijdt er niet doorheen)
+  for (const t of trunks) if (Math.abs(t[0] + 33) < 110 || t[2] > 170) fixedCyl(.28*t[4], 1.4, t[0], t[1], t[2]);
   inst(trunkGeo, trunkMat, trunks); inst(leafGeo, leafMat, crowns, crownCols); inst(coneGeo, leafMat, pines, pineCols);
   // struiken en bloemetjes langs de randen
   const bushes = [], bushCols = [], flowers = [], flowerCols = [], rocks = [], rockCols = [];
@@ -1397,7 +1412,7 @@ function buildBay(b){
     const dk = new THREE.Mesh(new THREE.PlaneGeometry(rot ? RD : Lb, rot ? Lb : RD), deckMat); dk.rotation.x = -Math.PI/2; dk.position.set(dx, y-.004, dz); dk.receiveShadow = true; hallG.add(dk);
   }
   // aanslag achterin: de pallet stopt precies goed
-  const vs = vBack + (b.face < 0 ? -.05 : .05);
+  const vs = vBack + (b.face < 0 ? .025 : -.025);
   for (const y of LEVELS){ col(Lb/2, .09, .03, Lb/2, y+.09, vs); box(Lb, .05, .05, M(0xe03030,{metalness:.4,roughness:.4}), Lb/2, y+.14, vs, false); }
   // vakcode op de vloer, voor het rek
   const [lx, lz] = W(Lb/2, vFront + (b.face < 0 ? -.35 : .35));
@@ -2085,17 +2100,18 @@ function makeTruck(typeId, dock, colIdx, id, label, labelCol, lane){
   const c = (hx,hy,hz,x,y,z) => world.createCollider(RAPIER.ColliderDesc.cuboid(hx,hy,hz).setTranslation(x,y,z).setFriction(.7).setRestitution(0), T.body);
   T.cBed = c(L/2,.06,W/2, L/2,BH-.06,0);              // laadvloer
   c(L/2,(BH-.3)/2,W/2-.2, L/2,(BH-.3)/2+.18,0);        // chassis
-  c(L/2,RH/2,.04, L/2,BH+RH/2,-(W/2-.02));          // verre zijwand
+  T.cFar = c(L/2,RH/2,.04, L/2,BH+RH/2,-(W/2-.02));   // verre zijwand (bij een eigen wagen kun je ook deze kant openen)
   T.cNear = c(L/2,RH/2,.04, L/2,BH+RH/2,W/2-.02);      // laadkant (open bij zijkant laden)
   T.cRear = c(.04,RH/2,W/2, -.02,BH+RH/2,0);           // achterdeuren (open bij het laaddok)
   T.cRail = c(L/2-.1,.22,.03, L/2,BH+.22,W/2-1.32);    // aanslag: verder kun je met je vork niet bij
+  T.cRailFar = c(L/2-.1,.22,.03, L/2,BH+.22,-(W/2-1.32));
   c(L/2,.05,W/2, L/2,BH+RH+.05,0);                    // dak
   c(.05,RH/2,W/2, L+.05,BH+RH/2,0);                   // voorwand
   T.cCab = c(tt.cabLen/2,tt.cabH/2,W/2, L+.25+tt.cabLen/2,tt.cabH/2+.35,0);
   for (const x of [...tt.rear, ...tt.front]) for (const s of [-1,1]) c(tt.wr,tt.wr,.18, x,tt.wr,s*(W/2-.22));
   T.g = new THREE.Group(); scene.add(T.g);
   buildTruckVisual(T);
-  NOWALK.add(T.cRail.handle);
+  NOWALK.add(T.cRail.handle); NOWALK.add(T.cRailFar.handle);
   // chauffeur: staat buiten bij de cabine (bestuurderskant) zolang de vrachtwagen geparkeerd staat
   T.drv = truckerModel(T.g);
   T.drv.g.position.set(L + .25 + tt.cabLen*.55, 0, -(W/2 + .55)); T.drv.g.rotation.y = Math.PI/2; animPerson(T.drv, 0, .016); T.drv.g.visible = false;
@@ -2116,16 +2132,21 @@ function dockBarStep(){
 }
 function truckDoors(T){
   if (!T.cNear) return;
-  const open = T.state === 'parked' || T.state === 'delivering' || (T.state === 'manual' && (T.mdel || 0) > .3);
+  const stopped = T.state === 'manual' && Math.abs(T.v || 0) < .3;
+  const open = T.own ? ((T.state === 'parked' || stopped) && !T.doorsShut) || T.state === 'delivering' || (T.state === 'manual' && (T.mdel || 0) > .3) : (T.state === 'parked' || T.state === 'delivering');
+  const sd = T.loadSide || 1;
   if (open !== T.dOpen){ T.dOpen = open; T.dAt = T.dAt === undefined ? -99 : elapsed; }
   const k = clamp((elapsed - T.dAt)/DOOR_TIME, 0, 1), f0 = open ? k : 1 - k, f = f0*f0*(3 - 2*f0);
-  if (T.dF === f && T.dCfg === T.cfg) return; T.dF = f; T.dCfg = T.cfg;
+  if (T.dF === f && T.dCfg === T.cfg + sd) return; T.dF = f; T.dCfg = T.cfg + sd;
   const side = T.cfg === 'side', full = f > .97;
-  T.cNear.setEnabled(!(side && full)); T.cRear.setEnabled(!(!side && full)); T.cRail.setEnabled(side && f > .5);
-  // zijzeil rolt op naar het dak
-  const so = side ? f : 0, sc = Math.max(.03, 1 - so);
-  T.vNear.scale.y = sc; T.vNear.position.y = T.tt.bedH + T.tt.roof*(1 - sc/2); T.vNear.visible = so < .97;
-  if (T.vRoll) T.vRoll.visible = so > .03; if (T.vRail) T.vRail.visible = side && f > .5;
+  T.cNear.setEnabled(!(side && full && sd > 0)); T.cFar.setEnabled(!(side && full && sd < 0)); T.cRear.setEnabled(!(!side && full));
+  T.cRail.setEnabled(side && f > .5 && sd > 0); T.cRailFar.setEnabled(side && f > .5 && sd < 0);
+  // zijzeil rolt op naar het dak (aan de kant die open gaat)
+  for (const [vm, roll, rail, s2] of [[T.vNear, T.vRoll, T.vRail, 1], [T.vFar, T.vRollFar, T.vRailFar, -1]]){
+    if (!vm) continue; const so = side && sd === s2 ? f : 0, sc = Math.max(.03, 1 - so);
+    if (!vm.userData.h0) vm.userData.h0 = vm.scale.y; vm.scale.y = vm.userData.h0*sc; vm.position.y = T.tt.bedH + T.tt.roof*(1 - sc/2); vm.visible = so < .97;
+    if (roll) roll.visible = so > .03; if (rail) rail.visible = side && sd === s2 && f > .5;
+  }
   // achterdeuren zwaaien open
   const ro = side ? 0 : f;
   if (T.vDoors) for (const d of T.vDoors.children) d.rotation.y = d.userData.s*ro*1.5*Math.PI;
@@ -2134,6 +2155,7 @@ const _te = new THREE.Euler(0, 0, 0, 'YXZ'), _tq = new THREE.Quaternion();
 function placeTruck(T){
   if (!T.mp && T.pathKey !== T.state + ':' + (T.dock ? T.dock.id : '')) setTruckPath(T);
   truckDoors(T); if (T.drv) T.drv.g.visible = T.state === 'parked' && !T.own;
+  if (T.cabSpin) T.cabSpin.rotation.z = T.mp ? -(T.mp.steer || 0)*7 : 0;
   const p = truckPose(T); T.pose = p;
   T.g.position.set(p.x, p.y, p.z); T.g.rotation.set(0, p.yaw, p.pitch, 'YXZ');
   _te.set(0, p.yaw, p.pitch, 'YXZ'); _tq.setFromEuler(_te);
@@ -2163,7 +2185,8 @@ function buildTruckVisual(T){
   for (const z of [-.45,.45]) mbox(chLen,.25,.18,tDark,chLen/2,Math.max(.45, BH-.32),z,G);
   for (const z of [-W/2+.02, W/2-.02]) mbox(L,.18,.06,M(0xc8ccd2,{metalness:.8,roughness:.3}),L/2,BH-.1,z,G);
   // zeilen aan beide kanten, binnenkant licht
-  { const cs = mbox(L-.1,RH,.04,cm,L/2,BH+RH/2,-(W/2-.02),G); cs.rotation.y = Math.PI; }
+  { const cs = mbox(L-.1,RH,.04,cm,L/2,BH+RH/2,-(W/2-.02),G); cs.rotation.y = Math.PI; T.vFar = cs; }
+  T.vRollFar = mbox(L-.1,.16,.16,cm,L/2,BH+RH-.1,-(W/2-.06),G); T.vRollFar.visible = false;
   T.vNear = mbox(L-.1,RH,.04,cm,L/2,BH+RH/2,W/2-.02,G);
   // opgerold zeil aan de laadkant
   T.vRoll = mbox(L-.1,.16,.16,cm,L/2,BH+RH-.1,W/2-.06,G);
@@ -2176,6 +2199,7 @@ function buildTruckVisual(T){
   for (const s of [-1,1]){ const pv = new THREE.Group(); pv.position.set(-.05, BH+RH/2, s*(W/2+.04)); pv.userData.s = s; T.vDoors.add(pv); mbox(.05, RH-.05, W/2-.02, tSilver, 0, 0, -s*(W/4-.01), pv); mbox(.07, .5, .05, M(0x2a2c30,{metalness:.6}), -.04, 0, -s*(W/2-.3), pv); }
   T.vRear = mbox(.06,RH,W-.05,tSilver,-.03,BH+RH/2,0,G); T.vRear.visible = false;
   T.vRail = new THREE.Group(); G.add(T.vRail); { const rail = M(0xffc61a,{roughness:.5}); mbox(L-.2,.1,.06,rail,L/2,BH+.36,W/2-1.32,T.vRail); for (let x=.4; x<L-.2; x+=1.85) mbox(.06,.36,.06,rail,x,BH+.18,W/2-1.32,T.vRail); }
+  T.vRailFar = T.vRail.clone(); T.vRailFar.scale.z = -1; G.add(T.vRailFar); T.vRailFar.visible = false;
   mbox(.08,.12,W,M(0x2a2c30,{metalness:.6}),-.04,BH-.08,0,G);   // achterbumper
   for (const x of [...tt.rear, ...tt.front]) for (const s of [-1,1]) wheel(x, s*(W/2-.22));
   T.brake = new THREE.MeshStandardMaterial({color:0x550000,emissive:0xff2200,emissiveIntensity:2}); T.brake.userData.dyn = true;
@@ -2184,16 +2208,16 @@ function buildTruckVisual(T){
   // cabine: het nieuwe model met volledig interieur, geschaald naar dit type
   { const cx0 = L + .25, sx = tt.cabLen/2.3, sy = (tt.cabH + .35)/3.0, sz = W/2.5, fwx = (tt.front[tt.front.length - 1] - cx0)/sx;
     const cb = KIT.cabin({w:2.5, cab:CABCOLS[T.colIdx % CABCOLS.length], fwx, wr:r/sy}); cb.g.position.x = cx0; cb.g.scale.set(sx, sy, sz); G.add(cb.g);
-    T.eye = {x:cx0 + cb.eye.x*sx, y:cb.eye.y*sy, z:cb.eye.z*sz}; }
+    T.eye = {x:cx0 + cb.eye.x*sx, y:cb.eye.y*sy, z:cb.eye.z*sz}; T.cabSpin = cb.spin; T.dial = cb.dial; T.navScr = cb.nav; }
   // ribben en rails langs de bak (zoals de goedgekeurde oplegger)
   { const rib = M(0xd4d6d8,{metalness:.3, roughness:.5}), rail = M(0xb9bdc2,{metalness:.4, roughness:.4});
     for (let x = .35; x < L - .2; x += 1.25) mbox(.07, RH - .1, .05, rib, x, BH + RH/2, -(W/2 + .03), G);
     for (const z of [-1, 1]){ mbox(L, .08, .06, rail, L/2, BH + RH + .01, z*(W/2 + .03), G); } }
   G.traverse(o => { if (o.isMesh && !(o.material && o.material.transparent)) o.castShadow = true; });
-  bakeInPlace(G, [T.vNear, T.vRoll, T.vRail, T.vDoors, T.vRear]);
+  bakeInPlace(G, [T.vNear, T.vRoll, T.vRail, T.vDoors, T.vRear, T.vFar, T.vRollFar, T.vRailFar, T.cabSpin && T.cabSpin.parent]);
 }
 function removeTruck(T){
-  if (T.cRail) NOWALK.delete(T.cRail.handle);
+  if (T.cRail) NOWALK.delete(T.cRail.handle); if (T.cRailFar) NOWALK.delete(T.cRailFar.handle);
   world.removeRigidBody(T.body); scene.remove(T.g);
   const i = trucks.indexOf(T); if (i >= 0) trucks.splice(i,1);
   if (T.dock && T.dock.truck === T) T.dock.truck = null;
@@ -2206,7 +2230,7 @@ function bedPallets(T){
   return pallets.filter(P => { const t = P.body.translation(), l = truckLocal(T, t.x, t.y, t.z); return l.x > -.3 && l.x < tt.len && Math.abs(l.z) < tt.w/2 && l.y > tt.bedH - .3 && l.y < tt.bedH + .7; });
 }
 // plekken in de laadbak: één rij in het midden, vanaf de voorkant (je rijdt van achteren naar binnen)
-function bedSlotWorld(T, i){ const tt = T.tt; return T.cfg === 'rear' ? truckWorld(T, tt.len - .8 - i*1.3, tt.bedH + .008, 0) : truckWorld(T, 1.15 + i*1.85, tt.bedH + .008, tt.w/2 - .66); }
+function bedSlotWorld(T, i){ const tt = T.tt; return T.cfg === 'rear' ? truckWorld(T, tt.len - .8 - i*1.3, tt.bedH + .008, 0) : truckWorld(T, 1.15 + i*1.85, tt.bedH + .008, (T.loadSide || 1)*(tt.w/2 - .66)); }
 // ---------- botsingen voorkomen ----------
 function truckPoints(O, pose){
   const p = pose || O.pose, c = Math.cos(p.yaw), sn = Math.sin(p.yaw), pts = [];
@@ -2538,6 +2562,8 @@ function buildForkliftVisual(model){
     mbox(.1,.04,.13,FORK_TIP,1.13,.02,fz,fkG,false); mbox(.8,.006,.03,FORK_TIP,.7,.034,fz,fkG,false); }
   for (const s of [-1,1]){ mbox(.03,.74,.03,fgraph,.02,.8,s*.49,fkG); mbox(.022,.7,.018,fgraph,.02,.8,s*.17,fkG); }
   mbox(.03,.03,1.0,fgraph,.02,1.16,0,fkG);
+  // vorkenbord en rugsteun: vanuit je stoel doorzichtig, zodat je de vorken altijd ziet
+  const seeThrough = [...carG.children, ...fkG.children.filter(m => m.isMesh && m.geometry !== FORKSHAPE && m.material !== FORK_TIP)];
   // wielen: massief rubber
   const rimMat = model.wheels === 'dual' ? fgrey : M(0xc9ced4,{metalness:.85,roughness:.25});
   const wheels = wheelDefs(model).map(([,wz,r,front]) => {
@@ -2549,7 +2575,7 @@ function buildForkliftVisual(model){
     return {g, sp};
   });
   for (const G of [flG, mastG, carG, fkG]) G.traverse(o => { if (o.isMesh && !o.material.transparent) o.castShadow = true; });
-  return {flG, mastG, carG, fkG, innerG, inner2G, wheels, chains, rearMat, beaconMat, driver:drv, roofParts, wheelVis:sw, levers, paint, scrC, scrT, scrT0:0};
+  return {flG, mastG, carG, fkG, innerG, inner2G, wheels, chains, rearMat, beaconMat, driver:drv, roofParts, seeThrough, wheelVis:sw, levers, paint, scrC, scrT, scrT0:0};
 }
 function disposeForkliftVisual(V){ for (const G of [V.flG, V.mastG, V.carG, V.fkG, ...V.wheels.map(w => w.g)]) scene.remove(G); }
 function drawDash(F){
@@ -3042,6 +3068,13 @@ function interactTarget(P){
   if (inHall(W.x, W.z) && Math.hypot(W.x - COMPUTER.x, W.z - COMPUTER.z) < 1.7) return {kind:'computer', label:'use the company computer', x:COMPUTER.x, y:1.1, z:COMPUTER.z};
   for (const d of docks) for (const b of d.btns) if (Math.hypot(W.x - b.x, W.z - b.z) < 1.4) return {kind:'door', d, label:(d.target > .5 ? 'close' : 'open') + ` the ${d.name.toLowerCase()}`, x:b.x, y:1.35, z:b.z};
   for (const T of trucks){
+    if (!T.own || !T.pose || !(T.state === 'parked' || (T.state === 'manual' && Math.abs(T.v || 0) < .3)) || players.some(q => q.truck === T.id) || T.cfg !== 'side') continue;
+    const l = truckLocal(T, W.x, 0, W.z); if (l.x < .3 || l.x > T.tt.len - .3) continue;
+    const sd = Math.sign(l.z), dz = Math.abs(l.z) - T.tt.w/2; if (dz < -.2 || dz > 1.6) continue;
+    const isOpen = (T.loadSide || 1) === sd && !T.doorsShut;
+    return {kind:'truckside', T, sd, label:`${isOpen ? 'close' : 'open'} this side of the ${T.tt.name.toLowerCase()}`, x:W.x, y:1.2, z:W.z};
+  }
+  for (const T of trucks){
     if (T.state !== 'parked' || !T.pose || !T.job || T.own || !T.drv) continue;
     const p = truckWorld(T, T.drv.g.position.x, 0, T.drv.g.position.z);
     if (Math.hypot(W.x - p.x, W.z - p.z) < 1.8) return {kind:'truck', T, label:`talk to the driver of ${T.label} (wait longer / send away)`, x:p.x, y:1.9 + (p.y || 0), z:p.z};
@@ -3055,10 +3088,12 @@ function interactTarget(P){
   }
   return best;
 }
+function truckSide(T, sd){ if (!T || !T.own) return; if ((T.loadSide || 1) === sd && !T.doorsShut) T.doorsShut = true; else { if ((T.loadSide || 1) !== sd && bedPallets(T).length && !T.doorsShut){ /* eerst dicht, dan andere kant */ } T.loadSide = sd; T.doorsShut = false; } notify(null, 'sfx', 'door'); }
 function useTarget(tg){
   if (!tg) return;
   if (tg.kind === 'computer') openComputer();
   else if (tg.kind === 'truck') truckMenu(tg.T);
+  else if (tg.kind === 'truckside'){ if (NET.mode === 'client') netSend({t:'cmd', c:'truckSide', id:tg.T.id, sd:tg.sd}); else truckSide(tg.T, tg.sd); }
   else if (tg.kind === 'door'){ if (NET.mode === 'client') netSend({t:'cmd', c:'door', d:docks.indexOf(tg.d)}); else toggleDoor(tg.d); }
   else if (tg.kind === 'clean'){
     const bi = tg.b ? tg.P.boxes.indexOf(tg.b) : -1;
@@ -3460,12 +3495,16 @@ function exitTruck(P){
 function manualStep(T, h){
   const m = T.mp, P = players.find(q => q.truck === T.id), inp = !P ? {} : P === ME ? localInput() : (P.input || {});
   const fw = !!inp.vooruit, bw = !!inp.achteruit, br = !!inp.rem;
-  m.steer += clamp(((inp.links ? 1 : 0) - (inp.rechts ? 1 : 0))*.55 - m.steer, -1.7*h, 1.7*h);
+  // sturen: geleidelijk insturen, minder stuuruitslag bij hoge snelheid, stuur komt vanzelf terug
+  const steerIn = (inp.links ? 1 : 0) - (inp.rechts ? 1 : 0), maxS = .55/(1 + Math.abs(m.v)/6), wantS = steerIn*maxS;
+  m.steer += clamp(wantS - m.steer, -(steerIn ? .9 : 1.5)*h, (steerIn ? .9 : 1.5)*h);
   let v = m.v;
-  if (fw) v += (v < -.1 ? 9 : 3.4)*h; else if (bw) v -= (v > .1 ? 9 : 2.6)*h; else v -= Math.sign(v)*Math.min(Math.abs(v), 1.4*h);
-  if (br || !P) v -= Math.sign(v)*Math.min(Math.abs(v), 10*h);
+  // gas geven: krachtig bij lage snelheid, steeds minder richting de topsnelheid (50 km/u)
+  if (fw) v += (v < -.1 ? 7 : 2.8*Math.max(.15, 1 - v/14))*h; else if (bw) v -= (v > .1 ? 7 : 2.2)*h; else v -= Math.sign(v)*Math.min(Math.abs(v), (.6 + Math.abs(v)*.04)*h);
+  if (br || !P) v -= Math.sign(v)*Math.min(Math.abs(v), 8*h);
   m.br = br || (fw && v < 0) || (bw && v > 0);
-  v = clamp(v, -5, 17);
+  v = clamp(v, -4, 13.9);
+  if (Math.abs(v) > .5) T.doorsShut = true;   // deuren dicht tijdens het rijden
   m.yaw += v/(T.L*.62)*Math.tan(m.steer)*h;
   const dx = Math.cos(m.yaw)*v*h, dz = -Math.sin(m.yaw)*v*h;
   // botsen met muren, hekken, gebouwen, andere wagens: langs schuiven of stoppen
@@ -3527,6 +3566,7 @@ function gameChecks(h){
       const bl = V3(bt.x-t.x, bt.y-t.y, bt.z-t.z).applyQuaternion(pinv);
       if (Math.abs(bl.x) > .85 || Math.abs(bl.z) > .75 || bl.y < .1){ b.fallen = true; notify(null,'sfx','bad'); ftextAll(bt, 'Cargo fell — clean it up on foot', '#ffcf5a'); }
     }
+    if (P.tipped && upy > .95){ const v0 = P.body.linvel(); if (Math.hypot(v0.x, v0.y, v0.z) < .3){ P.tipped = false; ftextAll(t, 'Pallet upright again 👍', '#9dff7a'); } }
     if (!P.tipped && upy < .8){ const v = P.body.linvel(); if (Math.hypot(v.x,v.y,v.z) < .3){ P.tipped = true; ftextAll(t,'Pallet tipped over','#ffcf5a'); } }
     if (P.onFork !== null) P.stored = false;
     if (!P.stored && !P.tipped && upy > .97 && P.onFork === null){
@@ -3629,7 +3669,7 @@ function palletUse(P){
   return s ? {slot:s} : {};
 }
 function slotDir(s){ return s.rot ? {x:-(s.face < 0 ? -1 : 1), z:0} : {x:0, z:-(s.face < 0 ? -1 : 1)}; }
-function truckDir(T){ const s = Math.sin(T.pose.yaw), c = Math.cos(T.pose.yaw); return T.cfg === 'rear' ? {x:c, z:-s} : {x:-s, z:-c}; }
+function truckDir(T){ const s = Math.sin(T.pose.yaw), c = Math.cos(T.pose.yaw), k = T.loadSide || 1; return T.cfg === 'rear' ? {x:c, z:-s} : {x:-s*k, z:-c*k}; }
 // ---------- welke klus is er? ----------
 const reserved = () => new Set(staff.filter(n => n.task).flatMap(n => [n.task.P && n.task.P.id]));
 function freeFloorSpot(near){
@@ -3676,6 +3716,20 @@ function findTask(npc){
     if (!dest) continue;
     return {kind:'unload', P, T, dest, label:`unloading ${P.prod.icon} ${P.prod.name} from ${T.label}`};
   }
+  // 3) losse pallets op de vloer (buiten of in de loods) netjes in een rek zetten
+  if (job !== 'load'){
+    const loose = pallets.filter(P => P.onFork === null && !P.tipped && !res.has(P.id) && inSite(P.body.translation().x, P.body.translation().z) && P.body.translation().y < .3 && !palletUse(P).slot && !palletUse(P).truck
+      && !trucks.some(O => bedPallets(O).includes(P)) && !staff.some(n => n.task && n.task.P === P));
+    loose.sort((a, b) => { const ta = a.body.translation(), tb = b.body.translation(); return Math.hypot(ta.x - here.x, ta.z - here.z) - Math.hypot(tb.x - here.x, tb.z - here.z); });
+    for (const P of loose){
+      const pt = P.body.translation();
+      const slots = SLOTS.filter(s => !slotTaken(s) && !staff.some(n => n.task && n.task.dest && Math.hypot(n.task.dest.x - s.x, n.task.dest.z - s.z) < .6 && Math.abs(n.task.dest.y - s.y) < .3));
+      if (!slots.length) break;
+      slots.sort((a, b) => (a.level - b.level)*30 + Math.hypot(a.x - pt.x, a.z - pt.z) - Math.hypot(b.x - pt.x, b.z - pt.z));
+      const s = slots[0];
+      return {kind:'tidy', P, dest:{x:s.x, z:s.z, y:s.y + .004, yaw:s.rot ? Math.PI/2 : 0, u:slotDir(s)}, label:`storing a loose ${P.prod.icon} ${P.prod.name} in a rack`};
+    }
+  }
   return null;
 }
 // ---------- sturen ----------
@@ -3701,7 +3755,7 @@ function railDrive(npc, F, target, speed, h){
   const v0 = (lv.x*ci.fwd.x + lv.z*ci.fwd.z), want = speed*clamp(1 - Math.abs(err)/1.6, .2, 1);
   const v = v0 + clamp(want - v0, -4*h, 3*h);
   F.ch.setLinvel({x:ci.fwd.x*v, y:Math.min(lv.y, .5), z:ci.fwd.z*v}, true);
-  F.ch.setAngvel({x:0, y:clamp(err*2.8, -1.3, 1.3)*Math.min(1, .35 + Math.abs(v)), z:0}, true);
+  F.ch.setAngvel({x:0, y:clamp(err*2.8, -1.3, 1.3)*Math.min(1, .7 + Math.abs(v)), z:0}, true);
   npc.input = Object.assign({auto:1, links:err > .08, rechts:err < -.08}, {vorkOp:npc.input.vorkOp, vorkNeer:npc.input.vorkNeer});
   return {err, dist:Math.hypot(target.x - ci.t.x, target.z - ci.t.z)};
 }
@@ -3762,16 +3816,16 @@ let settleT = 0;
 function rackSettle(h){
   settleT -= h; if (settleT > 0) return; settleT = .5;
   for (const P of pallets){
-    if (P.onFork !== null || P.tipped) continue;
+    if (P.onFork !== null || P.tipped || !P.npcPlaced) continue;
     const t = P.body.translation();
     const s2 = SLOTS.find(s => Math.abs(t.x - s.x) < .5 && Math.abs(t.z - s.z) < .5 && t.y - s.y > -.15 && t.y - s.y < .35); if (!s2) continue;
     const r = P.body.rotation(), yaw = 2*Math.atan2(r.y, r.w), want = s2.rot ? Math.PI/2 : 0, dyaw = Math.abs(wrapA(2*(yaw - want)))/2;
     const off = Math.hypot(t.x - s2.x, t.z - s2.z), up = 1 - 2*(r.x*r.x + r.z*r.z), lv = P.body.linvel();
-    if (off < .1 && Math.abs(t.y - s2.y) < .08 && dyaw < .08 && up > .985) continue;
+    if (off < .1 && Math.abs(t.y - s2.y) < .08 && dyaw < .08 && up > .985){ P.npcPlaced = false; continue; }
     if (P.settledAt && elapsed - P.settledAt < 8) continue;
     if (Math.hypot(lv.x, lv.y, lv.z) > .25) continue;
     if (forklifts.some(F => F.fk && Math.hypot(forkCenter(F).x - t.x, forkCenter(F).z - t.z) < 1.0 && Math.abs(F.fk.translation().y - t.y) < .4)) continue;   // vork zit er nog in
-    placePalletAt(P, s2.x, s2.z, Math.abs(wrapA(yaw - want)) > Math.PI/2 ? want + Math.PI : want, s2.y + .004); P.settledAt = elapsed;
+    placePalletAt(P, s2.x, s2.z, Math.abs(wrapA(yaw - want)) > Math.PI/2 ? want + Math.PI : want, s2.y + .004); P.settledAt = elapsed; P.npcPlaced = false;
   }
 }
 // omgevallen pallets in de buurt van een medewerker worden vanzelf weer rechtgezet
@@ -3818,21 +3872,42 @@ function followPath(npc, F, h, maxV){
     return 'wait';
   }
   T.waitT = 0; T.yielded = 0; T.replanT = (T.replanT || 0) + h;
-  if (T.replanT > 3.5){ T.replanT = 0; T.path = null; return 'replan'; }
+  if (T.replanT > 3.5){ T.replanT = 0;
+    // alleen van route wisselen als de nieuwe echt korter is (niet twijfelen)
+    const goal = T.path[T.path.length - 1], np = navFindPath(buildNav(T.P ? [T.P] : null, F), t, goal);
+    if (np){ const len = (pts, a) => { let L = 0, p0 = a; for (const q of pts){ L += Math.hypot(q.x - p0.x, q.z - p0.z); p0 = q; } return L; };
+      const cur = len(T.path.slice(T.pi), t), nw = len([...np, goal], t); if (nw < cur*.8){ T.path = [...np, goal]; T.pi = 0; } } }
   const last = T.path[T.path.length - 1], dl = Math.hypot(last.x - t.x, last.z - t.z), v = Math.abs(F.net.speed);
   // vooruitkijken: snelheid afhankelijk van bocht, afstand tot het doel en het verkeer voor je
   const lp = lookPoint(T.path, T.pi, t, 1.2 + v*.45), ci = chassisInfo(F);
   const turn = Math.abs(wrapA(Math.atan2(-(lp.z - t.z), lp.x - t.x) - ci.yaw));
   const lim = maxV*clamp(dl/4, .25, 1)*clamp(1.3 - turn/2.2, .5, 1)*(ah.d < 6 ? clamp((ah.d - 2.3)/3.5, .25, 1) : 1);
+  npc.dbg = 'lim' + lim.toFixed(2) + ' ah' + (ah.d === Infinity ? '-' : ah.d.toFixed(1)) + ' turn' + turn.toFixed(2) + ' dl' + dl.toFixed(1) + ' wall' + (wallAhead(F) ? 1 : 0) + ' who' + (ah.who ? (ah.who.walk ? 'P' : 'F') : '');
   railDrive(npc, F, lp, wallAhead(F) ? Math.min(lim, .6) : lim, h);
   return 'go';
 }
+// botsgroepen: medewerkers rijden niet tegen elkaar vast; zit er een echt vast, dan rijdt hij even als "spook" door heftrucks heen
+// een gedragen pallet botst niet met zijn eigen heftruck (anders duwt hij de heftruck weg)
+function pinGroups(P, F){
+  const g = F ? ((0xFFFF << 16) | (0xFFFF & ~(1 << (F.slot + 1)) & ~0x4000)) : 0xFFFFFFFF;
+  for (const b of [P.body, ...P.boxes.filter(x => !x.fallen).map(x => x.body)]) for (let i = 0; i < b.numColliders(); i++) b.collider(i).setCollisionGroups(g);
+  P.pinnedTo = F ? F.id : null;
+}
+function setLiftGroups(F, mode){
+  if (!F.ch || F.gMode === mode) return; F.gMode = mode;
+  const bit = 1 << (F.slot + 1), NPCB = 0x4000, mem = bit | (mode === 'normal' ? 0 : NPCB);
+  let filt = 0xFFFF & ~bit; if (mode === 'npc') filt &= ~NPCB; if (mode === 'ghost') filt = 0x0001;
+  const groups = (mem << 16) | filt;
+  for (const b of [F.ch, F.mast, F.car, F.fk]) if (b) for (let i = 0; i < b.numColliders(); i++) b.collider(i).setCollisionGroups(groups);
+}
 function staffStep(h){
   staffSync();
+  for (const F of forklifts){ const n = F.driver !== null ? staffById(F.driver) : null; if (n && n.ghostT > 0) n.ghostT -= h; setLiftGroups(F, n ? (n.ghostT > 0 ? 'ghost' : 'npc') : 'normal'); }
   if (!staff.length) return;
   // loon
   spend(staff.length*STAFF_WAGE*h/60);
   staffUpright(h);
+  for (const P of pallets) if (P.pinnedTo != null && !staff.some(n => n.task && n.task.P === P && ['lift','backOut','goDrop','inDrop'].includes(n.task.phase))) pinGroups(P, null);
   for (const npc of staff){
     const rec = (company.staff || []).find(x => x.id === npc.id);
     if (rec && rec.role === 'driver'){
@@ -3865,8 +3940,14 @@ function staffStep(h){
     const T = npc.task, P = T.P; T.t += h;
     { const c = F.ch.translation(); T.wd = T.wd || {t:0, x:c.x, z:c.z};
       T.wd.t += h; if (T.wd.t > 7){ const moved = Math.hypot(c.x - T.wd.x, c.z - T.wd.z); T.wd = {t:0, x:c.x, z:c.z};
-        if (moved < .3 && !['lift','lower','inPick','inDrop'].includes(T.phase)){ T.wdn = (T.wdn || 0) + 1; if (T.wdn >= 5 || F.tipped){ resetForklift(F); endTask(npc, 'got stuck — starting over'); continue; } T.backT = 1.2 + .3*T.wdn; T.path = null; npc.status = 'getting unstuck — trying another way'; } } }
+        if (moved < .3 && !['lift','lower','inPick','inDrop'].includes(T.phase)){ T.wdn = (T.wdn || 0) + 1; npc.ghostT = 4; if (T.wdn >= 5 || F.tipped){ resetForklift(F); endTask(npc, 'got stuck — starting over'); continue; } T.backT = 1.2 + .3*T.wdn; T.path = null; npc.status = 'getting unstuck — trying another way'; } } }
     if (P && P.tipped && P.onFork === null){ endTask(npc, 'a pallet fell over — setting it upright'); continue; }
+    // een gedragen pallet zit vast op de vorken (glijdt er nooit af tijdens het rijden)
+    if (P && ['lift','backOut','goDrop','inDrop'].includes(T.phase)){
+      if (P.onFork !== F.id && T.phase !== 'lift'){ const fc1 = forkCenter(F), q1 = P.body.translation(); if (Math.hypot(fc1.x - q1.x, fc1.z - q1.z) > 1.2){ P.onFork = null; T.phase = 'goPick'; T.path = null; T.uPick = null; T.tries = 0; T.aligned = 0; npc.status = 'lost the pallet — picking it up again'; continue; } P.onFork = F.id; }
+      if (P.pinnedTo !== F.id) pinGroups(P, F);
+      const fc1 = forkCenter(F), c1 = chassisInfo(F); placePalletAt(P, fc1.x, fc1.z, c1.yaw, F.fk.translation().y - .077); P.onFork = F.id;
+    }
     if (!pallets.includes(P) || T.t > 180){ endTask(npc, T.t > 180 ? 'gave up on a pallet' : 'looking for work'); continue; }
     openDoorsNear(F);
     const maxV = Math.min(F.model.vmax*.85, 3.4);
@@ -3942,7 +4023,7 @@ function staffStep(h){
       if (obstacleAhead(F, true)) npc.input = {rem:true};
       if (dd > 2.6){
         if (T.phase === 'backOut'){ T.phase = 'goDrop'; T.path = null; T.tries = 0; }
-        else { if (pallets.includes(P) && T.dest){ placePalletAt(P, T.dest.x, T.dest.z, T.dest.yaw, T.dest.y); P.onFork = null; } endTask(npc, 'looking for work'); notify(null, 'sfx', 'pickup'); }
+        else { if (pallets.includes(P) && T.dest){ placePalletAt(P, T.dest.x, T.dest.z, T.dest.yaw, T.dest.y); P.onFork = null; P.npcPlaced = true; } endTask(npc, 'looking for work'); notify(null, 'sfx', 'pickup'); }
       }
       continue;
     }
@@ -4042,7 +4123,7 @@ const fleetList = () => forklifts.map(F => ({id:F.id, model:F.model.id, home:F.h
 function companyNet(){ const c = Object.assign({}, company); delete c.stock; delete c.fleet; return c; }
 function sendCompany(){ if (NET.mode === 'host') netSend({t:'co', co:companyNet()}); }
 function jobLite(j){ return j ? {id:j.id, kind:j.kind, prod:j.prod, n:j.n, items:j.items, due:j.due, rush:j.rush, label:j.label, have:j.have, wrong:j.wrong} : null; }
-function truckInfo(T){ return [T.lane, T.id, T.typeId, STATIONS.indexOf(T.dock), r3(T.u), T.state, T.label, T.labelCol, T.colIdx, jobLite(T.job), T.blocked || '', T.own || 0, T.dest || '', T.mp ? [r3(T.mp.x), r3(T.mp.z), r3(T.mp.yaw), r3(T.mp.y || 0), r3(T.mp.pitch || 0), r3(T.mp.v)] : 0, T.mdel ? r3(T.mdel) : 0]; }
+function truckInfo(T){ return [T.lane, T.id, T.typeId, STATIONS.indexOf(T.dock), r3(T.u), T.state, T.label, T.labelCol, T.colIdx, jobLite(T.job), T.blocked || '', T.own || 0, T.dest || '', T.mp ? [r3(T.mp.x), r3(T.mp.z), r3(T.mp.yaw), r3(T.mp.y || 0), r3(T.mp.pitch || 0), r3(T.mp.v), r3(T.mp.steer || 0)] : 0, T.mdel ? r3(T.mdel) : 0, T.loadSide || 1, T.doorsShut ? 1 : 0]; }
 function palletFull(P){ return {spec:P.spec, tr:trOf(P.body), bx:P.boxes.map(b => trOf(b.body)), fl:P.boxes.map(b => b.fallen?1:0), br:P.boxes.map(b => b.broken?1:0), strapped:P.strapped, stored:P.stored, tipped:P.tipped}; }
 function fullState(){
   return {co:companyNet(), elapsed, plots:company.plots, bays:company.bays, spots:company.spots, fleet:fleetList(), players:playerList(),
@@ -4107,6 +4188,7 @@ function hostCmd(P, d){
   else if (d.c === 'clean'){ const Q = pallets.find(p => p.id === d.id); if (Q) doClean(Q, d.bi); }
   else if (d.c === 'enterTruck'){ const T = trucks.find(t => t.id === d.id); const e = enterTruck(P, T); if (e) notify(P.id, 'toast', e, '#ffcf5a'); }
   else if (d.c === 'exitTruck') exitTruck(P);
+  else if (d.c === 'truckSide'){ const T = trucks.find(t => t.id === d.id); truckSide(T, d.sd); }
   else if (d.c === 'preset'){ const Q = pallets.find(p => p.id === d.id); if (Q) resetPallet(Q); }
   else if (d.c === 'reset'){ const F = forklifts.find(f => f.id === P.drive); if (F) resetForklift(F); }
   else if (d.c === 'pc'){ const err = pcAction(d.a, d.args || {}, P.id); if (err) notify(P.id,'toast',err,'#ff6b6b'); sendCompany(); }
@@ -4171,7 +4253,7 @@ function syncFleet(list){
 }
 function syncTrucks(list){
   for (const T of trucks.slice()) if (!list.some(i => i[1] === T.id)) removeTruck(T);
-  for (const [lane, id, type, di, s, st, label, lcol, col, job, blocked, own, dest, mp, mdel] of list){
+  for (const [lane, id, type, di, s, st, label, lcol, col, job, blocked, own, dest, mp, mdel, lside, shut] of list){
     const d = di >= 0 ? STATIONS[di] || null : null;
     let T = trucks.find(t => t.id === id);
     if (!T){ T = makeTruck(type, d, col, id, label, lcol, lane); T.u = s; }
@@ -4179,7 +4261,7 @@ function syncTrucks(list){
     T.own = own || 0; T.dest = dest || null; T.g.visible = st !== 'away'; if (st === 'leaving2' || st === 'away' || st === 'returning' || st === 'reverse2') for (const m of T.g.children.slice()) if (m.userData.cargo) T.g.remove(m);
     if (T.state !== st){ T.state = st; setTruckPath(T); T.u = s; }
     T.ts = s; T.job = job; T.blocked = blocked || null; T.mdel = mdel || 0;
-    T.mp = mp ? {x:mp[0], z:mp[1], yaw:mp[2], y:mp[3], pitch:mp[4], v:mp[5]} : null;
+    T.mp = mp ? {x:mp[0], z:mp[1], yaw:mp[2], y:mp[3], pitch:mp[4], v:mp[5], steer:mp[6] || 0} : null; T.loadSide = lside || 1; T.doorsShut = !!shut; if (T.mp) T.v = T.mp.v;
   }
 }
 function applyFull(full){
@@ -4322,7 +4404,7 @@ function syncVisuals(dt){
   for (const P of players){
     const p = P.person;
     p.g.visible = P.drive === null && !P.truck && !(P === ME && camMode === 0);
-    if (P.drive === null && !P.truck){ p.g.position.set(P.walk.x, P.walk.y || 0, P.walk.z); p.g.rotation.y = P.walk.face; animPerson(p, P.walk.spd, dt, P.walk.crouch); }
+    if (P.drive === null && !P.truck){ const W0 = P.walk, a0 = P === ME && W0.p0 && ALPHA < 1 ? ALPHA : 1; if (a0 < 1) p.g.position.set(W0.p0.x + (W0.x - W0.p0.x)*a0, W0.p0.y + ((W0.y || 0) - W0.p0.y)*a0, W0.p0.z + (W0.z - W0.p0.z)*a0); else p.g.position.set(P.walk.x, P.walk.y || 0, P.walk.z); p.g.rotation.y = P.walk.face; animPerson(p, P.walk.spd, dt, P.walk.crouch); }
   }
   for (const d of docks){
     const hgt = DOOR_H*(1 - .93*d.open); d.panel.scale.y = hgt; d.panel.position.y = DOOR_H - hgt/2;
@@ -4354,12 +4436,14 @@ const MENU_SHOTS = [
   {p0:[1.6, 2.3, 2],   p1:[2.2, 2.6, 15], l0:[14, 1.4, 11], l1:[14, 1.6, 3]},    // binnen in de loods
   {p0:[-46, 11, 46],   p1:[-42, 7, -8],   l0:[-6, 1, 20],  l1:[-2, 1.2, 10]},    // overzicht van de voorkant
 ];
+const SEE_MAT = new THREE.MeshStandardMaterial({color:0x6a7380, transparent:true, opacity:.18, depthWrite:false, roughness:.6});
 function updateCamera(dt){
   camera.fov += (SET.fov - camera.fov) * Math.min(1, dt*8); camera.updateProjectionMatrix();
   const playing = (state === 'play' || state === 'pause') && ME;
   $('forkCam').style.display = (playing && camMode === 3 && MF) ? 'block' : 'none';
   $('cross').style.display = (playing && !MF && camMode === 0 && !panelOpen()) ? 'block' : 'none';
   // in je eigen stoel: het dak verbergen, zodat je de bovenste rekken ziet
+  for (const F of forklifts){ const V = F.vis; if (!V || !V.seeThrough) continue; const see = playing && F === MF && camMode === 0; if (V.seeOn !== see){ V.seeOn = see; for (const m of V.seeThrough){ if (!m.userData.mat0) m.userData.mat0 = m.material; m.material = see ? SEE_MAT : m.userData.mat0; m.castShadow = !see; } } }
   for (const F of forklifts){ const V = F.vis; if (!V || !V.roofParts) continue; const hide = false; if (V.roofHidden !== hide){ V.roofHidden = hide; for (const o of V.roofParts) o.visible = !hide; } }
   if (!playing){
     // hoofdmenu: rustige shots — de voorkant met de vrachtwagens, binnen in de loods, en een overzicht
@@ -4385,14 +4469,14 @@ function updateCamera(dt){
   }
   if (!MF){
     // te voet: eerste persoon (ogen) of derde persoon achter je
-    const W = ME.walk, yaw = W.yaw + camYaw, cr = ME.person.crouch;
-    const wy = W.y || 0, eye = V3(W.x, wy + 1.62 - cr*.55, W.z);
+    const W = ME.walk, yaw = W.yaw + camYaw, cr = ME.person.crouch, a0 = W.p0 && ALPHA < 1 ? ALPHA : 1, wx = W.p0 ? W.p0.x + (W.x - W.p0.x)*a0 : W.x, wz = W.p0 ? W.p0.z + (W.z - W.p0.z)*a0 : W.z;
+    const wy = W.p0 ? W.p0.y + ((W.y || 0) - W.p0.y)*a0 : (W.y || 0), eye = V3(wx, wy + 1.62 - cr*.55, wz);
     if (camMode === 0){
       const dir = V3(Math.cos(yaw)*Math.cos(camPitchFP), Math.sin(camPitchFP), -Math.sin(yaw)*Math.cos(camPitchFP));
       camPos.copy(eye); camLook.copy(eye).add(dir);
     } else {
       const back = V3(-Math.cos(yaw)*Math.cos(camPitch), Math.sin(camPitch), Math.sin(yaw)*Math.cos(camPitch));
-      const tgt = V3(W.x, wy + 1.35 - cr*.4, W.z);
+      const tgt = V3(wx, wy + 1.35 - cr*.4, wz);
       let want = tgt.clone().addScaledVector(back, Math.min(camDist, 5));
       want = camCollide(tgt, want);
       camPos.lerp(want, 1 - Math.exp(-dt*12)); camLook.lerp(tgt, 1 - Math.exp(-dt*14));
@@ -4418,8 +4502,8 @@ function updateCamera(dt){
       $('fcLbl').textContent = `FORK CAMERA · ${Math.max(0,F.fk.translation().y).toFixed(2)} m · tilt ${(-F.net.tilt*57.3).toFixed(1)}°`;
     } else {
       if (SET.autoCenter && camMode === 1 && !dragging && !document.pointerLockElement && performance.now()/1000 - lastDrag > 1.5 && Math.abs(v) > .5) camYaw *= Math.exp(-dt*1.6);
-      const t = ci.t, target = V3(t.x, t.y + 1.3, t.z);
-      const yaw = (camMode === 1 ? ci.yaw : orbitYaw) + camYaw;
+      const t = V.flG.position, fv = V3(1, 0, 0).applyQuaternion(V.flG.quaternion), vyaw = Math.atan2(-fv.z, fv.x), target = V3(t.x, t.y + 1.3, t.z);
+      const yaw = (camMode === 1 ? vyaw : orbitYaw) + camYaw;
       const back = V3(-Math.cos(yaw)*Math.cos(camPitch), Math.sin(camPitch), Math.sin(yaw)*Math.cos(camPitch));
       let want = target.clone().addScaledVector(back, camDist);
       if (inHall(t.x, t.z)) want.y = Math.min(want.y, HH - 1.5);
@@ -5415,27 +5499,28 @@ function navHud(){
   const now = performance.now(); if (now - navCache.t > 300 || navCache.id !== T.id){ navCache = {t:now, id:T.id, r:navRoute({x:T.pose.x + Math.cos(T.pose.yaw)*T.L*.5, z:T.pose.z - Math.sin(T.pose.yaw)*T.L*.5}, tg)}; }
   const d = navCache.r.len, kmh = Math.round(Math.abs(T.v || 0)*3.6);
   el.style.display = 'block';
+  if (T.dial && (!T.dialT || performance.now() - T.dialT > 60)){ T.dialT = performance.now(); T.dial.draw(kmh, .6 + Math.abs(T.v || 0)/14*2.2, (T.v || 0) < -.1 ? 'R' : 'D'); if (T.navScr){ const nc = T.navScr.canvas; drawNavMini(T, nc.getContext('2d'), nc.width, nc.height); T.navScr.tex.needsUpdate = true; } }
   el.innerHTML = `🧭 ${tg.shop ? 'Deliver to' : 'Park at'} <span style="color:#ffd84d">${esc(tg.name)}</span> · ${d < 1000 ? Math.round(d) + ' m' : (d/1000).toFixed(1) + ' km'} · ${kmh} km/h` +
     `<div style="font:600 12px system-ui;color:#9fb6d0;margin-top:2px">${tg.shop ? (T.mdel > 0 ? 'Unloading…' : 'Stop on the yellow DELIVERY box in front of the shop') : (d < 30 ? 'Reverse in: back of the truck against the warehouse' : 'Follow the blue line')} · ${keyName(SET.keys.uitstappen[0])} = get out · ${keyName(SET.keys.camWissel[0])} = camera</div>`;
 }
-function drawNavMini(T){
-  const p = T.pose, W = mini.width, H = mini.height, sc = 1.25, tg = navTarget(T), r = navCache.r;
+function drawNavMini(T, ctx = mctx, W0 = mini.width, H0 = mini.height){
+  const p = T.pose, W = W0, H = H0, sc = 1.25, tg = navTarget(T), r = navCache.r;
   const cx = p.x + Math.cos(p.yaw)*T.L*.5, cz = p.z - Math.sin(p.yaw)*T.L*.5;
-  mctx.setTransform(1,0,0,1,0,0); mctx.fillStyle = '#2e4a2c'; mctx.fillRect(0, 0, W, H);
-  mctx.translate(W/2, H*.66); mctx.rotate(p.yaw - Math.PI/2); mctx.scale(sc, sc); mctx.translate(-cx, -cz);
-  mctx.fillStyle = '#5b5f66'; mctx.fillRect(-39.4, -200, 13, 700); mctx.fillRect(-43.3, 60, 3.6, 420);
-  for (const z of TOWN_Z) mctx.fillRect(-75, z - 3, 84, 6);
-  for (const x of [TOWN_W, TOWN_E]) mctx.fillRect(x - 3, 196, 6, 274);
-  for (const pl of PLOTS){ mctx.fillStyle = OWNED.includes(pl) ? '#777c84' : '#3b5a37'; mctx.fillRect(pl.x0, pl.z0, pl.x1 - pl.x0, pl.z1 - pl.z0); }
-  for (const st of stations()) if (st.at){ const D = stationGeom(st).D; mctx.fillStyle = st.col; mctx.globalAlpha = .6; mctx.fillRect(D.x - 19.5, D.z - 1.3, 19.5, 2.6); mctx.globalAlpha = 1; }
-  for (const c of CUSTOMERS){ const s = SHOPS[c.id]; mctx.fillStyle = c.col; mctx.fillRect(s.x - 5.5, s.lotZ - 4, 11, 8); }
-  if (r && r.pts.length > 1){ mctx.strokeStyle = '#3da5ff'; mctx.lineWidth = 3.2/sc; mctx.lineJoin = 'round'; mctx.beginPath(); mctx.moveTo(r.pts[0].x, r.pts[0].z); for (const q of r.pts.slice(1)) mctx.lineTo(q.x, q.z); mctx.stroke(); }
-  if (tg){ mctx.fillStyle = '#ff4d4d'; mctx.beginPath(); mctx.arc(tg.x, tg.z, 3, 0, 7); mctx.fill(); mctx.strokeStyle = '#fff'; mctx.lineWidth = .8; mctx.stroke(); }
-  for (const O of trucks) if (O !== T && O.pose){ mctx.save(); mctx.translate(O.pose.x, O.pose.z); mctx.rotate(-O.pose.yaw); mctx.fillStyle = '#cfe3ff'; mctx.fillRect(0, -1.2, O.pose.L, 2.4); mctx.restore(); }
-  mctx.setTransform(1,0,0,1,0,0); mctx.translate(W/2, H*.66);
-  mctx.fillStyle = '#ffd84d'; mctx.strokeStyle = '#1b1b1b'; mctx.lineWidth = 1.5; mctx.beginPath(); mctx.moveTo(0, -9); mctx.lineTo(7, 7); mctx.lineTo(0, 3); mctx.lineTo(-7, 7); mctx.closePath(); mctx.fill(); mctx.stroke();
-  mctx.setTransform(1,0,0,1,0,0); mctx.fillStyle = 'rgba(0,0,0,.55)'; mctx.fillRect(0, 0, W, 18); mctx.fillStyle = '#fff'; mctx.font = '800 12px system-ui'; mctx.textAlign = 'left'; mctx.textBaseline = 'middle';
-  mctx.fillText(r ? `🧭 ${Math.round(r.len)} m` : '🧭', 6, 9);
+  ctx.setTransform(1,0,0,1,0,0); ctx.fillStyle = '#2e4a2c'; ctx.fillRect(0, 0, W, H);
+  ctx.translate(W/2, H*.66); ctx.rotate(p.yaw - Math.PI/2); ctx.scale(sc, sc); ctx.translate(-cx, -cz);
+  ctx.fillStyle = '#5b5f66'; ctx.fillRect(-39.4, -200, 13, 700); ctx.fillRect(-43.3, 60, 3.6, 420);
+  for (const z of TOWN_Z) ctx.fillRect(-75, z - 3, 84, 6);
+  for (const x of [TOWN_W, TOWN_E]) ctx.fillRect(x - 3, 196, 6, 274);
+  for (const pl of PLOTS){ ctx.fillStyle = OWNED.includes(pl) ? '#777c84' : '#3b5a37'; ctx.fillRect(pl.x0, pl.z0, pl.x1 - pl.x0, pl.z1 - pl.z0); }
+  for (const st of stations()) if (st.at){ const D = stationGeom(st).D; ctx.fillStyle = st.col; ctx.globalAlpha = .6; ctx.fillRect(D.x - 19.5, D.z - 1.3, 19.5, 2.6); ctx.globalAlpha = 1; }
+  for (const c of CUSTOMERS){ const s = SHOPS[c.id]; ctx.fillStyle = c.col; ctx.fillRect(s.x - 5.5, s.lotZ - 4, 11, 8); }
+  if (r && r.pts.length > 1){ ctx.strokeStyle = '#3da5ff'; ctx.lineWidth = 3.2/sc; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(r.pts[0].x, r.pts[0].z); for (const q of r.pts.slice(1)) ctx.lineTo(q.x, q.z); ctx.stroke(); }
+  if (tg){ ctx.fillStyle = '#ff4d4d'; ctx.beginPath(); ctx.arc(tg.x, tg.z, 3, 0, 7); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = .8; ctx.stroke(); }
+  for (const O of trucks) if (O !== T && O.pose){ ctx.save(); ctx.translate(O.pose.x, O.pose.z); ctx.rotate(-O.pose.yaw); ctx.fillStyle = '#cfe3ff'; ctx.fillRect(0, -1.2, O.pose.L, 2.4); ctx.restore(); }
+  ctx.setTransform(1,0,0,1,0,0); ctx.translate(W/2, H*.66);
+  ctx.fillStyle = '#ffd84d'; ctx.strokeStyle = '#1b1b1b'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, -9); ctx.lineTo(7, 7); ctx.lineTo(0, 3); ctx.lineTo(-7, 7); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.setTransform(1,0,0,1,0,0); ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(0, 0, W, 18); ctx.fillStyle = '#fff'; ctx.font = '800 12px system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillText(r ? `🧭 ${Math.round(r.len)} m` : '🧭', 6, 9);
 }
 function drawMini(){
   { const T = ME && ME.truck ? trucks.find(t => t.id === ME.truck) : null; if (T && T.pose){ drawNavMini(T); return; } }
@@ -5610,10 +5695,11 @@ window.__g = {world, forklifts, pallets, trucks, players, keys, padAct, NET, get
   setState, play, buildHall, MODELS, PRODUCTS, CUSTOMERS, get SET(){return SET;}, hostSpawn, chassisInfo, strapPallet, saveCompany, get SLOTS(){return SLOTS;}, get BAYS(){return BAYS;},
   pcAction, doPC, openComputer, closePC, renderPC, setPcTab(t){ pcTab = t; renderPC(); }, toggleWalk, enterForklift, exitForklift, interactTarget, useTarget, toggleDoor, resetForklift, placeOrder, acceptOffer, genOffer, economyStep,
   get elapsed(){return elapsed;}, set elapsed(v){ elapsed = v; }, truckPose, truckWorld, TTYPES, ownVehicle, acceptOwn, staff, hireStaff, findTask, resetPallet, palletAim, STATIONS, stations, buildGround, bedSlotWorld, get TRACK(){return TRACK;}, truckLocal, bedPallets, makePlayer, teleportBody, buildForkliftPhysics, newCompanyNow, hostGame, joinGame,
-  enterTruck, exitTruck, navRoute, navTarget, truckNear, SHOPS, renderer, scene, camera, physicsStep, syncVisuals, updateHUD,
+  enterTruck, exitTruck, navRoute, navTarget, truckNear, SHOPS, truckSide, renderer, scene, camera, physicsStep, syncVisuals, updateHUD,
   setCam(n){ camMode = n; camYaw = 0; camPitchFP = -.24; }, strapTime, upgCost, UPGRADES,
-  step(n){ for (let i=0;i<n*2;i++){ physicsStep(PHYS_DT); NET.tick++; } syncVisuals(1/60); updateCamera(1/60); updateHUD(1/60); updateGhosts(); updateMarkers(); renderer.shadowMap.needsUpdate = true; renderer.render(scene,camera); }};
+  step(n){ ALPHA = 1; for (let i=0;i<n;i++){ physicsStep(PHYS_DT); NET.tick++; } syncVisuals(1/60); updateCamera(1/60); updateHUD(1/60); updateGhosts(); updateMarkers(); renderer.shadowMap.needsUpdate = true; renderer.render(scene,camera); }};
 let last = performance.now(), ghostT = 0, coT = 0, frameN = 0;
+function snapAll(){ for (const F of forklifts) if (F.ch){ snapBody(F.ch); snapBody(F.mast); snapBody(F.car); snapBody(F.fk); } for (const P of pallets){ snapBody(P.body); for (const b of P.boxes) snapBody(b.body); } if (ME){ const W = ME.walk; W.p0 = {x:W.x, y:W.y || 0, z:W.z}; } }
 renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
 function loop(now){
   const dt = Math.min(.1, (now-last)/1000); last = now;
@@ -5622,8 +5708,9 @@ function loop(now){
     clientTick(dt);
   } else if (state === 'play' || state === 'menu' || state === 'online' || (state === 'pause' && NET.mode === 'host')){
     acc += dt; let n = 0;
-    while (acc >= PHYS_DT && n < 10){ physicsStep(PHYS_DT); acc -= PHYS_DT; n++; NET.tick++; if (NET.mode === 'host' && NET.tick % 6 === 0 && NET.conns.size) netSend(snapshot(NET.tick % 240 === 0)); }
-    if (n === 10) acc = 0;
+    while (acc >= PHYS_DT && n < 5){ snapAll(); physicsStep(PHYS_DT); acc -= PHYS_DT; n++; NET.tick++; if (NET.mode === 'host' && NET.tick % 3 === 0 && NET.conns.size) netSend(snapshot(NET.tick % 120 === 0)); }
+    if (n === 5) acc = 0;
+    ALPHA = clamp(acc/PHYS_DT, 0, 1);
     if (NET.mode === 'host'){ coT -= dt; if (coT <= 0){ coT = 1.5; if (NET.conns.size) sendCompany(); } }
   }
   syncVisuals(dt);
