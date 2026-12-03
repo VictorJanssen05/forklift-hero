@@ -248,7 +248,7 @@ const DEFAULTS = {
          rennen:['ShiftLeft',''], bukken:['ControlLeft','KeyC'], springen:['Space',''], palletReset:['KeyK',''], gebruik:['KeyE','Mouse0'],
          uitstappen:['KeyG',''], deur:['KeyO',''], volgen:['CapsLock',''],
          camWissel:['KeyV',''], camReset:['KeyX',''], terugzetten:['KeyT',''], pauze:['KeyP',''], geluid:['KeyM',''] },
-  fov:72, sens:1, invertY:false, tpDist:7.5, tpPitch:22, autoCenter:true, fpLookBack:false, mouseLock:true,
+  fov:72, sens:1, invertY:false, tpDist:7.5, tpPitch:22, autoCenter:true, fpLookBack:false, mouseLock:true, renderScale:'1',
   steerReturn:true, steerSpeed:1, accel:1, shadows:'normaal', volume:.6, motorVol:.35, padSens:1, devMode:false,
 };
 const SKEY = 'fh5_settings';
@@ -297,7 +297,8 @@ const r3 = v => Math.round(v*1000)/1000;
 //  RENDERER & SCENE
 // =====================================================================
 const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2)*(+SET.renderScale || 1));
+function applyRenderScale(){ renderer.setPixelRatio(Math.min(devicePixelRatio, 2)*(+SET.renderScale || 1)); renderer.setSize(innerWidth, innerHeight); }
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -336,6 +337,46 @@ function cylGeo(r1,r2,h,seg){ const k = `${r1}_${r2}_${h}_${seg}`; return CYC[k]
 function mcyl(r,h,seg,mat,parent=PARENT,r2=r){ const m = new THREE.Mesh(cylGeo(r,r2,h,seg),mat); m.castShadow = m.receiveShadow = true; parent.add(m); return m; }
 // bord met twee voorkanten (zo staat de tekst aan beide kanten goed, nooit in spiegelbeeld)
 function sign2(w, h, map, opts = {}){ const g = new THREE.Group(), m = new THREE.MeshStandardMaterial(Object.assign({map}, opts)), geo = new THREE.PlaneGeometry(w, h); const a = new THREE.Mesh(geo, m), b = new THREE.Mesh(geo, m); b.rotation.y = Math.PI; a.position.z = .006; b.position.z = -.006; g.add(a, b); return g; }
+// alle stilstaande meshes in een groep per materiaal samenvoegen; 'keep' (en alles eronder) blijft los (beweegt/animeert)
+const VC_MATS = {};
+function vcMat(m){
+  const flat = !!m.flatShading, met = Math.round((m.metalness || 0)*2)/2, rou = Math.round((m.roughness ?? 1)*4)/4, env = Math.round((m.envMapIntensity ?? 1)*4)/4, ds = m.side === THREE.DoubleSide;
+  const k = [flat, met, rou, env, ds].join('|');
+  return VC_MATS[k] || (VC_MATS[k] = new THREE.MeshStandardMaterial({vertexColors:true, flatShading:flat, metalness:met, roughness:rou, envMapIntensity:env, side:ds ? THREE.DoubleSide : THREE.FrontSide}));
+}
+const GLOW_MAT = new THREE.MeshBasicMaterial({vertexColors:true});
+const glowMat = m => m && m.isMeshStandardMaterial && !m.isMeshPhysicalMaterial && !m.map && !m.emissiveMap && !m.transparent && !m.userData.dyn && m.emissive && m.emissive.getHex() && m.emissiveIntensity >= .5;
+const glowCol = m => { const c = m.emissive.clone().multiplyScalar(Math.min(1.4, m.emissiveIntensity)).add(m.color.clone().multiplyScalar(.3)); c.r = Math.min(1, c.r); c.g = Math.min(1, c.g); c.b = Math.min(1, c.b); return c; };
+const plainMat = m => m && m.isMeshStandardMaterial && !m.isMeshPhysicalMaterial && !m.map && !m.transparent && !m.vertexColors && !m.userData.dyn && !m.alphaTest && !(m.emissive && m.emissive.getHex() && m.emissiveIntensity > 0);
+// alle stilstaande meshes in een groep samenvoegen; 'keep' (en alles eronder) blijft los (beweegt/animeert)
+function bakeInPlace(G, keep = []){
+  const keepSet = new Set(keep.filter(Boolean)), list = [];
+  G.updateMatrixWorld(true);
+  const walk = o => { for (const c of o.children){ if (keepSet.has(c)) continue; if (c.isMesh && !c.isInstancedMesh && !c.isSkinnedMesh && !Array.isArray(c.material) && !c.material.vertexColors && !c.geometry.attributes.color && !c.userData.keep && c.visible && !Object.prototype.hasOwnProperty.call(c, 'onBeforeRender')) list.push(c); walk(c); } };
+  walk(G);
+  if (list.length < 2) return 0;
+  const inv = new THREE.Matrix4().copy(G.matrixWorld).invert(), by = new Map();
+  for (const m of list){
+    const gl = glowMat(m.material), vc = gl || plainMat(m.material), mat = gl ? GLOW_MAT : vc ? vcMat(m.material) : m.material;
+    const k = mat.uuid + (m.castShadow ? '1' : '0') + (m.receiveShadow ? '1' : '0');
+    if (!by.has(k)) by.set(k, {mat, vc, cast:m.castShadow, recv:m.receiveShadow, geos:[]});
+    const geo = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(); geo.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld));
+    by.get(k).geos.push([geo, gl ? glowCol(m.material) : m.material.color]);
+  }
+  for (const m of list){ if (m.parent) m.parent.remove(m); }
+  for (const {mat, vc, cast, recv, geos} of by.values()){
+    let n = 0; for (const [g] of geos) n += g.attributes.position.count;
+    const pos = new Float32Array(n*3), nor = new Float32Array(n*3), uv = new Float32Array(n*2), col = vc ? new Float32Array(n*3) : null; let k = 0;
+    for (const [g, c] of geos){ const cnt = g.attributes.position.count; pos.set(g.attributes.position.array, k*3); if (g.attributes.normal) nor.set(g.attributes.normal.array, k*3); if (g.attributes.uv) uv.set(g.attributes.uv.array.subarray(0, cnt*2), k*2);
+      if (col) for (let i = 0; i < cnt; i++){ col[(k + i)*3] = c.r; col[(k + i)*3 + 1] = c.g; col[(k + i)*3 + 2] = c.b; }
+      k += cnt; g.dispose(); }
+    const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); mg.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); mg.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); if (col) mg.setAttribute('color', new THREE.BufferAttribute(col, 3)); mg.computeBoundingSphere(); mg.computeBoundingBox();
+    const mm = new THREE.Mesh(mg, mat); mm.castShadow = cast; mm.receiveShadow = recv; mm.userData.baked = true; G.add(mm);
+  }
+  return list.length;
+}
+// poppetje: per lichaamsdeel samenvoegen (de gewrichten blijven beweegbaar)
+function bakePerson(p){ const groups = []; p.g.traverse(o => { if (o.isGroup || o === p.g) groups.push(o); }); for (const G of groups) bakeInPlace(G, G.children.filter(c => c.isGroup)); return p; }
 function tube(a,b,r,mat,parent=PARENT,seg=10){
   const d = V3().copy(b).sub(a); const len = d.length();
   const m = new THREE.Mesh(cylGeo(r,r,len,seg), mat);
@@ -357,7 +398,8 @@ function textOn(g,txt,x,y,size,col,weight=900,align='center'){ g.fillStyle = col
 //  PHYSICS WERELD
 // =====================================================================
 const world = new RAPIER.World({x:0, y:-9.81, z:0});
-world.timestep = 1/60;
+const PHYS_DT = 1/120;
+world.timestep = PHYS_DT;
 try { world.numSolverIterations = 10; } catch(e){ try { world.integrationParameters.numSolverIterations = 10; } catch(e2){} }
 const fixedBody = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
 let FB = fixedBody, HALLTAG = false;
@@ -459,7 +501,7 @@ function makeKit(THREE){
     fender(G, R2 - .075, W - .03, liner, fx, .2, 0, fa0, Math.PI - .04);
     cbox(G, .08, .26, W*.72, dark, X(-1.43), .5, 0, .03); cyl(G, .045, .045, .14, 8, steel, X(-1.47), .5, 0, 'x');
     for (const s2 of [-1, 1]){ box(G, .9, .045, .012, black, X(-.92), .97, s2*(W/2 + .002)); box(G, .5, .02, .012, mat(0xffffff), X(-.92), .9, s2*(W/2 + .002)); }
-    const rearMat = new THREE.MeshStandardMaterial({color:0x550000, emissive:0xff1a1a, emissiveIntensity:.25});
+    const rearMat = new THREE.MeshStandardMaterial({color:0x550000, emissive:0xff1a1a, emissiveIntensity:.25}); rearMat.userData.dyn = true;
     for (const s2 of [-1, 1]) box(G, .06, .05, .2, rearMat, X(-1.43), .78, s2*.38);
     cbox(G, .5, .03, .86, mat(0x454a51, {roughness:.8}), .14, .635, 0, .01);
     for (let i = 0; i < 6; i++) box(G, .44, .008, .025, mat(0x5d636b), .14, .653, -.3 + i*.12);
@@ -486,7 +528,7 @@ function makeKit(THREE){
     rod(G, V(X(-1.0), 1.25, -.56), V(X(-1.0), 1.75, -.56), .02, black, 6);
     const lampOn = mat(0xffffff, {emissive:0xfff2c8, emissiveIntensity:1.6});
     for (const z of [-.5, .5]){ cbox(G, .1, .1, .12, black, .28, top - .2, z*1.12, .02); box(G, .02, .07, .09, lampOn, .335, top - .2, z*1.12); }
-    const beaconMat = new THREE.MeshStandardMaterial({color:0xff8c00, emissive:0xff6a00, emissiveIntensity:1.4, transparent:true, opacity:.9});
+    const beaconMat = new THREE.MeshStandardMaterial({color:0xff8c00, emissive:0xff6a00, emissiveIntensity:1.4, transparent:true, opacity:.9}); beaconMat.userData.dyn = true;
     cyl(G, .07, .08, .1, 8, beaconMat, X(-1.02), top + .1, .36);
     for (const z of [-.42, .42]) rod(G, V(.4, .78, z), V(.7, .95, z*.9), .035, mat(0xd5dae0, {metalness:.8, roughness:.2}));
     G.traverse(m => { if (m.isMesh) m.castShadow = true; });
@@ -769,7 +811,7 @@ function makeKit(THREE){
     cyl(torso, .26, trucker ? .28 : .23, .56, 8, shirt, 0, .3, 0);
     if (trucker){ const b = ball(torso, .26, shirt, .06, .2, 0, 1); b.scale.set(1.0, .95, 1.08); }
     else { // hesje met reflecterende strepen
-      vestM = new THREE.MeshStandardMaterial({color:o.vest ?? 0xd4f021, flatShading:true, roughness:.6}); cyl(torso, .272, .242, .5, 8, vestM, 0, .32, 0);
+      vestM = new THREE.MeshStandardMaterial({color:o.vest ?? 0xd4f021, flatShading:true, roughness:.6}); vestM.userData.dyn = true; cyl(torso, .272, .242, .5, 8, vestM, 0, .32, 0);
       for (const y of [.2, .38]) cyl(torso, .276, .262, .045, 8, mat(0xe8e8e8, {emissive:0x666666}), 0, y, 0);
     }
     // kraag
@@ -818,7 +860,7 @@ function makeKit(THREE){
     // rustige houding
     arms[0].sh.rotation.x = -.12; arms[1].sh.rotation.x = .12; for (const a of arms) a.el.rotation.z = .15;
     G.traverse(m => { if (m.isMesh){ m.castShadow = true; } });
-    return {g:G, root, hips, torso, head, legs, arms, phase:0, crouch:0, hipY:.84, vestMesh:torso.children.find(m => m.material && m.material.color && m.material.color.getHex() === (o.vest ?? 0xd4f021))};
+    return {g:G, root, hips, torso, head, legs, arms, phase:0, crouch:0, hipY:.84, vestMat:vestM, vestMesh:torso.children.find(m => m.material && m.material.color && m.material.color.getHex() === (o.vest ?? 0xd4f021))};
   }
   return {forklift, forkliftBody, lorry, cabin, person, wheel, mat};
 }
@@ -858,7 +900,7 @@ const adjacentPlots = (a,b) => ((a.x1 === b.x0 || b.x1 === a.x0) && a.z0 === b.z
 let hallG = null, hallBody = null, OWNED = [], SLOTS = [], docks = [], BAYS = [];
 const ownedAt = (x,z) => OWNED.find(p => x >= p.x0 && x < p.x1 && z >= p.z0 && z < p.z1);
 const inHall = (x,z) => !!ownedAt(x,z);
-const inSite = (x,z) => x > -42 && x < 49 && z > (x < 0 ? -16 : -4) && z < 62;
+const inSite = (x,z) => x > -42 && x < 49 && z > (x < 0 ? -60 : -4) && z < 62;
 const hallKey = () => OWNED.map(p => p.id).sort().join(',');
 // oude opslag (vakjes) -> vrije posities
 const gridX0 = pl => pl.x0 + (16 - 4*BAY)/2, gridZ0 = pl => pl.z0 + .6;
@@ -1093,7 +1135,7 @@ fence(-.6,-4,49,-4); fence(-.6,62,49,62); fence(49,-4,49,62); fence(-44,-4,-44,3
     scene.add(bakeGroup(TOWN));
     // winkels
     CUSTOMERS.forEach((c, i) => {
-      const s = SHOPS[c.id], x = s.x, z = s.lotZ, g = new THREE.Group(); g.position.set(x, terrainH(x, z) - .05, z); g.rotation.y = s.east ? Math.PI : 0; scene.add(g);
+      const s = SHOPS[c.id], x = s.x, z = s.lotZ, g = new THREE.Group(); g.position.set(x, terrainH(x, z) - .05, z); g.rotation.y = s.east ? Math.PI : 0; g.userData.staticBake = true; scene.add(g);
       const wall = [0xf4e3c1, 0xf2f2f2, 0xdfe9f2, 0xf2d9c8, 0xe9f2df][i % 5], colr = new THREE.Color(c.col).getHex();
       mbox(11.6, .4, 8.6, M(0x9a9a92), 0, .2, 0, g);
       mbox(11, 4.6, 8, M(wall,{roughness:.8}), 0, 2.7, 0, g);
@@ -1375,10 +1417,10 @@ function buildDock(pl, axis='x', c, a0, a1){
   { const [x,y,z] = P(ac, 0, DOOR_H+.35); rbox(X ? .7 : w+.6,.7,X ? w+.6 : .7,.3,M(0x7a8594,{metalness:.6,roughness:.35}),x,y,z); }
   { const [x,y,z] = P(ac, 0, DOOR_H/2); d.panel = mbox(X ? .08 : w,DOOR_H,X ? w : .08,new THREE.MeshStandardMaterial({map:rollTex, metalness:.4, roughness:.45}),x,y,z,PARENT,true);
     d.col = world.createCollider(RAPIER.ColliderDesc.cuboid(X ? .1 : w/2,DOOR_H/2,X ? w/2 : .1).setTranslation(x,y,z), FB); }
-  d.lamp = new THREE.MeshStandardMaterial({color:0x330000, emissive:0xff2020, emissiveIntensity:1.6});
+  d.lamp = new THREE.MeshStandardMaterial({color:0x330000, emissive:0xff2020, emissiveIntensity:1.6}); d.lamp.userData.dyn = true;
   { const [x,y,z] = P(a1+.6, -.25, DOOR_H+.25); rbox(X ? .12 : .2,.34,X ? .2 : .12,.04,M(0x222222),x,y,z); const [x2,y2,z2] = P(a1+.6, -.32, DOOR_H+.3); mbox(X ? .02 : .13,.13,X ? .13 : .02,d.lamp,x2,y2,z2,PARENT,false); }
   // bedieningsknop binnen en buiten
-  d.btnMat = new THREE.MeshStandardMaterial({color:0x113311, emissive:0x22ff44, emissiveIntensity:1.2});
+  d.btnMat = new THREE.MeshStandardMaterial({color:0x113311, emissive:0x22ff44, emissiveIntensity:1.2}); d.btnMat.userData.dyn = true;
   d.btns = [];
   for (const s2 of [1,-1]){
     const [x,y,z] = P(a1+.75, s2*.3, 1.35); rbox(X ? .12 : .24,.36,X ? .24 : .12,.03,yellowMat,x,y,z);
@@ -1507,6 +1549,13 @@ function chargerFor(s){
   m.rotation.x = -Math.PI/2; m.rotation.z = (s.face < 0 ? Math.PI : 0) + (s.rot ? -Math.PI/2 : 0); m.position.set((s.x0 + s.x1)/2, .011, (s.z0 + s.z1)/2); m.receiveShadow = true; hallG.add(m);
 }
 const sd_unless = pl => !!(pl.sdoor && pl.sdoor.unless && OWNED.some(p => p.id === pl.sdoor.unless));
+// stilstaande losse meshes in de scène samenvoegen (gebeurt één keer, vóór er bewegende dingen bijkomen)
+function bakeSceneStatic(){
+  const G = new THREE.Group(); scene.add(G);
+  for (const c of scene.children.slice()){ if (c === G || c === sky || !c.isMesh || c.children.length || c.isInstancedMesh || Object.prototype.hasOwnProperty.call(c, 'onBeforeRender')) continue; G.attach(c); }
+  bakeInPlace(G);
+  for (const c of scene.children) if (c.isGroup && c !== G && c.userData.staticBake) bakeInPlace(c);
+}
 function buildHall(ids, bays, spots){
   const keepDoors = {}; for (const d of docks) keepDoors[d.plot + d.axis + Math.round(d.cz)] = d.open;
   if (hallG) scene.remove(hallG);
@@ -1547,6 +1596,7 @@ function buildHall(ids, bays, spots){
   for (const pl of PLOTS) if (!OWNED.includes(pl)) forSale(pl);
   docks.forEach((d, k) => { d.name = d.axis === 'z' ? 'Side door' : (STATIONS.find(st => Math.abs(st.door.z - d.cz) < 3 && st.dir.x) || {name:'Roller door'}).name; d.open = d.target = keepDoors[d.plot + d.axis + Math.round(d.cz)] || 0; });
   FB = fixedBody; HALLTAG = false; PARENT = scene;
+  bakeInPlace(hallG, docks.map(d => d.panel));
 }
 // =====================================================================
 //  PALLETS & LADING
@@ -1851,6 +1901,7 @@ function spawnLoad(spec){
     }
     grp.traverse(o => { if (o.isMesh && !(o.material && o.material.transparent)){ o.castShadow = true; o.receiveShadow = true; } });
     P.weight = Math.round(P.weight);
+    bakeInPlace(grp);
     pallets.push(P);
     return P;
   });
@@ -2127,7 +2178,7 @@ function buildTruckVisual(T){
   T.vRail = new THREE.Group(); G.add(T.vRail); { const rail = M(0xffc61a,{roughness:.5}); mbox(L-.2,.1,.06,rail,L/2,BH+.36,W/2-1.32,T.vRail); for (let x=.4; x<L-.2; x+=1.85) mbox(.06,.36,.06,rail,x,BH+.18,W/2-1.32,T.vRail); }
   mbox(.08,.12,W,M(0x2a2c30,{metalness:.6}),-.04,BH-.08,0,G);   // achterbumper
   for (const x of [...tt.rear, ...tt.front]) for (const s of [-1,1]) wheel(x, s*(W/2-.22));
-  T.brake = new THREE.MeshStandardMaterial({color:0x550000,emissive:0xff2200,emissiveIntensity:2});
+  T.brake = new THREE.MeshStandardMaterial({color:0x550000,emissive:0xff2200,emissiveIntensity:2}); T.brake.userData.dyn = true;
   for (const z of [-1,1]) mbox(.04,.12,.3,T.brake,-.08,Math.max(.4,BH-.32),z*(W/2-.25),G,false);
   for (let x=1; x<L-.5; x+=1.6) for (const z of [-W/2-.01, W/2+.01]) mbox(.08,.05,.02,new THREE.MeshStandardMaterial({color:0x663300,emissive:0xff8800,emissiveIntensity:1.5}),x,BH-.2,z,G,false);
   // cabine: het nieuwe model met volledig interieur, geschaald naar dit type
@@ -2139,6 +2190,7 @@ function buildTruckVisual(T){
     for (let x = .35; x < L - .2; x += 1.25) mbox(.07, RH - .1, .05, rib, x, BH + RH/2, -(W/2 + .03), G);
     for (const z of [-1, 1]){ mbox(L, .08, .06, rail, L/2, BH + RH + .01, z*(W/2 + .03), G); } }
   G.traverse(o => { if (o.isMesh && !(o.material && o.material.transparent)) o.castShadow = true; });
+  bakeInPlace(G, [T.vNear, T.vRoll, T.vRail, T.vDoors, T.vRear]);
 }
 function removeTruck(T){
   if (T.cRail) NOWALK.delete(T.cRail.handle);
@@ -2275,6 +2327,7 @@ function buildGround(){
     const pad = new THREE.Mesh(new THREE.PlaneGeometry(along.x ? 2 : PIT_W + .9, along.x ? PIT_W + .9 : 2), new THREE.MeshBasicMaterial({color:new THREE.Color(st.col), transparent:true, opacity:.55}));
     const pc = vadd(st.door, along, PIT_LEN + .2); pad.rotation.x = -Math.PI/2; pad.position.set(pc.x, .012, pc.z); pitG.add(pad);
   }
+  bakeInPlace(pitG);
 }
 
 // ---------- decor voor het hoofdmenu: vrachtwagens op de plekken (alleen om naar te kijken) ----------
@@ -2337,10 +2390,10 @@ const PLAYER_COLS = ['#ffc61a','#5ab0ff','#ff6b6b','#7dff9a','#ff9ff3','#feca57'
 const faceTex = ctex(128,64,(g,w,h)=>{ g.clearRect(0,0,w,h); g.fillStyle='#1b1b1b'; for (const x of [44,84]){ g.beginPath(); g.ellipse(x,26,5,6,0,0,7); g.fill(); } g.strokeStyle='#7a3b2e'; g.lineWidth=3; g.beginPath(); g.arc(64,36,10,.3,Math.PI-.3); g.stroke(); });
 function personModel(vestCol, helmCol, skin, parent=scene){
   const p = KIT.person('worker', {vest:vestCol, helmet:helmCol, skin:skin && skin.color ? skin.color.getHex() : undefined});
-  parent.add(p.g); return p;
+  parent.add(p.g); return bakePerson(p);
 }
 // de truckchauffeur: rood geruit hemd, petje, snor en buikje
-function truckerModel(parent=scene){ const p = KIT.person('trucker'); parent.add(p.g); return p; }
+function truckerModel(parent=scene){ const p = KIT.person('trucker'); parent.add(p.g); return bakePerson(p); }
 // vloeiende loop-/renanimatie met knieën, ellebogen en wat op-en-neer
 function animPerson(p, speed, h, crouch=false, sitting=false){
   if (sitting){
@@ -2459,7 +2512,7 @@ function buildForkliftVisual(model){
   const scrT = new THREE.CanvasTexture(scrC); scrT.colorSpace = THREE.SRGBColorSpace;
   const wd = wheelDefs(model), wf = wd.find(d => d[3]), wrr = wd.find(d => !d[3]), fr = wf[2]/S, roofY = roofLocal(model);
   const kb = KIT.forkliftBody({color:model.color, fx:wf[0]/S, rx:wrr[0]/S, fr, rr:wrr[2]/S, top:roofY + fr, screenTex:scrT});
-  kb.g.position.y = -fr; B.add(kb.g);
+  kb.g.position.y = -fr; B.add(kb.g); bakeInPlace(kb.g, [kb.spin, ...kb.levers]);
   const sw = kb.spin, levers = kb.levers, rearMat = kb.rearMat, beaconMat = kb.beaconMat, roofParts = [];
   const drv = personModel(0xd8f02a, 0xffffff, skinMats[0], B); drv.g.position.set(kb.seat.x - .05, kb.seat.y - fr - (drv.hipY - .31) + .02, 0); drv.g.visible = false;
   animPerson(drv, 0, .016, false, true);
@@ -3021,10 +3074,14 @@ function doClean(P, bIdx){
   if (NET.mode === 'host') netSend({t:'rm', id:P.id, bi:bIdx});
 }
 // pallet resetten: rechtop buiten op het terrein, ten noorden van de ontvangstplekken
-const RESET_SPOTS = []; for (const z of [-10.4, -12.2, -14]) for (const x of [-2, -3.8, -5.6, -7.4, -9.2]) RESET_SPOTS.push({x, z});
+const RESET_SPOTS = []; for (const z of [-9.6, -11.4, -13.2, -15]) for (let x = -2; x > -24; x -= 1.8) RESET_SPOTS.push({x, z});
 function resetPallet(P){
   if (!pallets.includes(P)) return;
-  const free = RESET_SPOTS.find(s => !pallets.some(Q => Q !== P && Math.hypot(Q.body.translation().x - s.x, Q.body.translation().z - s.z) < 1.3)) || RESET_SPOTS[0];
+  const isFree = s => !pallets.some(Q => Q !== P && Math.hypot(Q.body.translation().x - s.x, Q.body.translation().z - s.z) < 1.4) && !forklifts.some(F => F.ch && Math.hypot(F.ch.translation().x - s.x, F.ch.translation().z - s.z) < 2.2);
+  let free = RESET_SPOTS.find(isFree);
+  // alles vol: verder zoeken langs de rand van het terrein (de pallets komen nooit in elkaar)
+  for (let k = 0; !free && k < 400; k++){ const s = {x:-2 - (k % 12)*1.8, z:-16.8 - Math.floor(k/12)*1.8}; if (isFree(s)) free = s; }
+  free = free || RESET_SPOTS[0];
   for (const F of forklifts) if (P.onFork === F.id) P.onFork = null;
   placePalletAt(P, free.x, free.z, 0, .03); P.tipped = false; P.stored = false;
   ftextAll({x:free.x, y:.5, z:free.z}, 'Pallet reset', '#9dd7ff');
@@ -3710,10 +3767,11 @@ function rackSettle(h){
     const s2 = SLOTS.find(s => Math.abs(t.x - s.x) < .5 && Math.abs(t.z - s.z) < .5 && t.y - s.y > -.15 && t.y - s.y < .35); if (!s2) continue;
     const r = P.body.rotation(), yaw = 2*Math.atan2(r.y, r.w), want = s2.rot ? Math.PI/2 : 0, dyaw = Math.abs(wrapA(2*(yaw - want)))/2;
     const off = Math.hypot(t.x - s2.x, t.z - s2.z), up = 1 - 2*(r.x*r.x + r.z*r.z), lv = P.body.linvel();
-    if (off < .03 && Math.abs(t.y - s2.y) < .06 && dyaw < .03 && up > .995) continue;
+    if (off < .1 && Math.abs(t.y - s2.y) < .08 && dyaw < .08 && up > .985) continue;
+    if (P.settledAt && elapsed - P.settledAt < 8) continue;
     if (Math.hypot(lv.x, lv.y, lv.z) > .25) continue;
     if (forklifts.some(F => F.fk && Math.hypot(forkCenter(F).x - t.x, forkCenter(F).z - t.z) < 1.0 && Math.abs(F.fk.translation().y - t.y) < .4)) continue;   // vork zit er nog in
-    placePalletAt(P, s2.x, s2.z, Math.abs(wrapA(yaw - want)) > Math.PI/2 ? want + Math.PI : want, s2.y + .004);
+    placePalletAt(P, s2.x, s2.z, Math.abs(wrapA(yaw - want)) > Math.PI/2 ? want + Math.PI : want, s2.y + .004); P.settledAt = elapsed;
   }
 }
 // omgevallen pallets in de buurt van een medewerker worden vanzelf weer rechtgezet
@@ -4254,7 +4312,7 @@ function syncForklift(F, dt){
   V.rearMat.emissiveIntensity = (n.speed < -.05 || (mine && down('rem'))) ? 3 : .25;
   V.beaconMat.emissiveIntensity = F.driver !== null && Math.sin(performance.now()/110 + F.slot) > 0 ? 3 : .2;
   V.driver.g.visible = F.driver !== null && !(mine && camMode === 0);
-  if (V.driver.g.visible){ const D = driverOf(F); if (D && V.drvCol !== D.col){ V.drvCol = D.col; V.driver.torso.children[1].material.color.set(D.col); } }
+  if (V.driver.g.visible){ const D = driverOf(F); if (D && V.drvCol !== D.col){ V.drvCol = D.col; if (V.driver.vestMat) V.driver.vestMat.color.set(D.col); } }
 }
 function syncVisuals(dt){
   MF = ME && ME.drive !== null ? forklifts.find(f => f.id === ME.drive) || null : null;
@@ -5219,6 +5277,8 @@ function renderSettings(){
     h += check('steerReturn','Steering returns to straight by itself');
   } else {
     h += `<div class="row"><label>Shadows</label><select data-k="shadows">${['uit','laag','normaal','hoog'].map(s=>`<option value="${s}" ${s===SET.shadows?'selected':''}>${({uit:'off',laag:'low',normaal:'normal',hoog:'high'})[s]}</option>`).join('')}</select></div>`;
+    h += `<div class="row"><label>Resolution (lower = more FPS)</label><select data-k="renderScale">${[['1','100%'],['.85','85%'],['.7','70%'],['.55','55%']].map(([v,t])=>`<option value="${v}" ${v===String(SET.renderScale||'1')?'selected':''}>${t}</option>`).join('')}</select></div>`;
+    h += `<div class="muted" style="text-align:left">Tip for 144 Hz: shadows on <b>low</b> and resolution <b>85%</b> keeps it looking nice and much faster.</div>`;
     h += slider('volume','Volume (all)',0,1,.05);
     h += slider('motorVol','Motor sound',0,1,.05);
   }
@@ -5231,7 +5291,7 @@ function renderSettings(){
     if (r.dataset.k === 'tpDist') camDist = SET.tpDist; if (r.dataset.k === 'tpPitch') camPitch = SET.tpPitch*Math.PI/180; saveSet();
   });
   $('setBody').querySelectorAll('input[type=checkbox]').forEach(c => c.onchange = () => { SET[c.dataset.k] = c.checked; saveSet(); if (c.dataset.k === 'devMode'){ applyDev(); if (NET.mode === 'host') sendCompany(); } });
-  $('setBody').querySelectorAll('select').forEach(s => s.onchange = () => { SET[s.dataset.k] = s.value; applyShadows(); saveSet(); });
+  $('setBody').querySelectorAll('select').forEach(s => s.onchange = () => { SET[s.dataset.k] = s.value; if (s.dataset.k === 'renderScale') applyRenderScale(); else applyShadows(); saveSet(); });
 }
 // =====================================================================
 //  HUD
@@ -5537,6 +5597,7 @@ if (!Array.isArray(company.spots)){
 }
 buildHall(company.plots, company.bays, company.spots);
 if (company.upg && !company.upgV){ const k = {charge:12, lift:14, battery:7}; for (const id in company.upg) company.upg[id] = Math.min(UPG_MAX, Math.round(company.upg[id]*(k[id] || 5))); } if (company) company.upgV = 2;
+bakeSceneStatic();
 buildGround();
 spawnOwnVehicles();
 spawnFleet(); spawnStock();
@@ -5549,10 +5610,11 @@ window.__g = {world, forklifts, pallets, trucks, players, keys, padAct, NET, get
   setState, play, buildHall, MODELS, PRODUCTS, CUSTOMERS, get SET(){return SET;}, hostSpawn, chassisInfo, strapPallet, saveCompany, get SLOTS(){return SLOTS;}, get BAYS(){return BAYS;},
   pcAction, doPC, openComputer, closePC, renderPC, setPcTab(t){ pcTab = t; renderPC(); }, toggleWalk, enterForklift, exitForklift, interactTarget, useTarget, toggleDoor, resetForklift, placeOrder, acceptOffer, genOffer, economyStep,
   get elapsed(){return elapsed;}, set elapsed(v){ elapsed = v; }, truckPose, truckWorld, TTYPES, ownVehicle, acceptOwn, staff, hireStaff, findTask, resetPallet, palletAim, STATIONS, stations, buildGround, bedSlotWorld, get TRACK(){return TRACK;}, truckLocal, bedPallets, makePlayer, teleportBody, buildForkliftPhysics, newCompanyNow, hostGame, joinGame,
-  enterTruck, exitTruck, navRoute, navTarget, truckNear, SHOPS,
+  enterTruck, exitTruck, navRoute, navTarget, truckNear, SHOPS, renderer, scene, camera, physicsStep, syncVisuals, updateHUD,
   setCam(n){ camMode = n; camYaw = 0; camPitchFP = -.24; }, strapTime, upgCost, UPGRADES,
-  step(n){ for (let i=0;i<n;i++){ physicsStep(1/60); NET.tick++; } syncVisuals(1/60); updateCamera(1/60); updateHUD(1/60); updateGhosts(); updateMarkers(); renderer.render(scene,camera); }};
-let last = performance.now(), ghostT = 0, coT = 0;
+  step(n){ for (let i=0;i<n*2;i++){ physicsStep(PHYS_DT); NET.tick++; } syncVisuals(1/60); updateCamera(1/60); updateHUD(1/60); updateGhosts(); updateMarkers(); renderer.shadowMap.needsUpdate = true; renderer.render(scene,camera); }};
+let last = performance.now(), ghostT = 0, coT = 0, frameN = 0;
+renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
 function loop(now){
   const dt = Math.min(.1, (now-last)/1000); last = now;
   pollPad(dt);
@@ -5560,8 +5622,8 @@ function loop(now){
     clientTick(dt);
   } else if (state === 'play' || state === 'menu' || state === 'online' || (state === 'pause' && NET.mode === 'host')){
     acc += dt; let n = 0;
-    while (acc >= 1/60 && n < 5){ physicsStep(1/60); acc -= 1/60; n++; NET.tick++; if (NET.mode === 'host' && NET.tick % 3 === 0 && NET.conns.size) netSend(snapshot(NET.tick % 120 === 0)); }
-    if (n === 5) acc = 0;
+    while (acc >= PHYS_DT && n < 10){ physicsStep(PHYS_DT); acc -= PHYS_DT; n++; NET.tick++; if (NET.mode === 'host' && NET.tick % 6 === 0 && NET.conns.size) netSend(snapshot(NET.tick % 240 === 0)); }
+    if (n === 10) acc = 0;
     if (NET.mode === 'host'){ coT -= dt; if (coT <= 0){ coT = 1.5; if (NET.conns.size) sendCompany(); } }
   }
   syncVisuals(dt);
@@ -5570,6 +5632,7 @@ function loop(now){
   updateHUD(dt);
   pcTick(dt);
   ghostT -= dt; if (ghostT <= 0){ updateGhosts(); updateMarkers(); updateTracking(); ghostT = .25; }
+  if ((frameN++ & 1) === 0) renderer.shadowMap.needsUpdate = true;
   renderer.render(scene, camera);
   requestAnimationFrame(loop);
 }
