@@ -111,10 +111,42 @@
   .planinfo{margin-top:8px;padding:8px 12px;border-radius:9px;background:#18212e;border:1px solid #273449;font-weight:700;min-height:20px}
   .screen{cursor:default}
   .steps{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+  .bulk{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px}
+  .bulk span[data-bulk]{cursor:pointer;background:#18212e;border:1px solid #273449;border-radius:9px;padding:5px 10px;font-size:12px;color:#c8d0da;text-align:center}
+  .bulk span[data-bulk] b{display:block;font-size:14px;color:#ffc61a}
+  .bulk span.on{border-color:#ffc61a;background:#2b2a17}
   .steps div{flex:1;min-width:150px;background:#18212e;border:1px solid #273449;border-radius:9px;padding:7px 10px;font-size:13px;font-weight:700;color:#c8d0da}
   .steps b{display:inline-block;width:20px;height:20px;line-height:20px;text-align:center;border-radius:50%;background:#ffc61a;color:#231a00;margin-right:6px}
   .ghead{margin:14px 0 2px;font-weight:900;color:#ffc61a}
   #err{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:#1b1e24;font-size:20px;text-align:center;padding:40px;z-index:20}
+.goal{margin-top:6px;padding:6px 9px;border-radius:8px;background:rgba(255,225,77,.12);border:1px solid rgba(255,225,77,.35);color:#ffe9a0;font-size:13px;max-width:330px;line-height:1.35}
+.goal b{color:#ffe14d;margin-right:4px}
+#tut{left:50%;bottom:14px;transform:translateX(-50%);width:min(540px,44vw);padding:10px 16px 12px;border:1px solid rgba(255,198,26,.6);box-shadow:0 0 0 1px rgba(255,198,26,.15),0 10px 28px rgba(0,0,0,.5);display:none;pointer-events:auto}
+#tut .th,#tutBan .th{display:flex;align-items:center;gap:10px;font-size:11px;font-weight:900;color:#ffc61a;letter-spacing:.8px}
+#tut .th i,#tutBan .th i{flex:1;height:5px;border-radius:3px;background:#2a3344;overflow:hidden;display:block}
+#tut .th i b,#tutBan .th i b{display:block;height:100%;background:linear-gradient(90deg,#ffc61a,#ffe14d)}
+#tut h4{margin:6px 0 4px;font-size:18px;color:#fff}
+#tut .tx{font-size:14px;line-height:1.5;color:#d5dde8}
+#tut .tx b,#tutBan b{color:#ffe14d}
+.kb2{display:inline-block;min-width:18px;padding:0 6px;border-radius:5px;background:#2a3344;border:1px solid #4a5670;border-bottom-width:2px;font-size:12px;font-weight:800;color:#fff;text-align:center;line-height:18px}
+#tut .nx{margin-top:9px;display:flex;align-items:center;gap:10px}
+.tbtn{display:inline-block;padding:5px 14px;border-radius:8px;background:#ffc61a;color:#231a00;font-weight:900;font-size:14px;cursor:pointer}
+.tbtn:hover{background:#ffd54d}
+.tx2{color:#8fa0b3;font-weight:700;letter-spacing:0;cursor:pointer}
+.tx2:hover{color:#fff}
+#tutLbl{transform:translate(-50%,-100%);padding:4px 10px;border-radius:8px;background:rgba(20,16,4,.82);border:1px solid #ffc61a;color:#ffe14d;font-weight:900;font-size:14px;white-space:nowrap;display:none;text-shadow:0 1px 0 #000}
+#tutLbl .td{color:#fff;font-weight:700;margin-left:4px}
+#tutLbl .ta{display:inline-block;margin-right:6px;color:#ffc61a}
+#tutBan{display:none;margin:10px 0 4px;padding:9px 14px;border-radius:10px;background:linear-gradient(90deg,rgba(255,198,26,.16),rgba(255,198,26,.05));border:1px solid rgba(255,198,26,.55);font-size:14px;line-height:1.5;color:#e4e9f0}
+#tutBan .th{margin-bottom:4px}
+.msrow{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.05)}
+.msrow .mi{font-size:20px;width:26px;text-align:center}
+.msrow i{display:block;height:6px;border-radius:3px;background:#2a3344;overflow:hidden;margin-top:4px}
+.msrow i b{display:block;height:100%;background:linear-gradient(90deg,#ffc61a,#ffe14d)}
+.msrow .mr{text-align:right;font-weight:800;font-size:13px;min-width:90px}
+.msrow.got{opacity:.6}
+.tutHi{position:relative;z-index:1;animation:tutp .75s infinite alternate !important}
+@keyframes tutp{from{box-shadow:0 0 0 2px #ffc61a,0 0 6px rgba(255,198,26,.6)}to{box-shadow:0 0 0 4px #ffe14d,0 0 22px rgba(255,198,26,.9)}}
 </style>
 </head>
 <body>
@@ -150,7 +182,7 @@
   <button class="btn primary" id="bPlay" style="margin-top:18px">▶ Play</button>
   <button class="btn" id="bOnline">🌐 Online with friends</button>
   <button class="btn" id="bNew">✚ New company</button>
-  <div id="newCo" style="display:none"><input class="txt" id="coName" maxlength="28" placeholder="Company name"><button class="btn primary" id="bNewGo">Start new company</button></div>
+  <div id="newCo" style="display:none"><input class="txt" id="coName" maxlength="28" placeholder="Company name"><label class="chk" style="justify-content:center;font-size:14px"><input type="checkbox" id="coTut" checked> 🎓 Guided tutorial (recommended the first time)</label><button class="btn primary" id="bNewGo">Start new company</button></div>
   <button class="btn" id="bSet">⚙ Settings</button>
   <button class="btn" id="bKeys">🎮 Controls</button>
   <button class="btn" id="bQuit">⏻ Exit game</button>
@@ -183,6 +215,7 @@
   <div class="muted" id="pauseMp"></div>
   <button class="btn primary" id="pRes" style="margin-top:20px">▶ Resume</button>
   <button class="btn" id="pSet">⚙ Settings</button>
+  <button class="btn" id="pTut">🎓 Tutorial</button>
   <button class="btn" id="pMenu">⌂ Save & main menu</button>
 </div></div>
 
@@ -253,7 +286,7 @@ const DEFAULTS = {
          rennen:['ShiftLeft',''], bukken:['ControlLeft','KeyC'], springen:['Space',''], palletReset:['KeyK',''], gebruik:['KeyE','Mouse0'],
          uitstappen:['KeyG',''], deur:['KeyO',''], volgen:['CapsLock',''],
          camWissel:['KeyV',''], camReset:['KeyX',''], terugzetten:['KeyT',''], pauze:['KeyP',''], geluid:['KeyM',''] },
-  fov:72, sens:1, invertY:false, tpDist:7.5, tpPitch:22, autoCenter:true, fpLookBack:false, mouseLock:true, renderScale:'1',
+  fov:72, sens:1, invertY:false, tpDist:7.5, tpPitch:22, autoCenter:true, fpLookBack:false, mouseLock:true, renderScale:'auto', showFps:false,
   steerReturn:true, steerSpeed:1, accel:1, shadows:'normaal', volume:.6, motorVol:.35, padSens:1, devMode:false,
 };
 const SKEY = 'fh5_settings';
@@ -261,6 +294,8 @@ let SET = JSON.parse(JSON.stringify(DEFAULTS));
 try { const s = JSON.parse(localStorage.getItem(SKEY)); if (s){ Object.assign(SET, s); SET.keys = Object.assign({}, DEFAULTS.keys, s.keys||{}); } } catch(e){}
 // nieuwe standaardtoetsen ook toepassen op oudere instellingen
 if ((SET.kv || 0) < 2){ for (const a of ['volgen','mastVoor','mastAchter']) SET.keys[a] = DEFAULTS.keys[a].slice(); SET.kv = 2; }
+// automatische resolutie wordt de standaard (wie zelf iets lagers koos, houdt dat)
+if (SET.kv < 3){ if (String(SET.renderScale) === '1') SET.renderScale = 'auto'; SET.kv = 3; }
 const saveSet = () => { try { localStorage.setItem(SKEY, JSON.stringify(SET)); } catch(e){} };
 const store = {
   get(k, d){ try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch(e){ return d; } },
@@ -302,8 +337,25 @@ const r3 = v => Math.round(v*1000)/1000;
 //  RENDERER & SCENE
 // =====================================================================
 const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2)*(+SET.renderScale || 1));
-function applyRenderScale(){ renderer.setPixelRatio(Math.min(devicePixelRatio, 2)*(+SET.renderScale || 1)); renderer.setSize(innerWidth, innerHeight); }
+// resolutie: vast gekozen, of 'auto' = zakt vanzelf als de beeldsnelheid te laag wordt en gaat weer omhoog als het kan
+let DYN_SCALE = 1;
+const renderScale = () => SET.renderScale === 'auto' ? DYN_SCALE : (+SET.renderScale || 1);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2)*renderScale());
+function applyRenderScale(){ renderer.setPixelRatio(Math.min(devicePixelRatio, 2)*renderScale()); renderer.setSize(innerWidth, innerHeight); }
+const FPS = {t:0, n:0, fps:60, hist:[]};
+function fpsTick(dt){
+  FPS.t += dt; FPS.n++;
+  if (FPS.t < 1.5) return;
+  FPS.fps = FPS.n/FPS.t; FPS.t = 0; FPS.n = 0;
+  if (SET.renderScale !== 'auto' || document.hidden) return;
+  const old = DYN_SCALE;
+  if (FPS.fps < 42 && DYN_SCALE > .55) DYN_SCALE = Math.max(.55, DYN_SCALE - (FPS.fps < 25 ? .15 : .08));
+  else if (FPS.fps > 57 && DYN_SCALE < 1) DYN_SCALE = Math.min(1, DYN_SCALE + .05);
+  if (DYN_SCALE !== old) applyRenderScale();
+}
+// draait het spel op de processor in plaats van de videokaart? Dan even melden (dat is dé reden voor 5 FPS)
+function gpuName(){ try { const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info'); return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : ''; } catch(e){ return ''; } }
+const SOFT_GL = /swiftshader|llvmpipe|software|basic render/i.test(gpuName());
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -324,10 +376,12 @@ const M = (c,o={}) => new THREE.MeshStandardMaterial(Object.assign({color:c, rou
 const PAINT = (c,o={}) => new THREE.MeshPhysicalMaterial(Object.assign({color:c, roughness:.32, metalness:.15, clearcoat:.8, clearcoatRoughness:.2, envMapIntensity:.9}, o));
 const BOX = new THREE.BoxGeometry(1,1,1);
 const RBC = {};
-function rgeo(w,h,d,r){
+let RSEG = 3;   // segmenten van de afronding (lading gebruikt er minder: scheelt veel driehoeken)
+function rgeo(w,h,d,r,seg){
   r = Math.min(r, w/2-.002, h/2-.002, d/2-.002); r = Math.max(r, .001);
-  const k = `${w.toFixed(3)}_${h.toFixed(3)}_${d.toFixed(3)}_${r.toFixed(3)}`;
-  return RBC[k] || (RBC[k] = new RoundedBoxGeometry(w,h,d,3,r));
+  seg = seg || (RSEG < 3 ? (r >= .04 ? 2 : 1) : RSEG);
+  const k = `${w.toFixed(3)}_${h.toFixed(3)}_${d.toFixed(3)}_${r.toFixed(3)}_${seg}`;
+  return RBC[k] || (RBC[k] = new RoundedBoxGeometry(w,h,d,seg,r));
 }
 function mbox(w,h,d,mat,x=0,y=0,z=0,parent=PARENT,cast=true){
   const m = new THREE.Mesh(BOX, mat); m.scale.set(w,h,d); m.position.set(x,y,z);
@@ -379,6 +433,53 @@ function bakeInPlace(G, keep = []){
     const mm = new THREE.Mesh(mg, mat); mm.castShadow = cast; mm.receiveShadow = recv; mm.userData.baked = true; G.add(mm);
   }
   return list.length;
+}
+// alles onder 'roots' (ook instanced meshes en meshes met meerdere materialen) samenvoegen tot één mesh per materiaal,
+// in het assenstelsel van G. remove = de bronnen weghalen (anders blijven ze staan, bv. om ze later weer te tonen)
+const _mm4 = new THREE.Matrix4(), _mi4 = new THREE.Matrix4(), _nm3 = new THREE.Matrix3(), _pv3 = new THREE.Vector3(), _nv3 = new THREE.Vector3();
+function mergeMeshes(G, roots, remove){
+  G.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(G.matrixWorld).invert(), by = new Map(), used = [];
+  for (const R of roots) R.traverse(o => {
+    if (!o.isMesh || o.isSkinnedMesh || o.userData.keep || !o.visible) return;
+    const geo = o.geometry, cnt = geo.index ? geo.index.count : geo.attributes.position.count;
+    const mats = Array.isArray(o.material) ? o.material : null;
+    const ranges = mats ? (geo.groups.length ? geo.groups : [{start:0, count:cnt, materialIndex:0}]).map(g => [mats[g.materialIndex], g.start, Math.min(g.count, cnt - g.start)]) : [[o.material, 0, cnt]];
+    const base = _mm4.multiplyMatrices(inv, o.matrixWorld).clone();
+    const list = o.isInstancedMesh ? Array.from({length:o.count}, (_, i) => { o.getMatrixAt(i, _mi4); return base.clone().multiply(_mi4); }) : [base];
+    for (const [mat, s, c] of ranges){
+      if (!mat || c <= 0) continue;
+      // al samengevoegd (kleur per hoekpunt): die kleuren gewoon meenemen
+      const pre = mat.vertexColors && geo.attributes.color ? geo.attributes.color : null;
+      const gl = !pre && glowMat(mat), vc = !!pre || gl || plainMat(mat), m2 = pre ? mat : gl ? GLOW_MAT : vc ? vcMat(mat) : mat;
+      const k = m2.uuid + (o.castShadow ? '1' : '0') + (o.receiveShadow ? '1' : '0');
+      let e = by.get(k); if (!e){ e = {mat:m2, vc, cast:o.castShadow, recv:o.receiveShadow, ro:0, parts:[], n:0}; by.set(k, e); }
+      e.ro = Math.max(e.ro, o.renderOrder || 0);
+      for (const M4 of list){ e.parts.push({geo, s, c, M4, pre, col:gl ? glowCol(mat) : mat.color}); e.n += c; }
+    }
+    used.push(o);
+  });
+  const out = [];
+  for (const e of by.values()){
+    const pos = new Float32Array(e.n*3), nor = new Float32Array(e.n*3), uv = new Float32Array(e.n*2), col = e.vc ? new Float32Array(e.n*3) : null; let k = 0;
+    for (const {geo, s, c, M4, pre, col:cc} of e.parts){
+      const P = geo.attributes.position, N = geo.attributes.normal, U = geo.attributes.uv, I = geo.index, flip = M4.determinant() < 0;
+      _nm3.getNormalMatrix(M4);
+      for (let t = 0; t < c; t += 3) for (let j = 0; j < 3; j++){
+        const kk = s + t + (flip ? 2 - j : j), vi = I ? I.getX(kk) : kk;
+        _pv3.fromBufferAttribute(P, vi).applyMatrix4(M4); pos[k*3] = _pv3.x; pos[k*3+1] = _pv3.y; pos[k*3+2] = _pv3.z;
+        if (N){ _nv3.fromBufferAttribute(N, vi).applyMatrix3(_nm3).normalize(); nor[k*3] = _nv3.x; nor[k*3+1] = _nv3.y; nor[k*3+2] = _nv3.z; }
+        if (U){ uv[k*2] = U.getX(vi); uv[k*2+1] = U.getY(vi); }
+        if (col){ if (pre){ col[k*3] = pre.getX(vi); col[k*3+1] = pre.getY(vi); col[k*3+2] = pre.getZ(vi); } else { col[k*3] = cc.r; col[k*3+1] = cc.g; col[k*3+2] = cc.b; } }
+        k++;
+      }
+    }
+    const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); mg.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); mg.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); if (col) mg.setAttribute('color', new THREE.BufferAttribute(col, 3)); mg.computeBoundingSphere(); mg.computeBoundingBox();
+    const mm = new THREE.Mesh(mg, e.mat); mm.castShadow = e.cast; mm.receiveShadow = e.recv; mm.renderOrder = e.ro; mm.userData.baked = true; out.push(mm);
+  }
+  if (remove) for (const o of used) if (o.parent) o.parent.remove(o);
+  for (const m of out) G.add(m);
+  return out;
 }
 // poppetje: per lichaamsdeel samenvoegen (de gewrichten blijven beweegbaar)
 function bakePerson(p){ const groups = []; p.g.traverse(o => { if (o.isGroup || o === p.g) groups.push(o); }); for (const G of groups) bakeInPlace(G, G.children.filter(c => c.isGroup)); return p; }
@@ -1633,7 +1734,7 @@ function labelMat(prod){
     textOn(g,'SSCC 0087120' + (40000 + prod.id.length*137),w/2,160,15,'#333',700);
     g.strokeStyle = '#222'; g.lineWidth = 3; g.strokeRect(1,1,w-2,h-2);
   });
-  return labelCache[prod.id] = new THREE.MeshStandardMaterial({map:t, roughness:.7, polygonOffset:true, polygonOffsetFactor:-2});
+  const lm = new THREE.MeshStandardMaterial({map:t, roughness:.7, polygonOffset:true, polygonOffsetFactor:-2}); lm.userData.label = true; return labelCache[prod.id] = lm;
 }
 const LABELGEO = new THREE.PlaneGeometry(.34,.24);
 const PRINTS = [
@@ -1664,19 +1765,30 @@ const binTopTex = ['🍎','🥫','🔩','🍊','🧴'].map((e,i) => ctex(128,96,
 }));
 const binSideTex = ctex(128,64,(g,w,h)=>{ g.fillStyle='#fff'; g.fillRect(0,0,w,h); g.fillStyle='rgba(0,0,0,.18)'; for(let x=6;x<w;x+=14) g.fillRect(x,8,5,h-16); g.fillStyle='rgba(0,0,0,.5)'; g.fillRect(w/2-16,10,32,10); });
 const drumCols = [0x1f5fbf, 0xc62828, 0x26a048, 0x222222, 0xf2b705];
+const RING_GEO = new THREE.TorusGeometry(.237,.012,4,18);
 const drumTex = drumCols.map(c => ctex(256,128,(g,w,h)=>{ g.fillStyle = '#'+c.toString(16).padStart(6,'0'); g.fillRect(0,0,w,h); g.fillStyle='rgba(0,0,0,.25)'; g.fillRect(0,28,w,6); g.fillRect(0,h-34,w,6); g.fillStyle='rgba(255,255,255,.12)'; g.fillRect(0,0,w,12); g.fillStyle='#fff'; g.fillRect(90,48,76,40); g.fillStyle='#d23b3b'; g.beginPath(); g.moveTo(128,52); g.lineTo(148,70); g.lineTo(128,86); g.lineTo(108,70); g.closePath(); g.fill(); }));
 const bagKinds = [
   {bg:'#d9d4c7', band:'#c62828', txt:'CEMENT 25 kg', ink:'#222'}, {bg:'#f4f0e6', band:'#e6a817', txt:'FLOUR 25 kg', ink:'#222'},
   {bg:'#3f6b2a', band:'#7bc043', txt:'POTTING SOIL 40 L', ink:'#fff'}, {bg:'#2a4d7a', band:'#ffffff', txt:'SALT 25 kg', ink:'#fff'},
 ];
 const bagMats = bagKinds.map(b => new THREE.MeshStandardMaterial({roughness:.9, map:ctex(256,128,(g,w,h)=>{ g.fillStyle=b.bg; g.fillRect(0,0,w,h); noise(g,w,h,300,['rgba(0,0,0,.06)','rgba(255,255,255,.08)'],1,3); g.fillStyle=b.band; g.fillRect(0,h*.62,w,22); textOn(g,b.txt,w/2,h*.35,26,b.ink); })}));
-const tireMat = M(0x1b1b1b,{roughness:.85});
+const tireMat = M(0x1b1b1b,{roughness:.85}), rimMat = M(0xc9ced4,{metalness:.85,roughness:.25});
 const crateMat = new THREE.MeshStandardMaterial({roughness:.85, map:ctex(256,256,(g,w,h)=>{ g.fillStyle='#c8955a'; g.fillRect(0,0,w,h); for(let y=0;y<h;y+=42){ g.fillStyle='rgba(90,50,20,.5)'; g.fillRect(0,y,w,4); } noise(g,w,h,200,['rgba(90,50,20,.18)'],1,4); g.strokeStyle='#8a5a2a'; g.lineWidth=18; g.strokeRect(9,9,w-18,h-18); g.beginPath(); g.moveTo(9,9); g.lineTo(w-9,h-9); g.stroke(); textOn(g,'EXPORT',w/2,h/2,34,'rgba(30,20,10,.65)'); })});
 const glassCrateMat = new THREE.MeshStandardMaterial({roughness:.85, map:ctex(256,256,(g,w,h)=>{ g.fillStyle='#d4a46a'; g.fillRect(0,0,w,h); for(let y=0;y<h;y+=42){ g.fillStyle='rgba(90,50,20,.45)'; g.fillRect(0,y,w,4);} g.fillStyle='#d23b3b'; g.fillRect(20,90,w-40,76); textOn(g,'FRAGILE',w/2,112,30,'#fff'); textOn(g,'🍷 GLASS',w/2,146,28,'#fff'); })});
 const brokenMat = M(0x6b4a2b,{roughness:1});
 const drinkTex = ctex(256,192,(g,w,h)=>{ g.fillStyle='#f2b705'; g.fillRect(0,0,w,h); for(let x=0;x<4;x++) for(let y=0;y<3;y++){ g.fillStyle='rgba(0,0,0,.25)'; g.fillRect(8+x*62,10+y*60,54,52); } textOn(g,'SODA',w/2,h-18,26,'#7a3d00'); });
 const drinkTopTex = ctex(256,192,(g,w,h)=>{ g.fillStyle='#e0a600'; g.fillRect(0,0,w,h); for(let x=0;x<5;x++) for(let y=0;y<4;y++){ g.fillStyle='#3d7a2a'; g.beginPath(); g.arc(26+x*51,24+y*48,17,0,7); g.fill(); g.fillStyle='#c9c9c9'; g.beginPath(); g.arc(26+x*51,24+y*48,8,0,7); g.fill(); } });
-const drinkMats = [drinkTex,drinkTex,drinkTopTex,drinkTex,drinkTex,drinkTex].map(t => new THREE.MeshStandardMaterial({map:t, roughness:.5}));
+// zijkant (links) en bovenkant (rechts) in één textuur: één materiaal per krat i.p.v. zes
+const drinkMat = new THREE.MeshStandardMaterial({roughness:.5, map:ctex(512,192,(g,w,h)=>{ g.drawImage(drinkTex.image, 0, 0); g.drawImage(drinkTopTex.image, 256, 0); })});
+const CRATE_GEO = {};
+function crateGeo(w,h,d,r){
+  const k = [w,h,d,r].join('_'); if (CRATE_GEO[k]) return CRATE_GEO[k];
+  const g = new RoundedBoxGeometry(w,h,d,1,r), uv = g.attributes.uv, I = g.index;
+  const done = new Set();
+  for (const gr of g.groups) for (let i = gr.start; i < gr.start + gr.count; i++){ const v = I ? I.getX(i) : i; if (done.has(v)) continue; done.add(v); uv.setX(v, uv.getX(v)*.5 + (gr.materialIndex === 2 ? .5 : 0)); }
+  g.clearGroups();
+  return CRATE_GEO[k] = g;
+}
 
 const pallets = [];
 let nextPalletId = 1;
@@ -1744,8 +1856,8 @@ const BUILD = {
     const list = [];
     for (const sx of [-.3,.3]) for (const sz of [-.245,.245]){
       const g = new THREE.Group();
-      const c = new THREE.Mesh(cylGeo(.235,.235,.84,24), [side,lid,lid]); c.castShadow = c.receiveShadow = true; g.add(c);
-      for (const y of [-.2,.2]){ const ring = new THREE.Mesh(new THREE.TorusGeometry(.237,.012,6,24), lid); ring.rotation.x = Math.PI/2; ring.position.y = y; g.add(ring); }
+      const c = new THREE.Mesh(cylGeo(.235,.235,.84,18), [side,lid,lid]); c.castShadow = c.receiveShadow = true; g.add(c);
+      for (const y of [-.2,.2]){ const ring = new THREE.Mesh(RING_GEO, lid); ring.rotation.x = Math.PI/2; ring.position.y = y; g.add(ring); }
       const b = mcyl(.03,.02,8,M(0xbbbbbb,{metalness:.8}),g); b.position.set(.12,.42,0);
       list.push(item({t:'cyl',hh:.42,r:.235},[sx,FORK_TOP+.003+.42,sz],g,Math.round(rand(80,190))));
     }
@@ -1753,10 +1865,10 @@ const BUILD = {
   },
   banden(){
     const list = [];
-    const tg = new THREE.TorusGeometry(.235,.1,10,24);
+    const tg = new THREE.TorusGeometry(.235,.1,8,18);
     for (const sx of [-.34,.34]) for (let l=0;l<4;l++){
       const g = new THREE.Group(); const t = new THREE.Mesh(tg, tireMat); t.rotation.x = Math.PI/2; t.scale.z = 1.05; t.castShadow = t.receiveShadow = true; g.add(t);
-      mcyl(.15,.12,16,M(0xc9ced4,{metalness:.85,roughness:.25}),g);
+      mcyl(.15,.12,12,rimMat,g);
       list.push(item({t:'cyl',hh:.105,r:.335},[sx,FORK_TOP+.003+.105+l*.212,0],g,9,{fric:1}));
     }
     return {list, wrap:false, top:FORK_TOP+4*.212, w:1.34, d:.67};
@@ -1764,10 +1876,12 @@ const BUILD = {
   kratten(){
     const list = [], L = 4, h = .27;
     for (let l=0;l<L;l++) for (let i=0;i<3;i++) for (let k=0;k<3;k++){
-      const g = new THREE.Group(); const m = new THREE.Mesh(rgeo(.39,h,.3,.015), drinkMats); m.castShadow = m.receiveShadow = true; g.add(m); if (l === L-1) addBottles(g, h);
+      const g = new THREE.Group(); const m = new THREE.Mesh(crateGeo(.39,h,.3,.015), drinkMat); m.castShadow = m.receiveShadow = true; g.add(m);
       list.push(item({t:'box',hx:.195,hy:h/2,hz:.15},[(i-1)*.4,FORK_TOP+.003+h/2+l*(h+.003),(k-1)*.31],g,14));
     }
-    return {list, wrap:true, strap:true, top:FORK_TOP+L*(h+.003), w:1.2, d:.93};
+    // flesjes alleen op de bovenste laag, allemaal in één keer
+    const yTop = FORK_TOP+.003+h/2+(L-1)*(h+.003);
+    return {list, wrap:true, strap:true, top:FORK_TOP+L*(h+.003), w:1.2, d:.93, extra:bottlesFor([-1,0,1].flatMap(i => [-1,0,1].map(k => [i*.4, k*.31])), yTop, h)};
   },
   krat(){
     const h = rand(.7,.9);
@@ -1780,19 +1894,21 @@ const BUILD = {
   },
   // blikken op kartonnen trays, in folie: echt ingeblikt voedsel
   blikken(prod){
-    const list = [], L = 4, h = .135, nx = 13, nz = 11;
+    const list = [], L = 4, h = .135, nx = 13, nz = 11, pos = [];
     for (let l=0;l<L;l++){
-      const g = new THREE.Group();
-      mbox(1.18,.015,.98,M(0xb98d5c,{roughness:.9}),0,-h/2+.008,0,g);
-      for (const z of [-.49,.49]) mbox(1.18,.04,.01,M(0xb98d5c,{roughness:.9}),0,-h/2+.03,z,g,false);
-      const cans = new THREE.InstancedMesh(CAN_GEO, canMats, nx*nz);
-      let i = 0; for (let a=0;a<nx;a++) for (let b=0;b<nz;b++){ dummy.position.set((a-(nx-1)/2)*.09, .008, (b-(nz-1)/2)*.088); dummy.rotation.set(0,rand(0,6),0); dummy.updateMatrix(); cans.setMatrixAt(i++, dummy.matrix); }
-      cans.castShadow = cans.receiveShadow = true; g.add(cans);
-      list.push(item({t:'box',hx:.59,hy:h/2,hz:.49},[0,FORK_TOP+.003+h/2+l*(h+.002),0],g,58));
+      const g = new THREE.Group(), y0 = FORK_TOP+.003+h/2+l*(h+.002);
+      mbox(1.18,.015,.98,trayMat,0,-h/2+.008,0,g);
+      for (const z of [-.49,.49]) mbox(1.18,.04,.01,trayMat,0,-h/2+.03,z,g,false);
+      // binnenin zie je toch niets: alleen de buitenste rij en de bovenste laag
+      for (let a=0;a<nx;a++) for (let b=0;b<nz;b++) if (l === L-1 || a === 0 || b === 0 || a === nx-1 || b === nz-1) pos.push([(a-(nx-1)/2)*.09, y0+.008, (b-(nz-1)/2)*.088]);
+      list.push(item({t:'box',hx:.59,hy:h/2,hz:.49},[0,y0,0],g,58));
     }
+    const cans = new THREE.InstancedMesh(CAN_GEO, canMats, pos.length);
+    pos.forEach(([x, y, z], i) => { dummy.position.set(x, y, z); dummy.rotation.set(0,rand(0,6),0); dummy.updateMatrix(); cans.setMatrixAt(i, dummy.matrix); });
+    cans.castShadow = cans.receiveShadow = true;
     const top = FORK_TOP + L*(h+.002);
     const fm = new THREE.Mesh(rgeo(1.21, top-FORK_TOP+.02, 1.01, .03), filmMat); fm.position.y = (top+FORK_TOP)/2; fm.renderOrder = 2;
-    return {list, wrap:true, top, w:1.18, d:.98, extra:[fm]};
+    return {list, wrap:true, top, w:1.18, d:.98, extra:[cans, fm]};
   },
   // open fruitkisten met appels / sinaasappels bovenop
   fruit(prod){
@@ -1805,28 +1921,30 @@ const BUILD = {
       const n = 5*4, fr = new THREE.InstancedMesh(FRUIT_GEO, pick(fruitMats), n);
       let i = 0; for (let a=0;a<5;a++) for (let b=0;b<4;b++){ dummy.position.set((a-2)*.105+rand(-.01,.01), h/2-.05+rand(-.01,.01), (b-1.5)*.1+rand(-.01,.01)); dummy.rotation.set(rand(0,6),rand(0,6),0); dummy.scale.setScalar(rand(.9,1.1)); dummy.updateMatrix(); fr.setMatrixAt(i++, dummy.matrix); }
       dummy.scale.setScalar(1);
-      fr.castShadow = true; g.add(fr);
+      fr.castShadow = false; fr.receiveShadow = true; g.add(fr);
       list.push(item({t:'box',hx:.29,hy:h/2,hz:.23},[sx,FORK_TOP+.003+h/2+l*(h+.005),sz],g,rand(9,16)));
     }
     return {list, wrap:false, top:FORK_TOP+L*(h+.005), w:1.2, d:.96};
   },
 };
 const dummy = new THREE.Object3D();
-const CAN_GEO = new THREE.CylinderGeometry(.042,.042,.12,14);
+const CAN_GEO = new THREE.CylinderGeometry(.042,.042,.12,10);
+const trayMat = M(0xb98d5c,{roughness:.9});
 const canLabel = ctex(256,64,(g,w,h)=>{ g.fillStyle='#c0392b'; g.fillRect(0,0,w,h); g.fillStyle='#fff'; g.fillRect(0,16,w,30); textOn(g,'TOMATO SOUP',w/2,31,20,'#c0392b'); g.fillStyle='rgba(255,255,255,.25)'; g.fillRect(0,0,w,5); });
 const canMats = [new THREE.MeshStandardMaterial({map:canLabel, metalness:.4, roughness:.4}), M(0xd0d4d8,{metalness:.9,roughness:.25}), M(0xd0d4d8,{metalness:.9,roughness:.25})];
-const FRUIT_GEO = new THREE.SphereGeometry(.048,10,8);
+const FRUIT_GEO = new THREE.SphereGeometry(.048,8,6);
 const fruitMats = [M(0xc0262d,{roughness:.35}), M(0x7cbf2a,{roughness:.4}), M(0xf28c18,{roughness:.55})];
 const crateWood = M(0xd9b17a,{roughness:.85}), crateDark = M(0xa77c4a,{roughness:.9});
-const BOTTLE_GEO = new THREE.CylinderGeometry(.012,.028,.1,8), CAP_GEO = new THREE.CylinderGeometry(.014,.014,.015,8);
+const BOTTLE_GEO = new THREE.CylinderGeometry(.012,.028,.1,6,1,true), CAP_GEO = new THREE.CylinderGeometry(.014,.014,.015,6);
 const bottleMat = new THREE.MeshPhysicalMaterial({color:0x2e7d32, roughness:.1, metalness:0, transparent:true, opacity:.85}), capMat = M(0xd0a000,{metalness:.7,roughness:.3});
-function addBottles(g, h){
-  const b = new THREE.InstancedMesh(BOTTLE_GEO, bottleMat, 20), c = new THREE.InstancedMesh(CAP_GEO, capMat, 20);
-  let i = 0; for (let a=0;a<5;a++) for (let k=0;k<4;k++){
-    dummy.position.set((a-2)*.072, h/2+.03, (k-1.5)*.068); dummy.rotation.set(0,0,0); dummy.updateMatrix(); b.setMatrixAt(i, dummy.matrix);
-    dummy.position.y = h/2+.087; dummy.updateMatrix(); c.setMatrixAt(i++, dummy.matrix);
+function bottlesFor(centers, y, h){
+  const n = centers.length*20, b = new THREE.InstancedMesh(BOTTLE_GEO, bottleMat, n), c = new THREE.InstancedMesh(CAP_GEO, capMat, n);
+  let i = 0; for (const [cx, cz] of centers) for (let a=0;a<5;a++) for (let k=0;k<4;k++){
+    dummy.position.set(cx+(a-2)*.072, y+h/2+.03, cz+(k-1.5)*.068); dummy.rotation.set(0,0,0); dummy.updateMatrix(); b.setMatrixAt(i, dummy.matrix);
+    dummy.position.y = y+h/2+.087; dummy.updateMatrix(); c.setMatrixAt(i++, dummy.matrix);
   }
-  g.add(b, c);
+  b.castShadow = c.castShadow = false;
+  return [b, c];
 }
 function integratedBase(body, grp, mat){
   for (const sx of [-.53,.53]) for (const sz of [-.4,.4]){
@@ -1876,6 +1994,10 @@ function colliderFor(it){
 }
 // spec = {id, x,y,z,yaw, code, kind, seed}: met hetzelfde zaad ziet elke speler precies dezelfde lading
 function spawnLoad(spec){
+  const rs = RSEG; RSEG = 1;
+  try { return spawnLoad0(spec); } finally { RSEG = rs; }
+}
+function spawnLoad0(spec){
   return withSeed(spec.seed, () => {
     const {x,y,z,yaw} = spec;
     const prod = prodById(spec.prod);
@@ -1921,10 +2043,43 @@ function spawnLoad(spec){
     }
     grp.traverse(o => { if (o.isMesh && !(o.material && o.material.transparent)){ o.castShadow = true; o.receiveShadow = true; } });
     P.weight = Math.round(P.weight);
-    bakeInPlace(grp);
+    // pallet + vaste lading samenvoegen tot een paar meshes; losse dozen elk tot één mesh
+    mergeMeshes(grp, [...grp.children], true);
+    for (const b of P.boxes) mergeMeshes(b.mesh, [...b.mesh.children], true);
     pallets.push(P);
     return P;
   });
+}
+// ---------- losse lading samenvoegen zolang alles stilstaat (scheelt heel veel tekenwerk) ----------
+// puur beeld: de dozen blijven gewone losse natuurkunde-blokken. Beweegt er iets, dan worden ze weer los getekend.
+const poseOf = b => { const t = b.translation(), r = b.rotation(); return [t.x, t.y, t.z, r.x, r.y, r.z, r.w]; };
+const poseSame = (a, b) => !!a && !!b && Math.abs(a[0]-b[0]) < .002 && Math.abs(a[1]-b[1]) < .002 && Math.abs(a[2]-b[2]) < .002 && Math.abs(a[3]-b[3]) + Math.abs(a[4]-b[4]) + Math.abs(a[5]-b[5]) + Math.abs(a[6]-b[6]) < .003;
+let cargoBudget = 0;
+function cargoUnbake(P){
+  if (!P.cb) return;
+  for (const m of P.cb.meshes){ P.mesh.remove(m); m.geometry.dispose(); }
+  for (const b of P.cb.boxes) b.mesh.visible = true;
+  P.cb = null; P.stillT = 0;
+}
+function cargoStep(P, dt){
+  if (!P.boxes.length){ if (P.cb) cargoUnbake(P); return; }
+  const pp = poseOf(P.body);
+  if (P.cb){
+    const ok = poseSame(pp, P.cb.pp) && P.cb.boxes.every(b => !b.fallen && !b.broken && P.boxes.includes(b) && poseSame(poseOf(b.body), b.cbp)) && P.boxes.every(b => b.fallen || P.cb.boxes.includes(b));
+    if (ok) return;
+    cargoUnbake(P);
+  }
+  let still = poseSame(pp, P.lp); P.lp = pp;
+  for (const b of P.boxes){ if (b.fallen) continue; const bp = poseOf(b.body); if (!poseSame(bp, b.lp)) still = false; b.lp = bp; }
+  P.stillT = still ? (P.stillT || 0) + dt : 0;
+  if (P.stillT < .7 || cargoBudget <= 0) return;
+  const boxes = P.boxes.filter(b => !b.fallen); if (boxes.length < 2) return;
+  cargoBudget--;
+  syncMesh(P); for (const b of boxes){ syncMesh(b); b.mesh.updateMatrixWorld(true); }
+  P.mesh.updateMatrixWorld(true);
+  const meshes = mergeMeshes(P.mesh, boxes.map(b => b.mesh), false);
+  for (const b of boxes){ b.mesh.visible = false; b.cbp = b.lp; }
+  P.cb = {meshes, boxes, pp};
 }
 function removePallet(P){
   world.removeRigidBody(P.body); scene.remove(P.mesh);
@@ -1972,10 +2127,10 @@ function spawnLoose(){
 //  zodat de laadvloer gelijk ligt met de loodsvloer) en rijden daarna vooruit weer weg
 // =====================================================================
 const TTYPES = {
-  van:     {name:'Van',              len:4.6,  w:2.2,  bedH:.8,  roof:2.7,  cabLen:2.0, cabH:2.6,  wr:.36, rear:[1.3],          front:[5.9],       slots:2, fee:60},
-  medium:  {name:'Box truck',        len:7.4,  w:2.45, bedH:1.05,roof:2.7,  cabLen:2.4, cabH:2.9,  wr:.46, rear:[1.5,2.8],      front:[9.0],       slots:4, fee:110},
-  trailer: {name:'Semi-trailer',     len:12.2, w:2.55, bedH:1.25,roof:2.7,  cabLen:3.0, cabH:3.3,  wr:.52, rear:[1.4,2.7,4.0],  front:[11.2,14.3], slots:6, fee:170},
-  mega:    {name:'Mega trailer',     len:15.9, w:2.55, bedH:1.2, roof:2.75, cabLen:3.0, cabH:3.3,  wr:.5,  rear:[1.5,2.8,4.1],  front:[14.9,18.0], slots:8, fee:240},
+  van:     {name:'Van',              len:4.6,  w:2.2,  bedH:.8,  roof:2.7,  cabLen:2.0, cabH:2.6,  wr:.36, rear:[1.3],          front:[5.9],       slots:2, fee:35},
+  medium:  {name:'Box truck',        len:7.4,  w:2.45, bedH:1.05,roof:2.7,  cabLen:2.4, cabH:2.9,  wr:.46, rear:[1.5,2.8],      front:[9.0],       slots:4, fee:70},
+  trailer: {name:'Semi-trailer',     len:12.2, w:2.55, bedH:1.25,roof:2.7,  cabLen:3.0, cabH:3.3,  wr:.52, rear:[1.4,2.7,4.0],  front:[11.2,14.3], slots:6, fee:110},
+  mega:    {name:'Mega trailer',     len:15.9, w:2.55, bedH:1.2, roof:2.75, cabLen:3.0, cabH:3.3,  wr:.5,  rear:[1.5,2.8,4.1],  front:[14.9,18.0], slots:8, fee:150},
 };
 const CABCOLS = [0xd63a2f, 0x2f6fd6, 0xf2f2f2, 0x2e9a4a, 0xf59a0a, 0x262626];
 const ROAD_START = -80, ROAD_END = 125, QUEUE_HEAD = -5, QUEUE_MAX = 3;
@@ -2258,7 +2413,8 @@ function routeClear(T, st){
 }
 function pathBlocked(T){
   const L = T.L, poses = [];
-  for (const ds of [1, 3, 5, 7]) poses.push(truckPoseAt(T, T.u + (T.mode === 'rev' ? ds*.6 : ds)));
+  // niet verder kijken dan waar hij stopt (anders 'ziet' hij bij de laaddock een heftruck binnen in de hal en blijft hij eeuwig wachten)
+  const end = truckTargetU(T); for (const ds of [1, 3, 5, 7]) poses.push(truckPoseAt(T, Math.min(T.u + (T.mode === 'rev' ? ds*.6 : ds), Math.max(T.u, end))));
   const onPath = (x, z, m) => poses.some(p => inFoot(T, p, x, z, m));
   for (const F of forklifts) if (F.ch){ const c = chassisInfo(F); for (const k of [.3, -.8, -1.9]) if (onPath(c.t.x + c.fwd.x*k*F.model.s, c.t.z + c.fwd.z*k*F.model.s, .9)) return 'a forklift'; }
   for (const P of players) if (P.drive === null && onPath(P.walk.x, P.walk.z, .6)) return 'a person';
@@ -2649,7 +2805,7 @@ function buildForkliftPhysics(F, x, z, yaw){
     vc.setWheelMaxSuspensionForce(i,1e6); vc.setWheelMaxSuspensionTravel(i,.04); vc.setWheelFrictionSlip(i,1.8); vc.setWheelSideFrictionStiffness(i,1);
   });
   const own = new Set([ch.handle, mast.handle, car.handle, fk.handle]);
-  Object.assign(F, {G, ch, mast, car, fk, jTilt, jLift, jSide, vc, own, nWheels:wheelDefs(md).length, pred:(c => { const p = c.parent(); return !p || !own.has(p.handle); }),
+  Object.assign(F, {G, ch, mast, car, fk, jTilt, jLift, jSide, vc, own, _freeW:false, gMode:'normal', nWheels:wheelDefs(md).length, pred:(c => { const p = c.parent(); return !p || !own.has(p.handle); }),
     lift:0, tilt:0, side:0, steer:0, pedal:0, aLat:0, prevVel:null, tippedT:0, tipped:false, crashCD:0, strapT:0, backT:0, lookBack:0, charging:false, liftRel:0});
 }
 function destroyForkliftPhysics(F){
@@ -2671,9 +2827,10 @@ const NET = {mode:'solo', peer:null, conns:new Map(), host:null, myId:0, code:''
 let elapsed = 0, autosaveT = 20;
 const START_CASH = 4500, JOIN_BONUS = 1500;
 const SAVE_KEY = 'fh5_company';
-function newCompany(name){
-  return {v:5, name:name || 'Forklift Hero Logistics', cash:START_CASH, plots:['p00'], bays:[], fleet:[{id:1, model:'m12', home:1}], spots:[{id:1, p:'p00', x:12.05, z:2.55, rot:0, face:1}], inv:{bays:0, spots:0},
-    stock:null, customers:['hoek','plein'], market:null, offers:[], jobs:[], joined:[], autoAccept:false, stats:{earned:0, spent:0, shipped:0, received:0}, nextId:100, time:0};
+// tut: met de tutorial staan de 2 startrekken nog in de opslag (de speler leert ze zelf neer te zetten)
+function newCompany(name, tut = true){
+  return {v:5, name:name || 'Forklift Hero Logistics', cash:START_CASH, plots:['p00'], bays:tut ? [] : [{id:2, p:'p00', x:9, z:8, rot:0, face:1}, {id:3, p:'p00', x:13, z:8, rot:0, face:1}], fleet:[{id:1, model:'m12', home:1}], spots:[{id:1, p:'p00', x:12.05, z:2.55, rot:0, face:1}], inv:{bays:tut ? 2 : 0, spots:0},
+    tut:tut ? {on:1, i:0} : null, stock:null, customers:['hoek','plein'], market:null, offers:[], jobs:[], joined:[], autoAccept:false, stats:{earned:0, spent:0, shipped:0, received:0}, nextId:100, time:0};
 }
 let company = store.get(SAVE_KEY, null);
 // upgrades voor de hele loods (alle heftrucks)
@@ -2806,11 +2963,19 @@ function controlStep(F, inp, h){
   const rate = (st !== 0 ? 1.5 : 1.9) * SET.steerSpeed;
   const diff = target - F.steer;
   F.steer += clamp(diff, -rate*h, rate*h) * (Math.abs(diff) < .15 ? .6 : 1);
+  // medewerker op de automaat (snelheid wordt direct gezet): wielen rollen alleen mee — geen motor, rem of zijgrip
+  // die tegen de opgelegde beweging in duwt (dat gaf kanteldruk op de wielen en uiteindelijk omvallen)
+  const free = !!inp.auto;
+  if (free){ eng = 0; brake = 0; }
+  if (F._freeW !== free){ F._freeW = free; for (let i=0;i<F.nWheels;i++) vc.setWheelSideFrictionStiffness(i, free ? 0 : 1); }
   for (let i=0;i<F.nWheels;i++){
     vc.setWheelEngineForce(i, i < 2 ? eng : 0);
-    vc.setWheelBrake(i, inp.auto ? 0 : brake);
+    vc.setWheelBrake(i, brake);
     vc.setWheelSteering(i, i >= 2 ? -F.steer : 0);
   }
+  // geparkeerde of wachtende medewerker: helt hij over (tik, wiel op een randje), dan zachtjes terug rechtop
+  if (!free && !F.tipped && F.driver !== null && staffById(F.driver)){ const ci = chassisInfo(F), up = ci.up, tilt = Math.hypot(up.x, up.z);
+    if (tilt > .08){ const k = 2.5*(tilt - .08)/tilt, av = F.ch.angvel(); F.ch.setAngvel({x:-up.z*k, y:av.y, z:up.x*k}, true); } }
   // stilstaan = echt stilstaan (geen achteruit kruipen)
   if (!fw && !bw && Math.abs(v) < .25 && !F.tipped && !inp.auto){
     const t = F.ch.translation(), lv = F.ch.linvel(), av = F.ch.angvel();
@@ -3167,7 +3332,7 @@ const availOf = id => { const m = company.market[id]; if (m.avail === undefined)
 const maxIncoming = () => Math.max(3, docks.length + 1);
 const incomingCount = () => company.jobs.filter(j => j.kind === 'in').length;
 const buyPrice = id => Math.round(prodById(id).value * company.market[id].b);
-const sellPrice = id => Math.round(prodById(id).value * 1.55 * company.market[id].s);
+const sellPrice = id => Math.round(prodById(id).value * 1.65 * company.market[id].s);
 function marketStep(first){
   const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) * .8;
   for (const p of PRODUCTS){
@@ -3179,24 +3344,35 @@ function marketStep(first){
 }
 // ---------- inkoop ----------
 const truckFor = n => Object.keys(TTYPES).find(k => TTYPES[k].slots >= n) || 'mega';
-function orderCost(prod, n, truck, express){ return n*buyPrice(prod) + TTYPES[truck].fee + (express ? 150 : 0); }
+// grote bestellingen zijn per pallet goedkoper (en de bezorgkosten worden over meer pallets verdeeld):
+// zo loont het om in één keer veel in te kopen en het in je rekken op te slaan
+const BULK = [[8, .20], [6, .14], [4, .08]];
+const bulkDisc = n => (BULK.find(([k]) => n >= k) || [0, 0])[1];
+const unitPrice = (prod, n) => Math.round(buyPrice(prod)*(1 - bulkDisc(n)));
+// gewone levering duurt even (de leverancier moet het nog klaarzetten); express is er meteen maar kost flink extra
+const LEAD_MIN = 90, LEAD_MAX = 130, EXPRESS_FEE = 150, EXPRESS_PCT = .2;
+const expressCost = (prod, n) => EXPRESS_FEE + Math.round(n*unitPrice(prod, n)*EXPRESS_PCT);
+function orderCost(prod, n, truck, express){ return n*unitPrice(prod, n) + TTYPES[truck].fee + (express ? expressCost(prod, n) : 0); }
 function placeOrder(prod, n, truck, express){
   const cost = orderCost(prod, n, truck, express);
   if (cash() < cost) return 'Not enough money';
   if (n > TTYPES[truck].slots) return 'That truck is too small';
   if (incomingCount() >= maxIncoming()) return `Already ${incomingCount()} deliveries on the way — wait until a truck has arrived`;
   if (n > availOf(prod)) return `${prodById(prod).supplier} only has ${availOf(prod)} pallet${availOf(prod)===1?'':'s'} available right now`;
-  spend(cost); company.market[prod].avail -= n;
-  company.jobs.push({id:nid(), kind:'in', prod, n, truck, express, unit:buyPrice(prod), state:'queued', readyAt:elapsed + (express ? 3 : rand(10,15)), label:prodById(prod).supplier, col:prodById(prod).col});
-  notify(null,'toast',`🛒 Ordered ${n}× ${prodById(prod).icon} ${prodById(prod).name} for €${cost.toLocaleString('en-US')}${express ? ' (express)' : ''}`,'#9dd7ff');
+  spend(cost); company.market[prod].avail -= n; company.stats.ordered = (company.stats.ordered || 0) + 1;
+  const disc = bulkDisc(n), tutFast = !!(company.tut && company.tut.on && !company.tut.fast); if (tutFast) company.tut.fast = 1;   // tutorial: de eerste levering komt meteen
+  company.jobs.push({id:nid(), kind:'in', prod, n, truck, express, unit:unitPrice(prod, n), state:'queued', readyAt:elapsed + (express || tutFast ? 3 : rand(LEAD_MIN, LEAD_MAX)), label:prodById(prod).supplier, col:prodById(prod).col});
+  notify(null,'toast',`🛒 Ordered ${n}× ${prodById(prod).icon} ${prodById(prod).name} for €${cost.toLocaleString('en-US')}${disc ? ` (−${Math.round(disc*100)}% bulk discount)` : ''}${express ? ' — express, on its way now' : tutFast ? ' — your first delivery is on its way now' : ' — the supplier needs about 2 minutes to get it ready'}`,'#9dd7ff');
   return null;
 }
 // ---------- verkoop: klanten sturen orders, soms met spoed ----------
 let offerT = 25;
 // drukte schaalt met het aantal spelers: alleen = rustig, met 8 man = druk
 const busy = () => 0.6 + 0.4*Math.max(1, players.length);
-const maxOffers = () => 1 + Math.ceil(Math.max(1, players.length)/2);
-const maxOutJobs = () => 1 + Math.max(1, players.length);
+// meer klanten = meer orders tegelijk (zo groeit je bedrijf echt als je klanten erbij koopt)
+const custN = () => (company && company.customers ? company.customers.length : 2);
+const maxOffers = () => 1 + Math.ceil(Math.max(1, players.length)/2) + Math.floor(Math.max(0, custN() - 2)/3);
+const maxOutJobs = () => 1 + Math.max(1, players.length) + Math.floor(Math.max(0, custN() - 2)/4);
 // elke klant die je erbij koopt maakt alle orders 3% meer waard
 const custBonus = () => 1 + .03*company.customers.filter(id => (custById(id) || {}).price > 0).length;
 function genOffer(){
@@ -3219,6 +3395,7 @@ function genOffer(){
 function acceptOffer(id){
   const i = company.offers.findIndex(o => o.id === id); if (i < 0) return;
   const o = company.offers.splice(i,1)[0], c = custById(o.cust), n = o.items.reduce((a,b) => a+b.n, 0);
+  company.stats.accepted = (company.stats.accepted || 0) + 1;
   company.jobs.push({id:o.id, kind:'out', cust:o.cust, items:o.items, rush:o.rush, truck:c.truck, state:'queued', readyAt:elapsed + (o.rush ? 4 : 15), due:elapsed + (o.rush ? 150 + n*25 : 330 + n*45), label:c.name, col:c.col});
   notify(null,'toast',`✅ Order accepted: ${c.name} sends a ${TTYPES[c.truck].name.toLowerCase()}`,'#9dff7a');
 }
@@ -3230,7 +3407,7 @@ function acceptOwn(id){
   const T = freeVehicleFor(n);
   if (!T) return ownVehicles().some(V => V.tt.slots >= n) ? 'All your vehicles are busy right now' : `Too much for your vehicles (max ${Math.max(0, ...ownVehicles().map(V => V.tt.slots))} pallets)`;
   company.offers.splice(i, 1);
-  const job = {id:o.id, kind:'own', cust:o.cust, items:o.items.map(it => Object.assign({}, it, {price:Math.round(it.price*OWN_BONUS)})), rush:o.rush, state:'own', due:elapsed + (o.rush ? 240 : 420) + n*30, label:c.name, col:c.col, veh:T.id};
+  const job = {id:o.id, kind:'own', cust:o.cust, items:o.items.map(it => Object.assign({}, it, {price:Math.round(it.price*OWN_BONUS)})), rush:o.rush, state:'own', due:elapsed + (o.rush ? 240 : 420) + n*60, label:c.name, col:c.col, veh:T.id};
   company.jobs.push(job); T.job = job;
   notify(null,'toast',`🚐 We deliver to ${c.name} ourselves — load your ${T.tt.name.toLowerCase()} at ${T.dock.name.toLowerCase()} (+25%)`,'#9dff7a');
   return null;
@@ -3240,7 +3417,7 @@ function economyStep(h){
   if (Math.floor((elapsed - h)/12) !== Math.floor(elapsed/12)) marketStep();
   offerT -= h;
   if (offerT <= 0){
-    offerT = rand(75, 110) / busy();
+    offerT = rand(60, 90) / busy();
     const outs = company.jobs.filter(j => j.kind === 'out').length;
     if (company.offers.length < maxOffers() && outs < maxOutJobs()) genOffer();
   }
@@ -3259,7 +3436,8 @@ function economyStep(h){
     T.job = q;
   }
   // plek vrij? leveranciers naar een roldeur, klanten naar de verzendplek
-  for (const d of stations()){
+  // de laaddock (achteruit in de laadkuil) eerst: daarvoor heb je hem gekocht
+  for (const d of stations().sort((a, b) => (b.pit ? 1 : 0) - (a.pit ? 1 : 0))){
     if (d.kind === 'own'){
       // de eigen wagen komt terug van een rit: naar zijn eigen plek
       const T = d.truck; if (!T || T.state !== 'queue' || truckQueue(d.lane)[0] !== T) continue;
@@ -3311,7 +3489,11 @@ function trucksStep(h){
           for (let i=0;i<job.n;i++){ const w = bedSlotWorld(T, Math.round((i+.5)*tt.slots/job.n - .5)); hostSpawn({x:w.x, y:w.y, z:w.z, yaw:T.pose.yaw, prod:job.prod}); }
           company.jobs = company.jobs.filter(j => j !== job);
           notify(null,'toast',`📥 ${T.dock.name}: ${job.n}× ${prodById(job.prod).name} arrived — ${T.cfg === 'rear' ? 'drive in from the back and unload it' : 'unload it from the open side'}`,'#9dff7a');
-        } else notify(null,'toast',`📤 ${T.dock.name}: ${job.label} wants ${itemsText(job.items)}`,'#ffd27a');
+        } else {
+          const n = job.items.reduce((a, b) => a + b.n, 0);
+          job.parkedAt = elapsed; job.fastBy = elapsed + FAST_BASE + FAST_PER*n;
+          notify(null,'toast',`📤 ${T.dock.name}: ${job.label} wants ${itemsText(job.items)} — load it within ${fmtT(job.fastBy - elapsed)} for a +${Math.round(FAST_BONUS*100)}% fast-load bonus`,'#ffd27a');
+        }
       }
       // weggereden van de deur: de volgende vrachtwagen mag al komen
       if (!T.own && T.state === 'leaving' && T.dock && T.dock.truck === T && T.u > 30) T.dock.truck = null;
@@ -3327,7 +3509,11 @@ function trucksStep(h){
       }
     } else {
       if (job.kind === 'in'){
-        if (!bedPallets(T).length){ T.emptyT += h; if (T.emptyT > 2){ startLeaving(T); notify(null,'toast',`${T.dock.name}: truck unloaded`,'#9dff7a'); } } else T.emptyT = 0;
+        if (!bedPallets(T).length){ T.emptyT += h; if (T.emptyT > 2){ startLeaving(T); notify(null,'toast',`${T.dock.name}: truck unloaded${T.waitFee ? ` (waiting fee ${eur(T.waitFee)})` : ''}`,'#9dff7a'); } } else T.emptyT = 0;
+        // de chauffeur wacht een paar minuten gratis; daarna rekent hij wachtgeld (een vrachtwagen is geen opslag)
+        T.parkedAt = T.parkedAt ?? elapsed;
+        if (bedPallets(T).length && elapsed - T.parkedAt > supFree(T) && !tutOn()){ const f = SUP_FEE*h/60; spend(f); T.waitFee = (T.waitFee || 0) + f;
+          if (!T.feeWarned){ T.feeWarned = true; notify(null,'toast',`⏱ ${job.label} has waited ${Math.round(supFree(T)/60*10)/10} minutes at the ${T.dock.name.toLowerCase()} — the driver now charges ${eur(SUP_FEE)} per minute. Unload it into your warehouse!`,'#ffcf5a'); } }
       } else {
         const st = loadStatus(T); job.have = st.have; job.wrong = st.wrong;
         if (st.complete){ T.readyT += h; if (T.readyT > 1.5) completeOut(T, st.list); } else T.readyT = 0;
@@ -3402,6 +3588,13 @@ function loadStatus(T){
   return {have, wrong, complete, list, forkIn};
 }
 const MISSING_FEE = .4;   // boete per ontbrekende pallet: 40% van de afgesproken prijs
+// snel laden = bonus: de klant betaalt extra als je zijn vrachtwagen vlot vol hebt. Dat lukt eigenlijk alleen
+// als de spullen al in je loods staan (een leverancier doet er ~2 minuten over) — daarvoor is het warehouse.
+const FAST_BASE = 60, FAST_PER = 40, FAST_BONUS = .2;
+// leveranciers wachten gratis, daarna wachtgeld per minuut
+// gratis wachttijd groeit mee met de lading (een volle oplegger lossen duurt nu eenmaal langer)
+const SUP_FREE0 = 180, SUP_FREE_PER = 45, SUP_FEE = 30;
+const supFree = T => SUP_FREE0 + SUP_FREE_PER*((T && T.job && T.job.n) || 0);
 function completeOut(T, list, timeUp){
   const job = T.job, used = {};
   let pay = 0, missing = 0, fee = 0;
@@ -3412,10 +3605,13 @@ function completeOut(T, list, timeUp){
     const dmg = P.boxes.some(b => b.fallen || b.broken); pay += Math.round(it.price * (dmg ? .6 : 1));
   }
   for (const it of job.items){ const m = Math.max(0, it.n - (used[it.prod]||0)); missing += m; fee += Math.round(m * it.price * MISSING_FEE); }
+  const fast = !timeUp && !missing && job.fastBy && elapsed <= job.fastBy ? Math.round(pay*FAST_BONUS) : 0;
+  pay += fast; if (fast) company.stats.fast = (company.stats.fast || 0) + 1;
   earn(pay); if (fee) spend(fee);
   company.stats.shipped += list.length;
   company.jobs = company.jobs.filter(j => j !== job);
-  if (!missing) notify(null,'toast',`📤 ${job.label} is loaded! +€${pay.toLocaleString('en-US')}${job.rush ? ' ⚡ rush bonus included' : ''}`,'#9dff7a');
+  if (!missing) notify(null,'toast',`📤 ${job.label} is loaded! +€${pay.toLocaleString('en-US')}${fast ? ` (incl. +€${fast.toLocaleString('en-US')} fast-load bonus 🏁)` : ''}${job.rush ? ' ⚡ rush price' : ''}`,'#9dff7a');
+  if (fast) ftextAll(truckWorld(T, T.tt.len/2, T.tt.bedH + 2, 0), `🏁 Fast-load bonus +${eur(fast)}`, '#ffe14d');
   else notify(null,'toast',`⏰ Time is up — ${job.label} left with ${list.length} pallet${list.length===1?'':'s'}: +€${pay.toLocaleString('en-US')}, −€${fee.toLocaleString('en-US')} fee for ${missing} missing`, pay - fee >= 0 ? '#ffcf5a' : '#ff6b6b');
   notify(null,'sfx', missing ? 'bad' : 'ding');
   const ids = list.map(P => P.id);
@@ -3578,7 +3774,7 @@ function gameChecks(h){
       const v = P.body.linvel();
       if (Math.hypot(v.x,v.y,v.z) < .05){
         const s = SLOTS.find(s => Math.abs(t.x - s.x) < .7 && Math.abs(t.z - s.z) < .8 && Math.abs(t.y - s.y) < .12);
-        if (s){ P.stored = true; P.slot = s.bay + '-' + (s.level+1); if (s.level > 0 || P.wasMoved) ftextAll(t, `Stored in ${P.slot}`, '#9dff7a'); }
+        if (s){ P.stored = true; P.slot = s.bay + '-' + (s.level+1); if (P.wasMoved) company.stats.stored = (company.stats.stored || 0) + 1; if (s.level > 0 || P.wasMoved) ftextAll(t, `Stored in ${P.slot}`, '#9dff7a'); }
       }
     }
     if (P.onFork !== null) P.wasMoved = true;
@@ -3586,7 +3782,7 @@ function gameChecks(h){
 }
 function breakBox(P, bi){
   const b = P.boxes[bi]; if (!b || b.broken) return;
-  b.broken = true; b.mesh.traverse(o => { if (o.isMesh && o.geometry.type !== 'PlaneGeometry') o.material = brokenMat; });
+  b.broken = true; b.mesh.traverse(o => { if (o.isMesh && !(o.material && o.material.userData.label)) o.material = brokenMat; });
 }
 // =====================================================================
 //  MEDEWERKERS: personeel dat een vrije heftruck bestuurt en helpt met lossen en laden
@@ -3665,7 +3861,35 @@ const forkReach = F => F.G.PIVOT.x + F.G.LIFT.x + F.G.SIDE.x + .62;   // van het
 function forkCenter(F){ const t = F.fk.translation(), r = F.fk.rotation(), f = V3(1,0,0).applyQuaternion(new THREE.Quaternion(r.x,r.y,r.z,r.w)); return {x:t.x + f.x*.62, y:t.y, z:t.z + f.z*.62}; }
 const wrapA = a => { while (a > Math.PI) a -= 2*Math.PI; while (a < -Math.PI) a += 2*Math.PI; return a; };
 // waar staat het chassis als de vork precies onder/bij punt p zit, en waar begin je de rechte inloop?
-function approachFor(F, p, u){ const d = forkReach(F); const O = {x:p.x - u.x*d, z:p.z - u.z*d}; return {O, B:{x:O.x - u.x*3.2, z:O.z - u.z*3.2}}; }
+// de rechte aanloop is zo lang als er ruimte is: een lange heftruck (Titan) mag met zijn achterkant niet in de muur of een rek staan
+// achterlader in de laadkuil (laaddock): de laadbak en de deuropening ervoor zijn vrij om in te rijden — alleen de wanden en de cabine zitten in de weg
+const rearBed = T => T.cfg === 'rear' && T.state === 'parked' && T.pose && T.tt && T.dock && T.dock.pit;
+const inRearBed = (x, z) => trucks.some(T => { if (!rearBed(T)) return false; const l = truckLocal(T, x, 0, z); return l.x > -2.5 && l.x < T.tt.len - .35 && Math.abs(l.z) < T.tt.w/2 - .2; });
+function spotFree(x, z){
+  if (!inHall(x, z)) return (!OWNED.length || !(x > -.5 && x < 49 && z > -.5 && z < 36.5)) && !trucks.some(T => T.pose && T.tt && inRRect(truckRect(T, .3), x, z));   // buiten: niet in een muur of een vrachtwagen
+  for (const [dx, dz] of [[-.35, 0], [.35, 0], [0, -.35], [0, .35]]) if (!inHall(x + dx, z + dz)) return false;
+  for (const b of BAYS){ const r = bayRect(b); if (x > r.x0 - .25 && x < r.x1 + .25 && z > r.z0 - .25 && z < r.z1 + .25) return false; }
+  if (OWNED.some(p => p.id === 'p00') && x > OFFICE.x0 - .25 && x < OFFICE.x1 + .25 && z > OFFICE.z0 - .25 && z < OFFICE.z1 + .25) return false;
+  return true;
+}
+function runIn(F, p, u){
+  const reach = forkReach(F), rear = 1.95*F.model.s + .35, half = .62*F.model.s + .2;
+  const O = {x:p.x - u.x*reach, z:p.z - u.z*reach};
+  // losse pallets op de vloer (niet de pallet zelf): daar moet hij straks ook achteruit langs kunnen
+  const fp = []; for (const Q of pallets){ const q = Q.body.translation(); if (q.y < .5 && Q.onFork === null && Math.hypot(q.x - p.x, q.z - p.z) > .6 && Math.hypot(q.x - p.x, q.z - p.z) < 9) fp.push(q); }
+  const pf = (x, z) => (spotFree(x, z) || inRearBed(x, z)) && !fp.some(q => Math.abs(q.x - x) < .8 && Math.abs(q.z - z) < .8);
+  // de hele baan van de heftruck (van net achter de vork tot zijn achterkant bij het startpunt) moet vrij zijn
+  const free = k => { const x = O.x - u.x*k, z = O.z - u.z*k; return pf(x, z) && pf(x + u.z*half, z - u.x*half) && pf(x - u.z*half, z + u.x*half); };
+  let ok = .2; while (ok < 3.2 + rear + .01 && free(ok + .25)) ok += .25;
+  const d = Math.min(3.2, ok - rear);
+  return d >= .9 ? d : -1;
+}
+function approachFor(F, p, u){ const d = forkReach(F), O = {x:p.x - u.x*d, z:p.z - u.z*d}; let k = Math.max(.9, runIn(F, p, u));
+  // laaddock: altijd vanuit de hal recht de laadbak in rijden (het aanlooppunt mag niet in de vrachtwagen liggen, daar kan de route niet komen)
+  const T = trucks.find(T => rearBed(T) && (() => { const l = truckLocal(T, p.x, 0, p.z); return l.x > -.3 && l.x < T.tt.len && Math.abs(l.z) < T.tt.w/2; })());
+  if (T){ const dr = T.dock.door; k = Math.max(k, (O.x - dr.x)*u.x + (O.z - dr.z)*u.z + .9); }
+  return {O, B:{x:O.x - u.x*k, z:O.z - u.z*k}, k}; }
+const slotReach = (F, s) => runIn(F, s, slotDir(s)) >= 0;
 // ---------- welke kant op om een pallet te pakken of neer te zetten ----------
 function palletUse(P){
   for (const T of trucks) if (T.state === 'parked' && bedPallets(T).includes(P)) return {truck:T};
@@ -3677,30 +3901,61 @@ function slotDir(s){ return s.rot ? {x:-(s.face < 0 ? -1 : 1), z:0} : {x:0, z:-(
 function truckDir(T){ const s = Math.sin(T.pose.yaw), c = Math.cos(T.pose.yaw), k = T.loadSide || 1; return T.cfg === 'rear' ? {x:c, z:-s} : {x:-s*k, z:-c*k}; }
 // ---------- welke klus is er? ----------
 const reserved = () => new Set(staff.filter(n => n.task).flatMap(n => [n.task.P && n.task.P.id]));
-function freeFloorSpot(near){
+// de gang vóór een rek (daar moet een heftruck in- en uitrijden): geen losse pallets neerzetten
+function inRackLane(r, m = 3.6){
+  for (const b of BAYS){ const q = bayRect(b), d = slotDir({rot:b.rot, face:b.face});
+    const L = d.z < 0 ? {x0:q.x0, x1:q.x1, z0:q.z1, z1:q.z1 + m} : d.z > 0 ? {x0:q.x0, x1:q.x1, z0:q.z0 - m, z1:q.z0} : d.x < 0 ? {x0:q.x1, x1:q.x1 + m, z0:q.z0, z1:q.z1} : {x0:q.x0 - m, x1:q.x0, z0:q.z0, z1:q.z1};
+    if (r.x1 > L.x0 && r.x0 < L.x1 && r.z1 > L.z0 && r.z0 < L.z1) return true; }
+  return false;
+}
+function freeFloorSpot(near, F){
   let best = null, bd = 1e9;
   for (const pl of OWNED) for (let x = pl.x0 + 2; x <= pl.x1 - 2; x += 1.7) for (let z = pl.z0 + 2; z <= pl.z1 - 2; z += 1.9){
     const r = {x0:x - .7, x1:x + .7, z0:z - .8, z1:z + .8};
-    if (placeBlocked(r, null)) continue;
+    if (placeBlocked(r, null) || inRackLane(r)) continue;
+    // niet op een parkeervak (daar moet een heftruck kunnen staan en laden)
+    if (SPOTS.some(sp => r.x1 > sp.x0 - .4 && r.x0 < sp.x1 + .4 && r.z1 > sp.z0 - .4 && r.z0 < sp.z1 + .4)) continue;
     if (pallets.some(Q => { const t = Q.body.translation(); return Math.abs(t.x - x) < 1.4 && Math.abs(t.z - z) < 1.6; })) continue;
     if (staff.some(n => n.task && n.task.dest && Math.hypot(n.task.dest.x - x, n.task.dest.z - z) < 1.5)) continue;
-    const d = Math.hypot(x - near.x, z - near.z); if (d < bd){ bd = d; best = {x, z, y:.004, yaw:0, u:null}; }
+    const d = Math.hypot(x - near.x, z - near.z); if (d >= bd) continue;
+    // alleen een plek waar deze heftruck ook echt recht naartoe kan rijden (niet door een muur of rek heen)
+    let u = null; if (F){ const dirs = [{x:1, z:0}, {x:-1, z:0}, {x:0, z:1}, {x:0, z:-1}].sort((a, b) => ((x - near.x)*b.x + (z - near.z)*b.z) - ((x - near.x)*a.x + (z - near.z)*a.z)); u = dirs.find(v => runIn(F, {x, z}, v) >= 1.2); if (!u) continue; }
+    bd = d; best = {x, z, y:.004, yaw:u && u.x ? 0 : Math.PI/2, u};
   }
   return best;
+}
+// hoeveel vrije ruimte deze heftruck voor een rek nodig heeft om er recht in te rijden
+const aisleNeed = F => Math.ceil((forkReach(F) - RD/2 + 1.2 + 1.95*F.model.s + .35)*2)/2;
+const aisleNote = F => `can't reach any free rack spot with the ${F.model.name} — keep ${aisleNeed(F)} m free in front of a rack`;
+// plekken/pallets die deze medewerker net niet kon bereiken: even overslaan (anders blijft hij het eeuwig proberen)
+const slotKey = d => 's' + d.x.toFixed(1) + ',' + d.z.toFixed(1) + ',' + d.y.toFixed(1);
+const avoided = (npc, k) => !!(npc.avoid && npc.avoid[k] > elapsed);
+function avoid(npc, k, t = 120){ (npc.avoid = npc.avoid || {})[k] = elapsed + t; }
+// het beste vrije rekvak voor een pallet bij punt pt (laagste laag, dichtbij)
+function pickSlot(npc, F, pt){
+  const open = SLOTS.filter(s => !slotTaken(s));
+  const slots = open.filter(s => slotReach(F, s) && !avoided(npc, slotKey({x:s.x, z:s.z, y:s.y + .004})) && !staff.some(n => n.task && n.task.dest && Math.hypot(n.task.dest.x - s.x, n.task.dest.z - s.z) < .6 && Math.abs(n.task.dest.y - s.y) < .3));
+  if (open.length && !slots.length) npc.note = aisleNote(F);
+  slots.sort((a, b) => (a.level - b.level)*30 + Math.hypot(a.x - pt.x, a.z - pt.z) - Math.hypot(b.x - pt.x, b.z - pt.z));
+  const s = slots[0];
+  return s ? {x:s.x, z:s.z, y:s.y + .004, yaw:s.rot ? Math.PI/2 : 0, u:slotDir(s)} : null;
 }
 function findTask(npc){
   const F = npc.F, res = reserved(), here = F.ch.translation(), rec = (company.staff || []).find(x => x.id === npc.id) || {}, job = rec.job || 'all';
   // 0) eerst een pallet opruimen die de weg verspert
   if (npc.blocker){ const B = npc.blocker; npc.blocker = null;
-    if (pallets.includes(B) && B.onFork === null && !res.has(B.id) && !palletUse(B).truck){ const t0 = B.body.translation(), dest = freeFloorSpot({x:t0.x + 3, z:t0.z + 3}); if (dest) return {kind:'clear', P:B, dest, label:`moving ${B.prod.icon} ${B.prod.name} out of the way`}; } }
+    if (pallets.includes(B) && B.onFork === null && !res.has(B.id) && !palletUse(B).truck){ const t0 = B.body.translation(), dest = freeFloorSpot({x:t0.x + 3, z:t0.z + 3}, F); if (dest) return {kind:'clear', P:B, dest, label:`moving ${B.prod.icon} ${B.prod.name} out of the way`}; } }
+  npc.note = null;
   // 1) klanten laden
   if (job !== 'unload') for (const T of trucks){
     if (T.state !== 'parked' || !T.job || (T.job.kind !== 'out' && T.job.kind !== 'own')) continue;
     if (staff.filter(n => n !== npc && n.task && n.task.T === T).length >= (T.tt.slots >= 6 ? 2 : 1)) continue;
     const need = {}; for (const o of T.job.items){ const left = o.n - ((T.job.have && T.job.have[o.prod]) || 0); if (left > 0) need[o.prod] = left; }
     for (const n of staff) if (n.task && n.task.kind === 'load' && n.task.T === T) need[n.task.P.prod.id] = (need[n.task.P.prod.id] || 0) - 1;
-    const cand = pallets.filter(P => need[P.prod.id] > 0 && !res.has(P.id) && P.onFork === null && !P.tipped && !trucks.some(O => bedPallets(O).includes(P)) && inHall(P.body.translation().x, P.body.translation().z));
-    cand.sort((a, b) => { const ta = a.body.translation(), tb = b.body.translation(); return Math.hypot(ta.x - here.x, ta.z - here.z) - Math.hypot(tb.x - here.x, tb.z - here.z); });
+    const cand = pallets.filter(P => need[P.prod.id] > 0 && !res.has(P.id) && !avoided(npc, 'p' + P.id) && P.onFork === null && !P.tipped && !trucks.some(O => bedPallets(O).includes(P)) && inSite(P.body.translation().x, P.body.translation().z) && P.body.translation().y > -.3);
+    // kortste totale rit: naar de pallet en dan naar de vrachtwagen
+    const tp = T.pose, cost = P => { const t = P.body.translation(); return Math.hypot(t.x - here.x, t.z - here.z) + Math.hypot(t.x - tp.x, t.z - tp.z); };
+    cand.sort((a, b) => cost(a) - cost(b));
     const P = cand[0]; if (!P) continue;
     // vrije plek in de laadbak
     let k = -1; for (let i=0;i<T.tt.slots;i++){ const w = bedSlotWorld(T, i); if (!pallets.some(Q => { const q = Q.body.translation(); return Math.hypot(q.x - w.x, q.z - w.z) < .8 && Math.abs(q.y - w.y) < .6; }) && !staff.some(n => n.task && n.task.dest && Math.hypot(n.task.dest.x - w.x, n.task.dest.z - w.z) < .8)){ k = i; break; } }
@@ -3712,12 +3967,9 @@ function findTask(npc){
   if (job !== 'load') for (const T of trucks){
     if (T.state !== 'parked' || !T.job || T.job.kind !== 'in') continue;
     if (staff.filter(n => n !== npc && n.task && n.task.T === T).length >= (T.tt.slots >= 6 ? 2 : 1)) continue;
-    const P = bedPallets(T).find(P => !res.has(P.id) && P.onFork === null); if (!P) continue;
+    const P = bedPallets(T).find(P => !res.has(P.id) && P.onFork === null && !avoided(npc, 'p' + P.id)); if (!P) continue;
     const pt = P.body.translation();
-    const slots = SLOTS.filter(s => !slotTaken(s) && !staff.some(n => n.task && n.task.dest && Math.hypot(n.task.dest.x - s.x, n.task.dest.z - s.z) < .6 && Math.abs(n.task.dest.y - s.y) < .3));
-    slots.sort((a, b) => (a.level - b.level)*30 + Math.hypot(a.x - pt.x, a.z - pt.z) - Math.hypot(b.x - pt.x, b.z - pt.z));
-    const s = slots[0];
-    const dest = s ? {x:s.x, z:s.z, y:s.y + .004, yaw:s.rot ? Math.PI/2 : 0, u:slotDir(s)} : freeFloorSpot(pt);
+    const dest = pickSlot(npc, F, pt) || freeFloorSpot(pt, F);
     if (!dest) continue;
     return {kind:'unload', P, T, dest, label:`unloading ${P.prod.icon} ${P.prod.name} from ${T.label}`};
   }
@@ -3727,12 +3979,15 @@ function findTask(npc){
       && !trucks.some(O => bedPallets(O).includes(P)) && !staff.some(n => n.task && n.task.P === P));
     loose.sort((a, b) => { const ta = a.body.translation(), tb = b.body.translation(); return Math.hypot(ta.x - here.x, ta.z - here.z) - Math.hypot(tb.x - here.x, tb.z - here.z); });
     for (const P of loose){
-      const pt = P.body.translation();
-      const slots = SLOTS.filter(s => !slotTaken(s) && !staff.some(n => n.task && n.task.dest && Math.hypot(n.task.dest.x - s.x, n.task.dest.z - s.z) < .6 && Math.abs(n.task.dest.y - s.y) < .3));
-      if (!slots.length) break;
-      slots.sort((a, b) => (a.level - b.level)*30 + Math.hypot(a.x - pt.x, a.z - pt.z) - Math.hypot(b.x - pt.x, b.z - pt.z));
-      const s = slots[0];
-      return {kind:'tidy', P, dest:{x:s.x, z:s.z, y:s.y + .004, yaw:s.rot ? Math.PI/2 : 0, u:slotDir(s)}, label:`storing a loose ${P.prod.icon} ${P.prod.name} in a rack`};
+      if (avoided(npc, 'p' + P.id)) continue;
+      const pt = P.body.translation(), dest = pickSlot(npc, F, pt);
+      if (!dest){
+        // geen rekvak bereikbaar: een pallet die buiten staat dan in elk geval naar binnen, op de vloer
+        if (inHall(pt.x, pt.z)) continue;
+        const fl = freeFloorSpot({x:Math.max(2, pt.x), z:pt.z}, F); if (!fl) break;
+        return {kind:'tidy', P, dest:fl, label:`bringing a loose ${P.prod.icon} ${P.prod.name} inside`};
+      }
+      return {kind:'tidy', P, dest, label:`storing a loose ${P.prod.icon} ${P.prod.name} in a rack`};
     }
   }
   return null;
@@ -3754,19 +4009,161 @@ function steerTo(npc, F, pt, maxV, rev=false){
 function forkTo(npc, F, y){ const fy = F.fk.translation().y; npc.input.vorkOp = fy < y - .025; npc.input.vorkNeer = fy > y + .025; return Math.abs(fy - y) < .04; }
 // hoe ver is het eerste obstakel recht voor je (andere heftruck of persoon)?
 // rijden "op rails": de heftruck volgt de route precies (snelheid en draaien direct gestuurd, geen glijden of uitzwaaien)
+// ---------- veilig sturen: de echte omtrek (achterkant tot en met de vorkpunten) mag nergens tegenaan ----------
+// rechthoek: midden, richting (ux,uz) van de lange as en halve maten
+const rectOf = (cx, cz, ang, hx, hz, tag) => ({cx, cz, ux:Math.cos(ang), uz:-Math.sin(ang), hx, hz, tag});
+function liftRect(F, x, z, yaw, m = .04){
+  const S = F.model.s, rear = -1.95*S - .05, front = forkReach(F) + .62, mid = (front + rear)/2, c = Math.cos(yaw), s = -Math.sin(yaw);
+  return {cx:x + c*mid, cz:z + s*mid, ux:c, uz:s, hx:(front - rear)/2 + m, hz:.62*S + .03 + m};
+}
+// hoe diep overlappen twee gedraaide rechthoeken (0 = ze raken elkaar niet)
+function rectDepth(A, B){
+  let depth = Infinity;
+  for (const [ax, az] of [[A.ux, A.uz], [-A.uz, A.ux], [B.ux, B.uz], [-B.uz, B.ux]]){
+    const pr = R => R.hx*Math.abs(R.ux*ax + R.uz*az) + R.hz*Math.abs(R.ux*az - R.uz*ax);
+    const o = pr(A) + pr(B) - Math.abs((B.cx - A.cx)*ax + (B.cz - A.cz)*az);
+    if (o <= 0) return 0; if (o < depth) depth = o;
+  }
+  return depth;
+}
+// overlap langs de twee assen van de heftruck zelf (lengte, breedte): 'dieper' is als één van beide groeit
+// (de kleinste overlap alleen is misleidend: achteruit tegen een paal op de hoek blijft die gelijk)
+function axisOvl(A, B){
+  const r = [];
+  for (const [ax, az] of [[A.ux, A.uz], [-A.uz, A.ux]]){ const pr = R => R.hx*Math.abs(R.ux*ax + R.uz*az) + R.hz*Math.abs(R.ux*az - R.uz*ax); r.push(pr(A) + pr(B) - Math.abs((B.cx - A.cx)*ax + (B.cz - A.cz)*az)); }
+  return r;
+}
+const inRRect = (R, x, z, m = 0) => { const dx = x - R.cx, dz = z - R.cz; return Math.abs(dx*R.ux + dz*R.uz) < R.hx + m && Math.abs(dz*R.ux - dx*R.uz) < R.hz + m; };
+const truckRect = (T, m = .05) => { const p = T.pose, c = truckWorld(T, p.L/2, 0, 0); return rectOf(c.x, c.z, p.yaw, p.L/2 + m, T.tt.w/2 + m, 'truck'); };
+// alles waar de heftruck niet tegenaan mag (een paar keer per seconde bijgewerkt)
+function npcObst(npc, F){
+  if (npc.obs && Math.abs(elapsed - npc.obs.t) < .25) return npc.obs.list;
+  const t = F.ch.translation(), list = [], near = (x, z, r) => Math.hypot(x - t.x, z - t.z) < 9 + r, own = npc.task && npc.task.P;
+  for (const o of OBST) if (near(o.x, o.z, Math.max(o.hx, o.hz))) list.push(rectOf(o.x, o.z, o.rot || 0, o.hx, o.hz, 'wall'));
+  for (const b of BAYS){ const r = bayRect(b), cx = (r.x0 + r.x1)/2, cz = (r.z0 + r.z1)/2; if (near(cx, cz, 2)) list.push(rectOf(cx, cz, 0, (r.x1 - r.x0)/2 + .05, (r.z1 - r.z0)/2 + .05, 'rack')); }
+  if (OWNED.some(p => p.id === 'p00')) list.push(rectOf((OFFICE.x0 + OFFICE.x1)/2, (OFFICE.z0 + OFFICE.z1)/2, 0, (OFFICE.x1 - OFFICE.x0)/2 + .05, (OFFICE.z1 - OFFICE.z0)/2 + .05, 'office'));
+  for (const T of trucks) if (T.pose && T.tt){ const R = truckRect(T); if (!near(R.cx, R.cz, R.hx)) continue;
+    if (rearBed(T) && npc.task && npc.task.T === T && ['goDrop', 'inDrop', 'lower', 'backOff'].includes(npc.task.phase)){ const tt = T.tt, y = T.pose.yaw; for (const sd of [-1, 1]){ const c = truckWorld(T, tt.len/2, 0, sd*(tt.w/2 - .05)); list.push(rectOf(c.x, c.z, y, tt.len/2, .1, 'truck')); }
+      const f = truckWorld(T, (tt.len - .25 + T.pose.L)/2, 0, 0); list.push(rectOf(f.x, f.z, y, (T.pose.L - tt.len + .25)/2, tt.w/2, 'truck')); continue; }
+    list.push(R); }
+  for (const P of pallets){ if (P === own || P.onFork !== null) continue; const q = P.body.translation(); if (q.y > .5 || !near(q.x, q.z, 1)) continue; const r = P.body.rotation(); list.push(rectOf(q.x, q.z, 2*Math.atan2(r.y, r.w), .6, .5, 'pallet')); }
+  // andere heftrucks (niet die van collega's: daar rijden medewerkers door heen) en mensen
+  for (const G of forklifts){ if (G === F || !G.ch || staffById(G.driver)) continue; const g = G.ch.translation(); if (!near(g.x, g.z, 3)) continue; const R = liftRect(G, g.x, g.z, chassisInfo(G).yaw, .05); R.tag = 'lift'; list.push(R); }
+  for (const P of players){ if (P.drive !== null || P.truck || !near(P.walk.x, P.walk.z, 0)) continue; list.push(rectOf(P.walk.x, P.walk.z, 0, .4, .4, 'person')); }
+  npc.obs = {t:elapsed, list};
+  return list;
+}
+// mag deze beweging (snelheid v, draaien w) de komende ~0,6 s? Zo niet: de beste veilige andere beweging
+// hoe ver kan hij hier op de plek draaien (die kant op) zonder ergens tegenaan te komen?
+// waar staat de heftruck na s seconden met snelheid v en draaien w? (hij draait om zijn zwaartepunt, ~0,6 m achter de oorsprong)
+const comOff = (F, ci) => { const c = F.ch.worldCom ? F.ch.worldCom() : ci.t; return (c.x - ci.t.x)*ci.fwd.x + (c.z - ci.t.z)*ci.fwd.z; };
+function predictPose(ci, d, v, w, s){
+  const my = ci.yaw + w*s/2, ny = ci.yaw + w*s, cx = ci.t.x + Math.cos(ci.yaw)*d + Math.cos(my)*v*s, cz = ci.t.z - Math.sin(ci.yaw)*d - Math.sin(my)*v*s;
+  return {x:cx - Math.cos(ny)*d, z:cz + Math.sin(ny)*d, yaw:ny};
+}
+function freeSweep(npc, F, ci, sgn, max){
+  const d0 = comOff(F, ci), obs = npcObst(npc, F), dep = yaw => { const p = predictPose(ci, d0, 0, yaw - ci.yaw, 1), R = liftRect(F, p.x, p.z, yaw); let d = 0; for (const o of obs){ const k = rectDepth(R, o); if (k > d) d = k; } return d; };
+  const lim = Math.max(.03, dep(ci.yaw) - .004); let a = 0;
+  while (a < max && dep(ci.yaw + sgn*Math.min(a + .3, max)) <= lim) a = Math.min(a + .3, max);
+  return a;
+}
+function safeCtx(npc, F, ci){
+  const obs = npcObst(npc, F), T = npc.task;
+  // het doel zelf (rek, vrachtwagen) mag je recht van voren in rijden
+  let tp = null, tu = null;
+  if (T && T.u && (T.phase === 'goPick' || T.phase === 'inPick' || T.phase === 'goDrop' || T.phase === 'inDrop')){ tp = T.phase.endsWith('Pick') ? T.P.body.translation() : T.dest; tu = T.u; }
+  const exempt = (x, z, yaw) => tp && Math.abs(wrapA(Math.atan2(-tu.z, tu.x) - yaw)) < .35 && Math.abs((x - tp.x)*tu.z - (z - tp.z)*tu.x) < .5;
+  const depths = (x, z, yaw) => { const R = liftRect(F, x, z, yaw), al = exempt(x, z, yaw); return obs.map(o => al && inRRect(o, tp.x, tp.z, .5) ? 0 : rectDepth(R, o)); };
+  const depth = (x, z, yaw) => { const ds = depths(x, z, yaw); let d = 0; ds.forEach((k, i) => { if (k > d){ d = k; depth.who = obs[i].tag; depth.wo = obs[i].cx.toFixed(1) + ',' + obs[i].cz.toFixed(1) + '/' + obs[i].hx.toFixed(1) + 'x' + obs[i].hz.toFixed(1); } }); return d; };
+  const D0 = depths(ci.t.x, ci.t.z, ci.yaw), d0 = Math.max(0, ...D0), dc = comOff(F, ci);
+  const R0 = liftRect(F, ci.t.x, ci.t.z, ci.yaw), A0 = D0.map((d, i) => d > 0 ? axisOvl(R0, obs[i]) : null);
+  // per obstakel: nergens dieper in dan nu (en vooruit alleen als je ervan weg gaat). Al tegen iets aan? achteruit mag als het niet erger wordt
+  // (anders zit hij vast langs een lange muur), maar nooit een ánder obstakel in
+  const ok = (vv, ww) => { const rev = vv < -.01;
+    for (const s of [.08, .16, .3, .65]){ const p = predictPose(ci, dc, vv, ww, s), ds = depths(p.x, p.z, p.yaw);
+      let R = null;
+      for (let i = 0; i < ds.length; i++){ if (ds[i] > Math.max(.03, rev ? D0[i] + .001 : D0[i] - .004)) return false;
+        if (A0[i] && ds[i] > .03){ R = R || liftRect(F, p.x, p.z, p.yaw); const a = axisOvl(R, obs[i]); if (a[0] > A0[i][0] + .004 || a[1] > A0[i][1] + .004) return false; } } }
+    return true; };
+  return {ok, depth, d0};
+}
+function safeCmd(npc, F, ci, v, w){
+  const T = npc.task, {ok, depth} = safeCtx(npc, F, ci);
+  if (!(npc.revHold > 0) && ok(v, w)) return [v, w, 0];
+  const sw = Math.sign(w) || 1, fv = Math.max(Math.abs(v), .5);
+  const cands = [[v, w], [v*.5, w], [0, w], [v, w*.5], [v, 0], [v*.5, 0], [0, sw*1.1], [fv*.4, sw*1.1], [fv*.4, -sw*.6], [0, -sw*1.1], [-.5, 0], [-.5, -sw*.8], [-.5, sw*.8], [-.9, 0]];
+  const cost = ([vv, ww]) => Math.abs(vv - v) + .5*Math.abs(ww - w) + (vv < -.01 && v > -.01 ? (npc.revHold > 0 ? -.6 : .8) : 0) + (ww*w < 0 ? .5 : 0);
+  cands.sort((a, b) => cost(a) - cost(b));
+  // stilstaan is geen uitweg (anders 'rijdt' hij eeuwig met snelheid 0 en merkt niemand dat hij vast staat)
+  for (const c of cands) if ((Math.abs(c[0]) > .01 || Math.abs(c[1]) > .01) && ok(c[0], c[1])){ if (c[0] < -.01 && v > -.01 && !(npc.revHold > 0)) npc.revHold = .7; return [c[0], c[1], 1]; }
+  depth(ci.t.x + ci.fwd.x*v*.5, ci.t.z + ci.fwd.z*v*.5, ci.yaw + w*.5); npc.blockWho = depth.who + '@' + Math.round(ci.t.x) + ',' + Math.round(ci.t.z) + ':' + (T ? T.phase : 'park') + (depth.wo ? ' obst' + depth.wo : '');
+  return [0, 0, 2];
+}
 function railDrive(npc, F, target, speed, h){
   const ci = chassisInfo(F), lv = F.ch.linvel();
-  const err = wrapA(Math.atan2(-(target.z - ci.t.z), target.x - ci.t.x) - ci.yaw);
-  const v0 = (lv.x*ci.fwd.x + lv.z*ci.fwd.z), want = speed*clamp(1 - Math.abs(err)/1.6, .2, 1);
-  const v = v0 + clamp(want - v0, -4*h, 3*h);
-  F.ch.setLinvel({x:ci.fwd.x*v, y:Math.min(lv.y, .5), z:ci.fwd.z*v}, true);
-  F.ch.setAngvel({x:0, y:clamp(err*2.8, -1.3, 1.3)*Math.min(1, .7 + Math.abs(v)), z:0}, true);
-  npc.input = Object.assign({auto:1, links:err > .08, rechts:err < -.08}, {vorkOp:npc.input.vorkOp, vorkNeer:npc.input.vorkNeer});
+  let err = wrapA(Math.atan2(-(target.z - ci.t.z), target.x - ci.t.x) - ci.yaw);
+  // doel (bijna) recht achter je: kies één draairichting en hou die vast (anders wisselt hij steeds tussen links en rechts om)
+  if (Math.abs(err) > 2.0){ if (!npc.turnSign) npc.turnSign = Math.sign(err) || 1; err = npc.turnSign*Math.abs(err); } else if (Math.abs(err) < 1.3) npc.turnSign = 0;
+  // vertrekpunt = wat hij vorige stap zelf opdroeg (een tik van de physics mag niet doorwerken in de volgende opdracht)
+  const vm = lv.x*ci.fwd.x + lv.z*ci.fwd.z, v0 = F._cmd && elapsed - F._cmd[3] < .05 ? F._cmd[0] + clamp(vm - F._cmd[0], -.3, .3) : vm, want = speed*clamp(1 - Math.abs(err)/1.6, .2, 1);
+  let v = v0 + clamp(want - v0, -4*h, 3*h), w = clamp(err*2.8, -1.3, 1.3)*Math.min(1, .7 + Math.abs(v));
+  if (npc.revHold > 0) npc.revHold -= h;
+  // doel achter je: keren. Ruimte genoeg? gewoon op de plek draaien (de vrije kant op). Te krap (neus tegen de muur, laadpaal ernaast)?
+  // dan steek-keren zoals een echte chauffeur: draaien en afwisselend een stukje vooruit en achteruit tot hij om is
+  const dist = Math.hypot(target.x - ci.t.x, target.z - ci.t.z);
+  let done = false;
+  if (npc.safeNav && !npc.kturn && Math.abs(err) > 1.75 && dist > .5){
+    const sg = Math.sign(err) || 1, a = Math.abs(err), fa = freeSweep(npc, F, ci, sg, a), fb = freeSweep(npc, F, ci, -sg, 2*Math.PI - a);
+    if (fa < a && fb < 2*Math.PI - a) npc.kturn = {sgn:(fb - (2*Math.PI - a)) > (fa - a) ? -sg : sg, dir:1, t:0};
+    else if (fa < a){ npc.turnSign = -sg; err = -sg*a; w = clamp(err*2.8, -1.3, 1.3)*Math.min(1, .7 + Math.abs(v)); }
+  }
+  // moet hij draaien maar lukt dat al een tijdje niet (achterkant zou tegen een vrachtwagen of rek zwaaien)? Dan ook steek-keren:
+  // eerst een stukje recht terug (of vooruit) tot er ruimte is om te draaien
+  const canK = !npc.task || npc.task.phase === 'goPick' || npc.task.phase === 'goDrop';
+  if (npc.safeNav && canK && !npc.kturn && Math.abs(err) > .45 && dist > 1.0){
+    const tp = npc.turnPg;
+    if (!tp || Math.abs(err) < tp.e - .08) npc.turnPg = {e:Math.abs(err), t:0};
+    else if ((tp.t += h) > 2.2 && !personBlock(npc)){ npc.turnPg = null; npc.kturn = {sgn:Math.sign(err) || 1, dir:-1, t:0, ex:Math.min(1.0, Math.abs(err)*.4)}; }
+  } else npc.turnPg = null;
+  if (npc.kturn){
+    const K = npc.kturn; K.t += h;
+    const e2 = wrapA(Math.atan2(-(target.z - ci.t.z), target.x - ci.t.x) - ci.yaw);
+    if (Math.abs(e2) < (K.ex || 1.0) || K.t > 20 || dist < .5){ npc.kturn = null; npc.turnSign = 0; npc.turnPg = null; }
+    else {
+      const {ok} = safeCtx(npc, F, ci), sw = K.sgn*.9;
+      const cands = [[K.dir*.35, sw], [0, sw], [-K.dir*.35, sw], [K.dir*.4, 0], [-K.dir*.4, 0]];
+      const c = cands.find(c => ok(c[0], c[1]));
+      if (c){ if (c[0]*K.dir < -.01) K.dir = -K.dir; v = c[0]; w = c[1]; npc.blockedT = 0; done = true; err = K.sgn*Math.abs(e2); }
+    }
+  }
+  let tag = done ? 'K' : 'raw';
+  if (npc.safeNav && !done){ const r = safeCmd(npc, F, ci, v, w); v = r[0]; w = r[1]; tag = 'S' + r[2]; npc.blockedT = r[2] === 2 ? (npc.blockedT || 0) + h : 0; }
+  railSet(F, ci, v, w, tag);
+  npc.input = Object.assign({auto:1, links:err > .08, rechts:err < -.08, toeter:personBlock(npc) && (npc.blockedT % 4) > .6 && (npc.blockedT % 4) < 1.1}, {vorkOp:npc.input.vorkOp, vorkNeer:npc.input.vorkNeer});
   return {err, dist:Math.hypot(target.x - ci.t.x, target.z - ci.t.z)};
 }
+// snelheid zetten zó dat de heftruck om zijn eigen oorsprong draait (precies zoals de veiligheidscheck voorspelt);
+// anders draait Rapier om het zwaartepunt (~0,6 m naar achteren) en schuift de neus/achterkant opzij tegen een paal of rek
+function railSet(F, ci, v, w, tag){
+  F._cmd = [v, w, tag || '', elapsed];
+  // star lichaam dat om zijn zwaartepunt C draait (geen zijwaartse snelheid op de wielen: anders kantelt hij om),
+  // vel(p) = fwd*v + w x (p - C); de veiligheidscheck voorspelt precies deze beweging (predictPose)
+  const C = F.ch.worldCom ? F.ch.worldCom() : ci.t, vel = p => ({x:ci.fwd.x*v + w*(p.z - C.z), z:ci.fwd.z*v - w*(p.x - C.x)});
+  // rechtop houden: helt hij meer dan een paar graden over (stoot, drempel), dan zachtjes terug
+  const up = ci.up, tilt = Math.hypot(up.x, up.z), k = tilt > .06 ? 3*(tilt - .06)/tilt : 0;
+  // nooit omhoog klimmen (tegen een staander of pallet aan): hoger dan normaal = alleen nog zakken
+  { const lv = F.ch.linvel(), up0 = ci.t.y > F.G.Y0 + .1 ? 0 : .3; F.ch.setLinvel({x:ci.fwd.x*v, y:Math.min(lv.y, up0), z:ci.fwd.z*v}, true); F.ch.setAngvel({x:-up.z*k, y:w, z:up.x*k}, true); }
+  // mast, vorkbord en vork bewegen mee als één geheel (anders trekt het chassis de mast via de scharnieren scheef);
+  // de hoogte en het kantelen blijven van de motoren
+  const zx = -ci.fwd.z, zz = ci.fwd.x;   // kantel-as van de mast (zijwaarts): alleen die draaiing blijft over, geen rollen
+  for (const b of [F.mast, F.car, F.fk]){ if (!b) continue; const bv = b.linvel(), av = b.angvel(), a = vel(b.worldCom ? b.worldCom() : b.translation()), tl = av.x*zx + av.z*zz; b.setLinvel({x:a.x, y:bv.y, z:a.z}, true); b.setAngvel({x:zx*tl - up.z*k, y:w, z:zz*tl + up.x*k}, true); }
+}
+const personBlock = npc => npc.blockedT > 0 && /^person/.test(npc.blockWho || '');
+// achteruit: ook dan niet tegen iets aan (anders raakt hij met zijn achterkant de muur of een pallet)
 function railBack(npc, F, speed){
   const ci = chassisInfo(F), lv = F.ch.linvel();
-  F.ch.setLinvel({x:-ci.fwd.x*speed, y:Math.min(lv.y, .5), z:-ci.fwd.z*speed}, true); F.ch.setAngvel({x:0, y:0, z:0}, true);
+  const r = safeCmd(npc, F, ci, -speed, 0), v = r[0], w = r[1]; npc.blockedT = r[2] === 2 ? (npc.blockedT || 0) + 1/60 : 0;
+  railSet(F, ci, v, w, 'B' + r[2]);
   npc.input = Object.assign({auto:1}, {vorkOp:npc.input.vorkOp, vorkNeer:npc.input.vorkNeer});
 }
 // staat er een muur of rek vlak voor de heftruck (binnen ~1,8 m)?
@@ -3789,11 +4186,11 @@ function lookPoint(path, pi, pos, Ld){
   for (let k = pi; k < path.length; k++){ const b = path[k], d = Math.hypot(b.x - a.x, b.z - a.z); if (d >= left) return {x:a.x + (b.x - a.x)*left/d, z:a.z + (b.z - a.z)*left/d}; left -= d; a = b; }
   return path[path.length - 1];
 }
-function obstacleAhead(F, rev){
+function obstacleAhead(F, rev, skipStaff){
   const ci = chassisInfo(F), dir = rev ? -1 : 1, fx = ci.fwd.x*dir, fz = ci.fwd.z*dir;
   const check = (x, z, r) => { const dx = x - ci.t.x, dz = z - ci.t.z, along = dx*fx + dz*fz, lat = Math.abs(dx*fz - dz*fx); return along > .5 && along < 3.6 + r && lat < 1.0 + r; };
   for (const P of players) if (P.drive === null && check(P.walk.x, P.walk.z, .3)) return true;
-  for (const G of forklifts) if (G !== F && G.ch){ const t = G.ch.translation(); if (check(t.x, t.z, .8)) return true; }
+  for (const G of forklifts) if (G !== F && G.ch && !(skipStaff && G.driver !== null && staffById(G.driver))){ const t = G.ch.translation(); if (check(t.x, t.z, .8)) return true; }
   return false;
 }
 function openDoorsNear(F){ const t = F.ch.translation(); for (const d of docks) if (d.target < .5 && Math.hypot(d.cx - t.x, d.cz - t.z) < 7) toggleDoor(d); }
@@ -3805,16 +4202,54 @@ function blockerOn(F, goal, ignore){
   return best;
 }
 // ---------- geen werk of lege accu: terug naar de eigen parkeerplek (daar laadt hij op) ----------
+// waar en hoe hij parkeert: recht het vak in rijden (zoals bij een rek), vanaf de kant waar ruimte is.
+// O = eindpositie, d = rijrichting bij het inrijden, B = startpunt van de rechte inloop
+function parkPose(F, s){
+  const u = {x:Math.cos(s.yaw), z:-Math.sin(s.yaw)}, mx = (s.x0 + s.x1)/2, mz = (s.z0 + s.z1)/2;
+  const opts = [{O:{x:s.x, z:s.z}, d:u}, {O:{x:2*mx - s.x, z:2*mz - s.z}, d:{x:-u.x, z:-u.z}}];
+  const S = F.model.s, rear = 1.95*S + .3, half = .62*S + .15;
+  for (const o of opts){
+    o.B = {x:o.O.x - o.d.x*2.4, z:o.O.z - o.d.z*2.4};
+    const pts = [[0, 0], [-rear, 0], [0, half], [0, -half], [-rear, half], [-rear, -half]].map(([a, l]) => ({x:o.B.x + o.d.x*a - o.d.z*l, z:o.B.z + o.d.z*a + o.d.x*l}));
+    const inO = inHall(o.O.x, o.O.z);   // niet 'vrij' achter een muur: aan dezelfde kant blijven als het vak
+    if (pts.every(q => inHall(q.x, q.z) === inO && spotFree(q.x, q.z))) return o;
+  }
+  return opts[0];
+}
 function parkStep(npc, F, h){
   const s = spotById(F.home) || SPOTS[0]; if (!s){ npc.input = {rem:true}; return; }
-  const c = F.ch.translation(), d = Math.hypot(c.x - s.x, c.z - s.z);
-  if (d < .9){ npc.input = {rem:true}; npc.park = null; npc.status = npc.charging ? `charging at its parking spot (${Math.round(F.battery)}%)` : 'parked — waiting for work'; return; }
-  if (!npc.park || npc.park.t > 4 || !npc.park.path){ const p = RCN.ok ? [] : navFindPath(buildNav(null, F), c, s); npc.park = {path:p ? [...p, {x:s.x, z:s.z}] : null, pi:0, t:0, backT:0}; }
-  npc.park.t += h;
+  const pp = npc.pp && npc.pp.s === s.id && npc.pp.at > elapsed - 20 ? npc.pp : (npc.pp = Object.assign(parkPose(F, s), {s:s.id, at:elapsed}));
+  const c = F.ch.translation(), dO = Math.hypot(c.x - pp.O.x, c.z - pp.O.z), dS = Math.hypot(c.x - s.x, c.z - s.z);
+  // (eenmaal geparkeerd blijft hij geparkeerd zolang hij nog op het vak staat: geen geflikker tussen 'parked' en 'driving back')
+  if (dO < .45 || dS < .45 || (npc.parked && Math.min(dO, dS) < 1.2)){ npc.parked = true; npc.input = {rem:true}; npc.park = null; npc.status = npc.charging ? `charging at its parking spot (${Math.round(F.battery)}%)` : 'parked — waiting for work'; return; }
+  npc.parked = false;
   npc.status = npc.charging ? 'battery low — driving to its parking spot' : 'no work — driving back to its parking spot';
-  if (npc.park.backT > 0){ npc.park.backT -= h; railBack(npc, F, .8); return; }
-  const save = npc.task; npc.task = npc.park; const r = followPath(npc, F, h, Math.min(F.model.vmax*.6, 2.4)); npc.task = save;
-  if (r === 'fail') npc.park.t = 99;
+  if (!npc.park || (!npc.park.ph && npc.park.t > 4) || (!npc.park.ph && !npc.park.path)){
+    const st = stagePoint(F, pp.B, pp.d), p = RCN.ok ? [...doorLegs(F, c, st || pp.B), ...(st ? [st] : [])] : navFindPath(buildNav(null, F), c, pp.B);
+    npc.park = {path:p ? [...p, pp.B] : null, pi:0, t:0, backT:npc.park ? npc.park.backT : 0}; npc.rcGoal = null; }
+  const K = npc.park; K.t += h;
+  if (K.backT > 0){ K.backT -= h; railBack(npc, F, .8); return; }
+  if (K.ph === 'in'){
+    // laatste stuk: eerst recht voor het vak, dan langzaam recht naar binnen
+    const ci = chassisInfo(F), pr = (ci.t.x - pp.O.x)*pp.d.x + (ci.t.z - pp.O.z)*pp.d.z;
+    if (!K.al){ const e = wrapA(Math.atan2(-pp.d.z, pp.d.x) - ci.yaw); if (Math.abs(e) > .1 && K.t < 6){ npc.safeNav = true; railDrive(npc, F, {x:ci.t.x + pp.d.x*3, z:ci.t.z + pp.d.z*3}, 0, h); npc.safeNav = false; return; } K.al = 1; K.t = 0; K.best = pr; }
+    if (pr > -.12){ npc.parked = true; npc.input = {rem:true}; npc.park = null; return; }
+    if (pr > K.best + .05){ K.best = pr; K.t = 0; }
+    if (K.t > 5){ npc.park = {backT:1.2, t:0}; npc.pp = null; return; }   // komt niet verder: terug en opnieuw
+    npc.safeNav = true; railDrive(npc, F, {x:pp.O.x + pp.d.x*(pr + 1.5), z:pp.O.z + pp.d.z*(pr + 1.5)}, clamp(-pr*.6, .3, .9), h); npc.safeNav = false;
+    return;
+  }
+  const save = npc.task; npc.task = K; const r = followPath(npc, F, h, Math.min(F.model.vmax*.6, 2.4)); npc.task = save;
+  if (r === 'done'){ K.ph = 'in'; K.t = 0; K.al = 0; }
+  else if (r === 'fail') K.t = 99;
+}
+// net geparkeerd en er is werk: eerst recht achteruit het vak uit (zoals hij erin kwam), dan pas draaien
+function unparkStart(npc, F){
+  const pp = npc.pp; npc.unpark = null;
+  if (!npc.parked || !pp) return;
+  const ci = chassisInfo(F), dO = Math.hypot(ci.t.x - pp.O.x, ci.t.z - pp.O.z);
+  if (dO < 1.2 && ci.fwd.x*pp.d.x + ci.fwd.z*pp.d.z > .9) npc.unpark = {O:pp.O, d:pp.d, L:2.2, t:0};
+  npc.parked = false;
 }
 // pallets die bijna goed in een rekvak staan worden netjes recht in het vak gezet (dan kun je ze altijd weer optillen)
 let settleT = 0;
@@ -3851,11 +4286,32 @@ function staffUpright(h){
 // ---------- de medewerker zelf ----------
 function startTask(npc, task){
   npc.task = Object.assign(task, {phase:'goPick', path:null, pi:0, stuckT:0, tries:0, t:0});
-  npc.status = task.label;
+  npc.status = task.label; npc.kturn = null; npc.turnPg = null;
 }
-function endTask(npc, msg){ npc.task = null; npc.input = {}; npc.status = msg || 'looking for work'; }
-function planPath(npc, F, goal, ignore){
-  if (RCN.ok){ npc.task.path = [goal]; npc.task.pi = 0; npc.rcGoal = null; return true; }
+// draagt hij de pallet van zijn klus nog op de vork?
+function carrying(npc){ const T = npc.task, F = npc.F; if (!T || !T.P || !F || !F.fk || !pallets.includes(T.P) || T.P.tipped || !['lift','backOut','goDrop','inDrop'].includes(T.phase)) return false;
+  if (T.P.onFork === F.id) return true; const fc = forkCenter(F), q = T.P.body.translation(); return Math.hypot(fc.x - q.x, fc.z - q.z) < 1.2; }
+function endTask(npc, msg){
+  const T = npc.task;
+  // klus lukt niet terwijl er nog een pallet op de vork staat: eerst netjes ergens in de loods neerzetten (nooit midden op de rijbaan laten zakken)
+  if (T && carrying(npc)){
+    const fs = !T.aside && freeFloorSpot(npc.F.ch.translation(), npc.F);
+    if (fs){ T.aside = 1; T.dest = fs; T.phase = 'goDrop'; T.path = null; T.tries = 0; T.retry = 0; T.t = 0; T.wd = null; T.wdn = 0; T.stuckT = 0; T.backT = 0; T.label = `putting a ${T.P.prod.icon} ${T.P.prod.name} pallet aside`; npc.status = T.label; return false; }
+    T.P.onFork = null; resetPallet(T.P);
+  }
+  npc.task = null; npc.input = {}; npc.kturn = null; npc.turnPg = null; npc.unpark = null; npc.status = msg || 'looking for work'; return true;
+}
+// een paar meter vóór het startpunt een tussenpunt in dezelfde richting: zo komt hij er al recht voor aan (niet op de plek draaien vlak bij het rek)
+function stagePoint(F, B, u){
+  if (!u) return null;
+  const rear = 1.95*F.model.s + .35, half = .62*F.model.s + .2;
+  const inB = inHall(B.x, B.z), ok = (x, z) => inHall(x, z) === inB && spotFree(x, z);   // nooit 'vrij' aan de andere kant van een muur
+  const free = k => { const x = B.x - u.x*k, z = B.z - u.z*k; return ok(x, z) && ok(x + u.z*half, z - u.x*half) && ok(x - u.z*half, z + u.x*half); };
+  let e = 0; while (e < 2.25 && free(e + .25 + rear)) e += .25;
+  return e >= 1 ? {x:B.x - u.x*e, z:B.z - u.z*e, stage:1} : null;
+}
+function planPath(npc, F, goal, ignore, u){
+  if (RCN.ok){ const st = stagePoint(F, goal, u); npc.task.path = [...doorLegs(F, F.ch.translation(), st || goal), ...(st ? [st] : []), goal]; npc.task.pi = 0; npc.rcGoal = null; return true; }
   const g = buildNav(ignore, F);
   const p = navFindPath(g, F.ch.translation(), goal);
   npc.task.path = p ? [...p, goal] : null; npc.task.pi = 0;
@@ -3889,20 +4345,22 @@ function followPath(npc, F, h, maxV){
   const lp = lookPoint(T.path, T.pi, t, 1.2 + v*.45), ci = chassisInfo(F);
   const turn = Math.abs(wrapA(Math.atan2(-(lp.z - t.z), lp.x - t.x) - ci.yaw));
   const lim = maxV*clamp(dl/4, .25, 1)*clamp(1.3 - turn/2.2, .5, 1)*(ah.d < 6 ? clamp((ah.d - 2.3)/3.5, .25, 1) : 1);
-  npc.dbg = 'lim' + lim.toFixed(2) + ' ah' + (ah.d === Infinity ? '-' : ah.d.toFixed(1)) + ' turn' + turn.toFixed(2) + ' dl' + dl.toFixed(1) + ' wall' + (wallAhead(F) ? 1 : 0) + ' who' + (ah.who ? (ah.who.walk ? 'P' : 'F') : '');
   railDrive(npc, F, lp, wallAhead(F) ? Math.min(lim, .6) : lim, h);
   return 'go';
 }
 // botsgroepen: medewerkers rijden niet tegen elkaar vast; zit er een echt vast, dan rijdt hij even als "spook" door heftrucks heen
 // een gedragen pallet botst niet met zijn eigen heftruck (anders duwt hij de heftruck weg)
 function pinGroups(P, F){
-  const g = F ? ((0xFFFF << 16) | (0xFFFF & ~(1 << (F.slot + 1)) & ~0x4000)) : 0xFFFFFFFF;
+  // ook niet met de heftrucks van andere medewerkers (die rijden al door elkaar heen; anders duwt de pallet ze weg)
+  let npcBits = 0; if (F) for (const G of forklifts) if (G.driver !== null && staffById(G.driver)) npcBits |= 1 << (G.slot + 1);
+  const g = F ? ((0xFFFF << 16) | (0xFFFF & ~(1 << (F.slot + 1)) & ~0x4000 & ~npcBits)) : 0xFFFFFFFF;
   for (const b of [P.body, ...P.boxes.filter(x => !x.fallen).map(x => x.body)]) for (let i = 0; i < b.numColliders(); i++) b.collider(i).setCollisionGroups(g);
   P.pinnedTo = F ? F.id : null;
 }
 function setLiftGroups(F, mode){
   if (!F.ch || F.gMode === mode) return; F.gMode = mode;
-  const bit = 1 << (F.slot + 1), NPCB = 0x4000, mem = bit | (mode === 'normal' ? 0 : NPCB);
+  // medewerkers: alleen lid van de NPC-groep (met het eigen bit erbij botsten ze toch nog met elkaar)
+  const bit = 1 << (F.slot + 1), NPCB = 0x4000, mem = mode === 'normal' ? bit : NPCB;
   let filt = 0xFFFF & ~bit; if (mode === 'npc') filt &= ~NPCB; if (mode === 'ghost') filt = 0x0001;
   const groups = (mem << 16) | filt;
   for (const b of [F.ch, F.mast, F.car, F.fk]) if (b) for (let i = 0; i < b.numColliders(); i++) b.collider(i).setCollisionGroups(groups);
@@ -3910,7 +4368,12 @@ function setLiftGroups(F, mode){
 function staffStep(h){
   staffSync();
   if (staff.length){ if (!RCN.key) RCN.ok = true; try { rcStep(h); } catch(e){ console.warn('nav', e); RCN.ok = false; } }
-  for (const F of forklifts){ const n = F.driver !== null ? staffById(F.driver) : null; if (n && n.ghostT > 0) n.ghostT -= h; setLiftGroups(F, n ? (n.ghostT > 0 ? 'ghost' : 'npc') : 'normal'); }
+  for (const F of forklifts){ const n = F.driver !== null ? staffById(F.driver) : null; if (n && n.ghostT > 0) n.ghostT -= h;
+    let mode = n ? (n.ghostT > 0 ? 'ghost' : 'npc') : 'normal';
+    // overgenomen/losgelaten terwijl hij nog in een andere heftruck staat: pas hard botsen als ze los van elkaar zijn (anders duwen ze elkaar om)
+    if (mode === 'normal' && F.ch && F.gMode && F.gMode !== 'normal'){ const a = chassisInfo(F), A = liftRect(F, a.t.x, a.t.z, a.yaw, 0);
+      for (const G of forklifts) if (G !== F && G.ch){ const b = chassisInfo(G); if (Math.hypot(b.t.x - a.t.x, b.t.z - a.t.z) < 7 && rectDepth(A, liftRect(G, b.t.x, b.t.z, b.yaw, 0)) > 0){ mode = F.gMode; break; } } }
+    setLiftGroups(F, mode); }
   if (!staff.length) return;
   // loon
   spend(staff.length*STAFF_WAGE*h/60);
@@ -3936,19 +4399,25 @@ function staffStep(h){
       F.driver = npc.id; npc.F = F; npc.input = {}; npc.task = null;
     }
     const F = npc.F;
+    // omgevallen (of zwaar scheef blijven hangen)? heftruck terug naar zijn plek en opnieuw beginnen
+    { const up = chassisInfo(F).up.y; npc.tipT = up < .7 ? (npc.tipT || 0) + h : 0;
+      if (F.tipped || npc.tipT > 1.5){ npc.tipT = 0; if (npc.task && npc.task.P && carrying(npc)){ npc.task.P.onFork = null; resetPallet(npc.task.P); } npc.task = null; npc.parked = false; npc.park = null; resetForklift(F); endTask(npc, 'forklift tipped over — towed back to its spot'); continue; } }
     // accu bijna leeg: eerst opladen op de eigen parkeerplek
     if (F.battery < 22 && !npc.charging && (!npc.task || npc.task.phase === 'goPick')){ if (npc.task && npc.task.P) npc.task.P.onFork = null; npc.task = null; npc.charging = true; }
     if (npc.charging && F.battery > 92) npc.charging = false;
     if (!npc.task){
-      npc.idleT -= h; forkTo(npc, F, .05);
-      if (npc.idleT <= 0){ npc.idleT = 1.2; const t = npc.charging ? null : findTask(npc); if (t){ npc.park = null; startTask(npc, t); continue; } }
-      parkStep(npc, F, h);
+      npc.idleT -= h; forkTo(npc, F, npc.parked ? .05 : .14);
+      if (npc.idleT <= 0){ npc.idleT = 1.2; const t = npc.charging ? null : findTask(npc); if (t){ npc.park = null; unparkStart(npc, F); startTask(npc, t); if (npc.note) npc.status = t.label + ' · ⚠ ' + npc.note; continue; } }
+      parkStep(npc, F, h); if (npc.note && !npc.charging) npc.status += ' · ⚠ ' + npc.note;
       continue;
     }
     const T = npc.task, P = T.P; T.t += h;
-    { const c = F.ch.translation(); T.wd = T.wd || {t:0, x:c.x, z:c.z};
-      T.wd.t += h; if (T.wd.t > 7){ const moved = Math.hypot(c.x - T.wd.x, c.z - T.wd.z); T.wd = {t:0, x:c.x, z:c.z};
-        if (moved < .3 && !['lift','lower','inPick','inDrop'].includes(T.phase)){ T.wdn = (T.wdn || 0) + 1; npc.ghostT = 4; if (T.wdn >= 5 || F.tipped){ resetForklift(F); endTask(npc, 'got stuck — starting over'); continue; } T.backT = 1.2 + .3*T.wdn; T.path = null; npc.status = 'getting unstuck — trying another way'; } } }
+    if (npc.unpark){ const U = npc.unpark, c = F.ch.translation(), pr = (c.x - U.O.x)*U.d.x + (c.z - U.O.z)*U.d.z; U.t += h;
+      if (pr > -U.L && U.t < 6 && !(npc.blockedT > 1.2) && !carrying(npc)){ railBack(npc, F, .9); continue; }
+      npc.unpark = null; T.path = null; npc.blockedT = 0; }
+    { const c = F.ch.translation(); if (!T.wd || T.wd.ph !== T.phase){ T.wd = {t:0, x:c.x, z:c.z, ph:T.phase}; if (/^getting unstuck/.test(npc.status) && !(T.backT > 0)) npc.status = T.label; }
+      if (!personBlock(npc)) T.wd.t += h; if (T.wd.t > 7){ const moved = Math.hypot(c.x - T.wd.x, c.z - T.wd.z); T.wd = {t:0, x:c.x, z:c.z, ph:T.phase};
+        if (moved < .3 && !['lift','lower','inPick','inDrop'].includes(T.phase)){ if (stuckEscalate(npc, F, T, P, T.uPick || T.u) !== 'back') continue; } } }
     if (P && P.tipped && P.onFork === null){ endTask(npc, 'a pallet fell over — setting it upright'); continue; }
     // een gedragen pallet zit vast op de vorken (glijdt er nooit af tijdens het rijden)
     if (P && ['lift','backOut','goDrop','inDrop'].includes(T.phase)){
@@ -3961,26 +4430,32 @@ function staffStep(h){
     const maxV = Math.min(F.model.vmax*.85, 3.4);
     if (T.phase === 'goPick' || T.phase === 'goDrop'){
       const target = T.phase === 'goPick' ? P.body.translation() : T.dest;
-      const u = T.phase === 'goPick' ? (T.uPick || (T.uPick = pickDir(F, P))) : (T.dest.u || (T.dest.u = dropDir(F, T.dest)));
+      const u = T.phase === 'goPick' ? (T.uPick || (T.uPick = pickDir(F, P, T.badU))) : (T.dest.u || (T.dest.u = dropDir(F, T.dest)));
       const ap = approachFor(F, target, u);
-      if (!T.path){ if (!planPath(npc, F, ap.B, [P])){ T.tries++;
+      if (!T.path){ if (!planPath(npc, F, ap.B, [P], u)){ T.tries++;
           if (T.tries > 2){
             // geen route: welke losse pallet versperrt de weg? eerst je eigen lading aan de kant, dan die pallet opruimen
             const blk = blockerOn(F, ap.B, P);
             if (blk){ npc.blocker = blk;
-              if (T.phase === 'goDrop' && P.onFork === F.id){ const fs = freeFloorSpot(F.ch.translation()); if (fs){ T.dest = fs; T.tries = 0; T.path = null; npc.status = 'putting its load aside — a pallet blocks the way'; continue; } }
+              if (T.phase === 'goDrop' && P.onFork === F.id){ const fs = freeFloorSpot(F.ch.translation(), F); if (fs){ T.dest = fs; T.tries = 0; T.path = null; npc.status = 'putting its load aside — a pallet blocks the way'; continue; } }
               endTask(npc, 'a pallet blocks the way — clearing it'); continue; }
             if (T.tries > 3){ endTask(npc, 'could not reach a pallet'); continue; }
           }
           T.path = null; npc.input = {rem:true}; continue; } T.ap = ap; T.u = u; }
       const fy = T.phase === 'goPick' ? target.y + .03 : (T.dest.y + .2);
-      forkTo(npc, F, T.phase === 'goPick' ? Math.max(.05, Math.min(fy, .3)) : Math.max(.25, Math.min(fy, .4)));
+      // rijden met de vork een eind boven de vloer (pas vlak voor de pallet zakken: anders schuren de punten over de grond en gaat hij over de kop)
+      forkTo(npc, F, T.phase === 'goPick' ? Math.max(.16, Math.min(fy, .3)) : Math.max(.25, Math.min(fy, .4)));
       const r = followPath(npc, F, h, maxV);
+      // komt hij al lang niet dichter bij het insteekpunt (bv. heen en weer schuiven voor een te krappe plek)? dan een andere kant of opnieuw aanrijden
+      { const c = F.ch.translation(), dB = Math.hypot(c.x - ap.B.x, c.z - ap.B.z) + Math.hypot(c.x - ap.O.x, c.z - ap.O.z)*.3;
+        if (!T.pg || T.pg.ph !== T.phase || T.pg.B !== ap.B.x + ',' + ap.B.z || dB < T.pg.d - .5){ T.pg = {d:dB, t:0, ph:T.phase, B:ap.B.x + ',' + ap.B.z}; } else if (!personBlock(npc)) T.pg.t += h;
+        if (T.pg.t > (dB < 4 ? 14 : 30)){ if (stuckEscalate(npc, F, T, P, u) !== 'back') continue; } }
       // vast? even achteruit en opnieuw plannen
       const v = Math.abs(F.net.speed);
-      T.stuckT = (r === 'go' && v < .08) ? T.stuckT + h : 0;
+      T.stuckT = (r === 'go' && v < .08 && !personBlock(npc)) ? T.stuckT + h : 0;
+      if (personBlock(npc)) npc.status = (T.label || npc.status).split(' · ')[0] + ' · waiting — someone is in the way 📯';
       if (T.stuckT > 3){ T.stuckT = 0; T.tries++; T.backT = 1.2; T.path = null; }
-      if (T.backT > 0){ T.backT -= h; railBack(npc, F, .8); continue; }
+      if (T.backT > 0){ T.backT -= h; railBack(npc, F, .8); if (T.backT <= 0 && /^getting unstuck/.test(npc.status)) npc.status = T.label; continue; }
       if (r === 'done'){ T.phase = T.phase === 'goPick' ? 'inPick' : 'inDrop'; T.path = null; T.inT = 0; T.ready = 0; T.aligned = 0; }
       else if (r === 'replan'){ /* volgende stap plant een nieuwe (kortste) route vanaf hier */ }
       else if (r === 'fail'){ T.path = null; T.tries++; if (T.tries > 4) endTask(npc, 'could not find a route'); }
@@ -3990,25 +4465,30 @@ function staffStep(h){
     if (T.phase === 'inPick' || T.phase === 'inDrop'){
       // rechte inloop: vork op hoogte, langzaam naar binnen
       const target = T.phase === 'inPick' ? P.body.translation() : T.dest;
-      const ap = approachFor(F, target, T.u);
+      const ap = approachFor(F, target, T.u); T.backMax = clamp(ap.k - .25, 1.3, 2.6);
       const fy = T.phase === 'inPick' ? target.y + .035 : T.dest.y + .15;
       const ready = forkTo(npc, F, fy) || T.ready; if (ready && !T.ready) T.ready = 1;
-      if (!ready){ npc.input.vooruit = false; npc.input.achteruit = false; npc.input.rem = true; continue; }
+      if (!ready){ npc.input.vooruit = false; npc.input.achteruit = false; npc.input.rem = true;
+        if ((T.rdT = (T.rdT || 0) + h) > 5){ T.rdT = 0; npc.input.vorkOp = npc.input.vorkNeer = false;
+          if ((T.retry || 0) >= 3){ if (T.phase === 'inPick'){ avoid(npc, 'p' + P.id); endTask(npc, `can't get the forks under that ${P.prod.icon} pallet — doing something else`); } else { avoid(npc, slotKey(T.dest)); T.dest = pickSlot(npc, F, F.ch.translation()) || freeFloorSpot(F.ch.translation(), F); if (!T.dest){ P.onFork = null; resetPallet(P); endTask(npc, 'no room to put the pallet down'); } else { T.phase = 'goDrop'; T.retry = 0; T.backT = 1.4; T.path = null; } } continue; }
+          T.retry = (T.retry || 0) + 1; T.phase = T.phase === 'inPick' ? 'goPick' : 'goDrop'; T.backT = 1.4; T.path = null; }
+        continue; }
+      T.rdT = 0;
       const c0 = chassisInfo(F), rx = c0.t.x - ap.O.x, rz = c0.t.z - ap.O.z, proj = rx*T.u.x + rz*T.u.z;
       // eerst recht voor het vak gaan staan (op de plek draaien), dan pas naar binnen
-      if (!T.aligned){ const eU = wrapA(Math.atan2(-T.u.z, T.u.x) - c0.yaw); if (Math.abs(eU) > .12){ railDrive(npc, F, {x:c0.t.x + T.u.x*3, z:c0.t.z + T.u.z*3}, 0, h); continue; } T.aligned = 1; }
-      const aim = {x:ap.O.x + T.u.x*(proj + 2.2), z:ap.O.z + T.u.z*(proj + 2.2)};
+      if (!T.aligned){ const eU = wrapA(Math.atan2(-T.u.z, T.u.x) - c0.yaw); if (Math.abs(eU) > .12){ npc.safeNav = true; railDrive(npc, F, {x:c0.t.x + T.u.x*3, z:c0.t.z + T.u.z*3}, 0, h); npc.safeNav = false; continue; } T.aligned = 1; }
+      const aim = {x:ap.O.x + T.u.x*(proj + 1.5), z:ap.O.z + T.u.z*(proj + 1.5)};
       const fc = forkCenter(F), d = Math.hypot(fc.x - target.x, fc.z - target.z);
       railDrive(npc, F, aim, clamp(d*.5, .35, 1.1), h);
       const ci = chassisInfo(F), along = (fc.x - target.x)*T.u.x + (fc.z - target.z)*T.u.z, lat = Math.abs((fc.x - target.x)*T.u.z - (fc.z - target.z)*T.u.x);
       T.inT = (T.inT || 0) + h;
       // naast de pallet of het vak? terug en opnieuw recht aanrijden
-      if (along > -.7 && lat > .28 && (T.retry || 0) < 3){ T.retry = (T.retry || 0) + 1; T.phase = T.phase === 'inPick' ? 'goPick' : 'goDrop'; T.backT = 1.4; T.path = null; continue; }
+      if (along > (T.phase === 'inPick' ? -1.3 : -.9) && lat > (T.phase === 'inPick' ? .2 : palletUse0(T.dest) ? .17 : .28) && (T.retry || 0) < 3){ T.retry = (T.retry || 0) + 1; T.phase = T.phase === 'inPick' ? 'goPick' : 'goDrop'; T.backT = 1.4; T.path = null; continue; }
       // vork raakt de pallet (of duwt hem al weg): meteen netjes recht op de vork zetten
-      if (T.phase === 'inPick'){ const q = P.body.translation(); T.p0 = T.p0 || {x:q.x, z:q.z}; if ((d < 1.3 && along > -.75) || Math.hypot(q.x - T.p0.x, q.z - T.p0.z) > .12){ placePalletAt(P, fc.x, fc.z, ci.yaw, F.fk.translation().y - .077); P.onFork = F.id; if (!P.strapped) doStrap(P); T.phase = 'lift'; T.liftTo = F.fk.translation().y + .18; T.inT = 0; continue; } }
-      if (d < .45 || along > -.05 || T.inT > 12){
+      if (T.phase === 'inPick'){ const q = P.body.translation(); T.p0 = T.p0 || {x:q.x, z:q.z}; if ((d < 1.3 && along > -.75) || Math.hypot(q.x - T.p0.x, q.z - T.p0.z) > .12){ T.pk0 = pose0(P); placePalletAt(P, fc.x, fc.z, ci.yaw, F.fk.translation().y - .077); P.onFork = F.id; if (!P.strapped) doStrap(P); T.phase = 'lift'; T.liftTo = F.fk.translation().y + .18; T.inT = 0; continue; } }
+      if (d < .45 && (T.phase === 'inPick' || along > -.3) || along > (T.phase === 'inDrop' && T.dest.u && palletUse0(T.dest) ? -.22 : -.05) || T.inT > 12){
         if (T.phase === 'inPick'){
-          if (d < .8){ placePalletAt(P, fc.x, fc.z, ci.yaw, F.fk.translation().y - .077); P.onFork = F.id; if (!P.strapped) doStrap(P); }
+          if (d < .8){ T.pk0 = pose0(P); placePalletAt(P, fc.x, fc.z, ci.yaw, F.fk.translation().y - .077); P.onFork = F.id; if (!P.strapped) doStrap(P); }
           T.phase = 'lift'; T.liftTo = F.fk.translation().y + .18; T.inT = 0;
         } else {
           placePalletAt(P, T.dest.x, T.dest.z, T.dest.yaw, Math.max(T.dest.y, F.fk.translation().y - .077)); P.onFork = null;
@@ -4018,8 +4498,13 @@ function staffStep(h){
       continue;
     }
     if (T.phase === 'lift' || T.phase === 'backOut'){ if (P && !P.strapped){ const fc0 = forkCenter(F), q0 = P.body.translation(); if (P.onFork === F.id || Math.hypot(fc0.x - q0.x, fc0.z - q0.z) < 1.1) doStrap(P); } }
-    if (T.phase === 'lift'){ npc.input = {rem:true}; if (forkTo(npc, F, T.liftTo)){ T.phase = 'backOut'; T.backD = 0; T.from = F.ch.translation(); } continue; }
-    if (T.phase === 'lower'){ npc.input = {rem:true}; if (pallets.includes(P)){ const q = P.body.translation(); if (Math.hypot(q.x - T.dest.x, q.z - T.dest.z) > .03) placePalletAt(P, T.dest.x, T.dest.z, T.dest.yaw, Math.max(T.dest.y, q.y)); } if (T.lowTo === undefined) T.lowTo = Math.max(.03, T.dest.y + .05); if (forkTo(npc, F, T.lowTo) || (T.inT += h) > 1.5){ T.phase = 'backOff'; T.from = F.ch.translation(); T.stuckT = 0; } continue; }
+    if (T.phase === 'lift' && (T.inT = (T.inT || 0) + h) > 4){
+      if (T.pk0 && P.onFork === F.id){ P.onFork = null; placePalletAt(P, T.pk0.x, T.pk0.z, T.pk0.yaw, T.pk0.y); }
+      T.retry = (T.retry || 0) + 1; T.inT = 0; T.p0 = null; npc.input = {rem:true};
+      if (T.retry > 3){ avoid(npc, 'p' + P.id); endTask(npc, `can't lift that ${P.prod.icon} pallet — doing something else`); continue; }
+      T.phase = 'goPick'; T.backT = 1.4; T.path = null; npc.status = T.label + ' · forks stuck — trying again'; continue; }
+    if (T.phase === 'lift'){ npc.input = {rem:true}; if (forkTo(npc, F, T.liftTo)){ T.phase = 'backOut'; T.backD = 0; T.waitB = 0; T.from = F.ch.translation(); } continue; }
+    if (T.phase === 'lower'){ npc.input = {rem:true}; if (pallets.includes(P)){ const q = P.body.translation(); if (Math.hypot(q.x - T.dest.x, q.z - T.dest.z) > .03) placePalletAt(P, T.dest.x, T.dest.z, T.dest.yaw, Math.max(T.dest.y, q.y)); } if (T.lowTo === undefined) T.lowTo = Math.max(.03, T.dest.y + .05); if (forkTo(npc, F, T.lowTo) || (T.inT += h) > 1.5){ T.phase = 'backOff'; T.waitB = 0; T.from = F.ch.translation(); T.stuckT = 0; if (T.T && T.T.dock && T.T.dock.pit && T.u){ const dr = T.T.dock.door, f = T.from, tx = dr.x - T.u.x*(forkReach(F) + 1.6), tz = dr.z - T.u.z*(forkReach(F) + 1.6); T.backMax = Math.max(2.6, (f.x - tx)*T.u.x + (f.z - tz)*T.u.z); } } continue; }
     if (T.phase === 'backOut' || T.phase === 'backOff'){
       const t = F.ch.translation(), dd = Math.hypot(t.x - T.from.x, t.z - T.from.z);
       // pallet blijft staan waar hij neergezet is (de vork mag hem niet meeslepen)
@@ -4029,8 +4514,9 @@ function staffStep(h){
       // klem? vork een stukje omhoog en opnieuw
       T.stuckT = Math.abs(F.net.speed) < .05 ? (T.stuckT || 0) + h : 0;
       if (T.stuckT > 1.5){ T.stuckT = 0; if (T.phase === 'backOff') T.lowTo = (T.lowTo || 0) + .04; else T.liftTo += .04; }
-      if (obstacleAhead(F, true)) npc.input = {rem:true};
-      if (dd > 2.6){
+      // iets achter hem: even wachten. Een collega die blijft staan (die wacht misschien juist op hem) negeert hij na 3 s: medewerkers rijden langs elkaar
+      if (obstacleAhead(F, true, T.waitB > 3)){ T.waitB = (T.waitB || 0) + h; npc.input = {rem:true}; }
+      if (dd > (T.backMax || 2.6) || (npc.blockedT > .8 && dd > 1.3)){
         if (T.phase === 'backOut'){ T.phase = 'goDrop'; T.path = null; T.tries = 0; }
         else { if (pallets.includes(P) && T.dest){ placePalletAt(P, T.dest.x, T.dest.z, T.dest.yaw, T.dest.y); P.onFork = null; P.npcPlaced = true; } endTask(npc, 'looking for work'); notify(null, 'sfx', 'pickup'); }
       }
@@ -4038,14 +4524,31 @@ function staffStep(h){
     }
   }
 }
-function pickDir(F, P){
+// ligt dit doel in een rekvak? (daar zit achterin een stootrand)
+// vastgelopen (geen voortgang): eerst terug en opnieuw; blijft het mislukken, dan een andere plek of een andere klus; uiteindelijk opnieuw beginnen
+function stuckEscalate(npc, F, T, P, u){
+  T.wdn = (T.wdn || 0) + 1; T.pg = null; npc.ghostT = 3;
+  if (T.wdn >= 5 || F.tipped){ if (carrying(npc)){ P.onFork = null; resetPallet(P); } npc.task = null; resetForklift(F); endTask(npc, 'got stuck — starting over'); return 'end'; }
+  if (T.phase === 'goPick' && u && !palletUse(P).slot && !palletUse(P).truck && T.wdn < 3){ (T.badU = T.badU || []).push(u); T.uPick = null; }
+  else if (T.wdn >= 2 && T.phase === 'goPick' && P.onFork === null){ avoid(npc, 'p' + P.id); endTask(npc, `can't reach that ${P.prod.icon} pallet — doing something else`); return 'end'; }
+  else if (T.wdn >= 2 && T.phase === 'goDrop' && T.kind !== 'load'){
+    avoid(npc, slotKey(T.dest)); const nd = pickSlot(npc, F, F.ch.translation()) || freeFloorSpot(F.ch.translation(), F);
+    if (nd){ T.dest = nd; T.wdn = Math.min(T.wdn, 1); T.path = null; T.backT = 1.2; T.retry = 0; npc.status = T.label + ' · that spot is too tight — using another one'; return 'repick'; } }
+  T.backT = 1.2 + .3*T.wdn; T.path = null; npc.status = 'getting unstuck — trying another way'; return 'back';
+}
+const pose0 = P => { const t = P.body.translation(), q = P.body.rotation(); return {x:t.x, y:t.y, z:t.z, yaw:Math.atan2(2*(q.w*q.y + q.x*q.z), 1 - 2*(q.y*q.y + q.z*q.z))}; };
+const palletUse0 = d => SLOTS.some(s => Math.abs(d.x - s.x) < .3 && Math.abs(d.z - s.z) < .3 && Math.abs(d.y - s.y - .004) < .2);
+function pickDir(F, P, bad0){
   const use = palletUse(P), t = P.body.translation();
   if (use.truck) return truckDir(use.truck);
   if (use.slot) return slotDir(use.slot);
   // vloer: de pallet-as die het best past bij waar je vandaan komt
   const r = P.body.rotation(), yaw = 2*Math.atan2(r.y, r.w), c = F.ch.translation(), toP = {x:t.x - c.x, z:t.z - c.z}, l = Math.hypot(toP.x, toP.z) || 1;
-  let best = null, bd = -9; for (const a of [0, Math.PI/2, Math.PI, -Math.PI/2]){ const u = {x:Math.cos(yaw + a), z:-Math.sin(yaw + a)}, dot = (u.x*toP.x + u.z*toP.z)/l; if (dot > bd){ bd = dot; best = u; } }
-  return best;
+  // alleen een kant waar hij ook recht op af kan rijden (niet tussen twee pallets in); kanten die al mislukten als laatste
+  const us = [0, Math.PI/2, Math.PI, -Math.PI/2].map(a => ({x:Math.cos(yaw + a), z:-Math.sin(yaw + a)}));
+  const bad = u => (bad0 || []).some(b => b.x*u.x + b.z*u.z > .9), sc = u => (u.x*toP.x + u.z*toP.z)/l - (bad(u) ? 3 : 0);
+  us.sort((a, b) => sc(b) - sc(a));
+  return us.find(u => !bad(u) && runIn(F, t, u) >= 0) || us[0];
 }
 function dropDir(F, dest){ const c = F.ch.translation(), dx = dest.x - c.x, dz = dest.z - c.z, l = Math.hypot(dx, dz) || 1; return Math.abs(dx) > Math.abs(dz) ? {x:Math.sign(dx), z:0} : {x:0, z:Math.sign(dz)}; }
 // ---------- aannemen en ontslaan ----------
@@ -4086,8 +4589,11 @@ function rcGeometry(){
   };
   quad(RC_BOUNDS.x0, RC_BOUNDS.z0, RC_BOUNDS.x1, RC_BOUNDS.z1, 0);
   const inB = (x, z, m) => x > RC_BOUNDS.x0 - m && x < RC_BOUNDS.x1 + m && z > RC_BOUNDS.z0 - m && z < RC_BOUNDS.z1 + m;
-  for (const o of OBST) if (inB(o.x, o.z, 3)) boxR(o.x, o.z, o.hx, o.hz, o.rot || 0, 2.4);
-  for (const b of BAYS){ const r = bayRect(b); boxR((r.x0 + r.x1)/2, (r.z0 + r.z1)/2, (r.x1 - r.x0)/2, (r.z1 - r.z0)/2, 0, 2.4); }
+  // hekken en palen buiten de loods: ruim omheen (lange heftrucks zwaaien met hun neus om de hoek)
+  for (const o of OBST) if (inB(o.x, o.z, 3)){ const m = o.hall ? 0 : .8; boxR(o.x, o.z, o.hx + m, o.hz + m, o.rot || 0, 2.4); }
+  for (const b of BAYS){ const r = bayRect(b); boxR((r.x0 + r.x1)/2, (r.z0 + r.z1)/2, (r.x1 - r.x0)/2 + .2, (r.z1 - r.z0)/2 + .2, 0, 2.4); }
+  // het kantoor (lange heftrucks zwaaien er anders met hun achterkant of vork tegenaan)
+  if (OWNED.some(p => p.id === 'p00')) boxR((OFFICE.x0 + OFFICE.x1)/2, (OFFICE.z0 + OFFICE.z1)/2, (OFFICE.x1 - OFFICE.x0)/2 + .3, (OFFICE.z1 - OFFICE.z0)/2 + .3, 0, 2.4);
   for (const st of stations()) if (st.pit){ const a = vadd(st.door, st.dir, .3), e = vadd(st.door, st.dir, PIT_LEN); boxR((a.x + e.x)/2, (a.z + e.z)/2, Math.abs(a.x - e.x)/2 + 2, Math.abs(a.z - e.z)/2 + 2, 0, 2.4); }
   return {pos:new Float32Array(pos), idx:new Uint32Array(idx)};
 }
@@ -4113,15 +4619,44 @@ const rcV = (x, z) => ({x, y:0, z});
 // losse pallets op de vloer en geparkeerde vrachtwagens als obstakels (een paar keer per seconde bijgewerkt)
 function rcObstacles(){
   const want = new Map(), busy = new Set(staff.filter(n => n.task && n.task.P).map(n => n.task.P));
-  for (const T of trucks) if (T.pose && (T.state === 'parked' || (T.state === 'manual' && Math.abs(T.v || 0) < .2))){ const p = T.pose, c = truckWorld(T, p.L/2, 0, 0); if (inSite(c.x, c.z)) want.set('t' + T.id + ':' + Math.round(c.x*2) + ',' + Math.round(c.z*2), {x:c.x, z:c.z, hx:p.L/2 + .2, hz:T.tt.w/2 + .1, ang:p.yaw}); }
+  for (const T of trucks) if (T.pose && (T.state === 'parked' || (T.state === 'manual' && Math.abs(T.v || 0) < .2))){ const p = T.pose, c = truckWorld(T, p.L/2, 0, 0); if (inSite(c.x, c.z)) want.set('t' + T.id + ':' + Math.round(c.x*2) + ',' + Math.round(c.z*2), {x:c.x, z:c.z, hx:p.L/2 + .6, hz:T.tt.w/2 + .45, ang:p.yaw}); }
+  RCN.parkedLifts = new Set();
+  for (const F of forklifts){ if (!F.ch || staffById(F.driver)) continue; const lv = F.ch.linvel(); if (Math.hypot(lv.x, lv.z) > .15) continue;
+    const fp = liftFootprint(F); if (!inSite(fp.x, fp.z)) continue;
+    // niet over een medewerker heen leggen (dan zit zijn agent opgesloten)
+    if (staff.some(n => n.F && n.F.ch && Math.hypot(n.F.ch.translation().x - fp.x, n.F.ch.translation().z - fp.z) < fp.hx + 1.2)) continue;
+    RCN.parkedLifts.add(F); want.set('f' + F.id + ':' + Math.round(fp.x*2) + ',' + Math.round(fp.z*2) + ',' + Math.round(fp.ang*8), fp); }
   for (const P of pallets){ if (P.onFork !== null || busy.has(P)) continue; const t = P.body.translation(); if (t.y > .3 || !inSite(t.x, t.z)) continue; want.set('p' + P.id + ':' + Math.round(t.x*4) + ',' + Math.round(t.z*4), {x:t.x, z:t.z, hx:.62, hz:.62, ang:0}); }
   for (const [k, o] of RCN.obst) if (!want.has(k)){ RCN.tileCache.removeObstacle(o); RCN.obst.delete(k); }
   for (const [k, w] of want) if (!RCN.obst.has(k)){ const r = RCN.tileCache.addBoxObstacle({x:w.x, y:.5, z:w.z}, {x:w.hx, y:.6, z:w.hz}, w.ang); if (r.success) RCN.obst.set(k, r.obstacle); }
 }
+// de echte omtrek van een heftruck (van achterkant tot vorkpunten); de Titan is een stuk langer dan de Mini
+function liftFootprint(F){
+  const ci = chassisInfo(F), S = F.model.s, rear = -1.95*S - .1, front = forkReach(F) + .65;
+  const mid = (front + rear)/2;
+  return {x:ci.t.x + ci.fwd.x*mid, z:ci.t.z + ci.fwd.z*mid, hx:(front - rear)/2 + .1, hz:.62*S + .1, ang:ci.yaw};
+}
+// door een roldeur altijd recht naar binnen/buiten rijden (een lange heftruck die de bocht afsnijdt raakt anders het kozijn)
+function doorLegs(F, from, goal){
+  const inA = inHall(from.x, from.z), inB = inHall(goal.x, goal.z); if (inA === inB) return [];
+  let best = null, bd = Infinity;
+  for (const d of docks){
+    const X = d.axis === 'x', n = X ? {x:1, z:0} : {x:0, z:1}, s = inHall(d.cx + n.x*1.5, d.cz + n.z*1.5) ? 1 : -1;
+    const inside = 2.2 + F.model.s*2.0, outside = 1.6 + F.model.s*1.4;
+    const pi = {x:d.cx + n.x*s*inside, z:d.cz + n.z*s*inside}, po = {x:d.cx - n.x*s*outside, z:d.cz - n.z*s*outside};
+    const a = inA ? pi : po, b = inA ? po : pi, L = Math.hypot(a.x - from.x, a.z - from.z) + Math.hypot(goal.x - b.x, goal.z - b.z);
+    if (L < bd){ bd = L; best = [a, b]; }
+  }
+  if (!best) return [];
+  // al halverwege de deur? dan alleen nog het punt aan de overkant
+  const [a, b] = best, L = Math.hypot(b.x - a.x, b.z - a.z), ux = (b.x - a.x)/L, uz = (b.z - a.z)/L, rx = from.x - a.x, rz = from.z - a.z, along = rx*ux + rz*uz, lat = Math.abs(rx*uz - rz*ux);
+  const legs = along > -.5 && along < L && lat < 1.6 ? [b] : best;
+  return legs.map(p => Object.assign(p, {door:1}));
+}
 // andere heftrucks en spelers als "poppen" in de crowd, zodat de medewerkers ze ontwijken
 function rcPuppets(){
   const live = new Set();
-  for (const F of forklifts){ if (!F.ch || staffById(F.driver)) continue; const t = F.ch.translation(), v = F.ch.linvel(), k = 'f' + F.id; live.add(k);
+  for (const F of forklifts){ if (!F.ch || staffById(F.driver) || (RCN.parkedLifts && RCN.parkedLifts.has(F))) continue; const t = F.ch.translation(), v = F.ch.linvel(), k = 'f' + F.id; live.add(k);
     let a = RCN.puppets.get(k); if (!a){ a = RCN.crowd.addAgent(rcV(t.x, t.z), {radius:1.1, height:2, maxAcceleration:20, maxSpeed:6, collisionQueryRange:2, pathOptimizationRange:0, separationWeight:0, updateFlags:0}); RCN.puppets.set(k, a); }
     a.teleport(rcV(t.x, t.z)); a.requestMoveVelocity({x:v.x, y:0, z:v.z}); }
   for (const P of players){ if (P.drive !== null || P.truck) continue; const k = 'p' + P.id; live.add(k);
@@ -4140,17 +4675,34 @@ function rcStep(h){
   RCN.crowd.update(h);
 }
 // een medewerker als agent: rijdt mee met de crowd (route + ontwijken), de heftruck volgt
+// (geen 'separation': die duwde de medewerker meters weg van een stilstaande speler, zodat hij zijn doel nooit haalde)
 function rcAgent(npc, F, maxV){
   const t = F.ch.translation();
-  if (!npc.agent){ npc.agent = RCN.crowd.addAgent(rcV(t.x, t.z), {radius:RC_AGENT_R, height:2, maxAcceleration:3.5, maxSpeed:maxV, collisionQueryRange:5, pathOptimizationRange:12, separationWeight:2, updateFlags:1 | 2 | 4 | 8 | 16, obstacleAvoidanceType:3}); npc.rcGoal = null; }
+  // eerst de obstakels bijwerken (anders staat zijn eigen, net nog geparkeerde heftruck er nog als blok in en duwt de crowd de gids de verkeerde kant op)
+  if (!npc.agent){ rcObstacles(); RCN.tileCache.update(RCN.navMesh); npc.agent = RCN.crowd.addAgent(rcV(t.x, t.z), {radius:RC_AGENT_R, height:2, maxAcceleration:3.5, maxSpeed:maxV, collisionQueryRange:5, pathOptimizationRange:12, separationWeight:0, updateFlags:1 | 2 | 8 | 16, obstacleAvoidanceType:3}); npc.rcGoal = null; }
   return npc.agent;
 }
 function rcRelease(npc){ if (npc.agent && RCN.crowd){ try { RCN.crowd.removeAgent(npc.agent); } catch(e){} } npc.agent = null; npc.rcGoal = null; }
 function rcFollow(npc, F, h, maxV){
   const T = npc.task && npc.task.path ? npc.task : null; if (!T) return 'fail';
-  const goal = T.path[T.path.length - 1], t = F.ch.translation();
+  const t = F.ch.translation();
+  // tussenpunten (de deur) een voor een; het laatste punt is het echte doel
+  while (T.pi < T.path.length - 1 && Math.hypot(T.path[T.pi].x - t.x, T.path[T.pi].z - t.z) < (T.path[T.pi].door ? 1.0 : T.path[T.pi].stage ? .8 : 1.6)){ T.pi++; npc.rcGoal = null; }
+  const goal = T.path[Math.min(T.pi, T.path.length - 1)], last = T.pi >= T.path.length - 1;
   const a = rcAgent(npc, F, maxV);
-  if (Math.hypot(goal.x - t.x, goal.z - t.z) < .7){ a.requestMoveVelocity({x:0, y:0, z:0}); return 'done'; }
+  // het startpunt voor het inrijden precies halen (anders staat hij naast de pallet)
+  if (last && Math.hypot(goal.x - t.x, goal.z - t.z) < (T.P ? .4 : .7)){ a.requestMoveVelocity({x:0, y:0, z:0}); return 'done'; }
+  // laatste rechte stuk (vanaf het aanlooppunt): strak over de lijn naar het vak/de pallet, dan staat hij er meteen recht voor
+  if (last && T.u && T.pi > 0 && T.path[T.pi - 1].stage){
+    const ux = T.u.x, uz = T.u.z, rx = t.x - goal.x, rz = t.z - goal.z, s = rx*ux + rz*uz, lat = rx*uz - rz*ux;
+    if (s > -.15 && Math.abs(lat) < .3){ a.requestMoveVelocity({x:0, y:0, z:0}); return 'done'; }
+    if (s < 0 && s > -3.2 && Math.abs(lat) < 1.4){
+      a.teleport(rcV(t.x, t.z)); npc.rcGoal = null;
+      const la = clamp(.9 + Math.abs(lat), .9, 1.8), aim = {x:goal.x + ux*(s + la), z:goal.z + uz*(s + la)};
+      npc.safeNav = true; railDrive(npc, F, aim, clamp(-s*.45, .35, .9), h); npc.safeNav = false;
+      return 'go';
+    }
+  }
   if (!npc.rcGoal || Math.hypot(npc.rcGoal.x - goal.x, npc.rcGoal.z - goal.z) > .2){
     const cp = RCN.query.findClosestPoint(rcV(goal.x, goal.z)); a.requestMoveTarget(cp.success ? cp.point : rcV(goal.x, goal.z)); npc.rcGoal = {x:goal.x, z:goal.z};
   }
@@ -4158,11 +4710,16 @@ function rcFollow(npc, F, h, maxV){
   let ap = a.position(), lag = Math.hypot(ap.x - t.x, ap.z - t.z);
   if (lag > 4){ a.teleport(rcV(t.x, t.z)); npc.rcGoal = null; ap = a.position(); lag = 0; }
   const ci = chassisInfo(F), toA = Math.atan2(-(ap.z - t.z), ap.x - t.x), headErr = lag > .3 ? Math.abs(wrapA(toA - ci.yaw)) : 0;
-  a.updateParameters({maxSpeed:lag > 1.6 || headErr > .9 ? .15 : clamp(Math.abs(F.net.speed) + 1.4, 1.0, maxV)});
+  // de gids loopt maar kort voor de heftruck uit: zo volgt hij de route strak en snijdt hij geen hoeken af (rekken!)
+  a.updateParameters({maxSpeed:lag > 1.5 || headErr > .7 ? .12 : clamp(Math.abs(F.net.speed) + 1.1, .8, maxV)});
   const av = a.velocity(), sp = Math.hypot(av.x, av.z);
-  const aim = sp > .05 ? {x:ap.x + av.x/sp*1.2, z:ap.z + av.z/sp*1.2} : lag > .4 ? {x:ap.x, z:ap.z} : {x:goal.x, z:goal.z};
-  const dl = Math.hypot(goal.x - t.x, goal.z - t.z);
-  railDrive(npc, F, aim, clamp(Math.max(sp, lag*1.2), .4, maxV)*clamp(dl/3, .3, 1)*(wallAhead(F) ? .6 : 1), h);
+  // de heftruck is zijn gids voorbij gereden (gids achter hem, maar ze willen dezelfde kant op): gids terug bij de heftruck zetten
+  if (headErr > 1.6 && lag < 2.5 && sp > .02 && av.x*ci.fwd.x + av.z*ci.fwd.z > 0){ a.teleport(rcV(t.x, t.z)); npc.rcGoal = null; return 'go'; }
+  const aim = sp > .05 ? {x:ap.x + av.x/sp*.55, z:ap.z + av.z/sp*.55} : lag > .4 ? {x:ap.x, z:ap.z} : {x:goal.x, z:goal.z};
+  const dl = last ? Math.hypot(goal.x - t.x, goal.z - t.z) : 6;
+  npc.safeNav = true;
+  const r = railDrive(npc, F, aim, clamp(Math.max(sp, lag*1.2), .4, maxV)*clamp(dl/3, .3, 1)*(wallAhead(F) ? .6 : 1), h);
+  npc.safeNav = false;
   return 'go';
 }
 // =====================================================================
@@ -4185,7 +4742,9 @@ function physicsStep(h){
     elapsed += h;
     autosaveT -= h; if (autosaveT <= 0){ autosaveT = 20; saveCompany(); }
   }
-  for (const F of forklifts) if (F.ch){ F.vc.updateVehicle(h, undefined, undefined, F.pred); applyRollTorque(F, h); }
+  // wielen 'zien' alleen wat de heftruck zelf ook raakt (anders landt een medewerker die door een collega heen rijdt met zijn wielen óp die collega)
+  // (kantelkracht in de bocht alleen voor zelf rijden: een medewerker op de automaat rijdt al voorzichtig en zou er anders van omgaan)
+  for (const F of forklifts) if (F.ch){ F.vc.updateVehicle(h, undefined, F.ch.collider(0).collisionGroups(), F.pred); if (!F._freeW) applyRollTorque(F, h); else F.aLat = 0; }
   world.step();
   if (live){ gameChecks(h); rackSettle(h); }
   for (const F of forklifts) if (F.ch) updateNet(F);
@@ -4522,7 +5081,8 @@ function syncVisuals(dt){
     d.lamp.emissive.setHex(ok ? 0x20ff40 : 0xff2020); d.lamp.color.setHex(ok ? 0x003300 : 0x330000);
     d.btnMat.emissiveIntensity = d.target > .5 ? 2.2 : .6;
   }
-  for (const P of pallets){ syncMesh(P); for (const b of P.boxes) syncMesh(b); }
+  cargoBudget = 2;
+  for (const P of pallets){ syncMesh(P); cargoStep(P, dt); for (const b of P.boxes) if (b.mesh.visible) syncMesh(b); }
   for (const o of dynObjs) syncMesh(o);
   screenT -= dt; if (screenT <= 0){ screenT = 1; drawScreen(); }
   const tg = ME && state === 'play' && !panelOpen() ? interactTarget(ME) : null;
@@ -4867,6 +5427,7 @@ function setState(s){
     $('newCo').style.display = 'none';
   }
   if (s === 'pause'){
+    $('pTut').textContent = tutOn() ? '🎓 End the tutorial' : '🎓 Start the tutorial'; $('pTut').style.display = NET.mode === 'client' ? 'none' : '';
     $('pauseMp').innerHTML = NET.mode === 'host' ? `Online — the game keeps running.<br>Join code: <b style="color:#ffe14d;font-size:22px;letter-spacing:4px">${NET.code}</b>` : NET.mode === 'client' ? 'Online — the game keeps running.' : '';
     $('pMenu').textContent = NET.mode === 'client' ? '✖ Leave game' : '⌂ Save & main menu';
   }
@@ -4896,14 +5457,15 @@ async function truckMenu(T){
   doPC(o.act, {id:T.id});
 }
 function resume(){ setState('play'); tryLock(); }
-function play(){ setState('play'); tryLock(); if (!company.stats.firstHint){ company.stats.firstHint = 1; toast(`Walk into the office and press ${keyName(SET.keys.gebruik[0])} at the computer to run your company`, '#9dd7ff'); } }
+function play(){ setState('play'); tryLock(); if (tutOn()) tutRender(true); else if (!company.stats.firstHint){ company.stats.firstHint = 1; toast(`Walk into the office and press ${keyName(SET.keys.gebruik[0])} at the computer to run your company`, '#9dd7ff'); } }
 $('bPlay').onclick = play;
 $('bNew').onclick = () => { $('newCo').style.display = ''; $('coName').value = ''; $('coName').focus(); };
 $('bNewGo').onclick = async () => {
   if (!await ask('Start a new company? Your current company will be replaced.', 'Start new')) return;
-  newCompanyNow($('coName').value.trim() || 'Forklift Hero Logistics'); play();
+  newCompanyNow($('coName').value.trim() || 'Forklift Hero Logistics', $('coTut').checked); play();
 };
 $('pRes').onclick = resume;
+$('pTut').onclick = () => { if (tutOn()) tutStop(false); else tutStart(); resume(); };
 $('pMenu').onclick = () => { if (NET.mode === 'client'){ leaveOnline(); return; } saveCompany(); if (NET.mode === 'host') stopHosting(); setState('menu'); };
 $('bOnline').onclick = () => { $('pName').value = playerName; $('onStart').style.display = NET.mode === 'solo' ? '' : 'none'; $('onLobby').style.display = NET.mode === 'solo' ? 'none' : ''; $('onMsg').textContent = ''; setState('online'); showLobby(); };
 $('oBack').onclick = () => setState('menu');
@@ -4912,11 +5474,11 @@ $('oHost').onclick = () => { saveName(); hostGame(); };
 $('oJoin').onclick = () => { saveName(); joinGame($('joinCode').value); };
 $('lStart').onclick = play;
 $('lLeave').onclick = () => leaveOnline();
-function newCompanyNow(name){
+function newCompanyNow(name, tut = true){
   for (const P of pallets.slice()) removePallet(P);
   for (const T of trucks.slice()) removeTruck(T);
   for (const F of forklifts.slice()) removeForklift(F);
-  company = newCompany(name); initMarket(); elapsed = 0;
+  company = newCompany(name, tut); initMarket(); elapsed = 0;
   buildHall(company.plots, company.bays, company.spots); buildGround();
   spawnFleet(); spawnStock();
   if (ME){ ME.drive = null; ME.walk.x = PLAYER_SPAWN.x; ME.walk.z = PLAYER_SPAWN.z; ME.walk.y = 0; teleportBody(ME); if (ME.col) ME.col.setEnabled(true); ME.walk.yaw = ME.walk.face = Math.PI; }
@@ -4936,22 +5498,35 @@ function rebuildHall(){ buildHall(company.plots, company.bays, company.spots); b
 const BAY_PRICE = 450, EXTRA_M12 = 3500, EXTEND_COST = 60, EXTEND_TIME = 120, SEND_BACK = .6;
 const liftPrice = m => m.price || EXTRA_M12;
 function plotBuyable(pl){ return !company.plots.includes(pl.id) && PLOTS.some(o => company.plots.includes(o.id) && adjacentPlots(o, pl)); }
-function somethingIn(r, m=.35){
+function somethingIn(r, m=.35, skip){
   const inR = (x,z) => x > r.x0-m && x < r.x1+m && z > r.z0-m && z < r.z1+m;
-  if (pallets.some(P => { const t = P.body.translation(); return inR(t.x,t.z); })) return true;
+  if (pallets.some(P => { if (skip && skip.has(P)) return false; const t = P.body.translation(); return inR(t.x,t.z); })) return true;
   if (forklifts.some(F => { if (!F.ch) return false; const c = chassisInfo(F); return [0,-.8,-1.6,.8].some(k => inR(c.t.x + c.fwd.x*k, c.t.z + c.fwd.z*k)); })) return true;
   return players.some(P => P.drive === null && inR(P.walk.x, P.walk.z));
 }
 const invOf = () => (company.inv = company.inv || {bays:0, spots:0});
 const palletsOnRack = r => pallets.some(P => { const t = P.body.translation(); return t.x > r.x0-.2 && t.x < r.x1+.2 && t.z > r.z0-.4 && t.z < r.z1+.4 && t.y > .5; });
 const REASON = {outside:'Keep it inside your hall, away from the walls', office:'Keep the office and its door free', door:'Keep the area in front of a door free', rack:'There is a rack in the way', parking:'There is a parking spot in the way'};
-function placeErr(r, ignore){ const why = placeBlocked(r, ignore); if (why) return REASON[why]; if (somethingIn(r, .05)) return 'Clear that spot first (pallet, forklift or person in the way)'; return null; }
+function placeErr(r, ignore, skip){ const why = placeBlocked(r, ignore); if (why) return REASON[why]; if (somethingIn(r, .05, skip)) return 'Clear that spot first (pallet, forklift or person in the way)'; return null; }
 // een parkeerplek opheffen: heftrucks die er stonden krijgen een andere plek
 function releaseSpot(id){
   const users = forklifts.filter(F => F.home === id), others = company.spots.filter(sp => sp.id !== id && !forklifts.some(F => F.home === sp.id));
   if (users.length > others.length) return 'Every forklift needs its own parking spot — place another spot first';
   users.forEach((F, k) => { F.home = others[k].id; });
   return null;
+}
+// wat staat er in dit rek: per pallet het vak (index in de vakken van dit rek), hoogte en draaiing
+function rackLoad(b){
+  const r = bayRect(b), code = bayCode(b), sl = SLOTS.filter(q => q.bay === code), out = [];
+  out.rot0 = b.rot ? 1 : 0; out.face0 = b.face === -1 ? -1 : 1;
+  for (const P of pallets){
+    const t = P.body.translation(); if (!(t.x > r.x0 - .15 && t.x < r.x1 + .15 && t.z > r.z0 - .15 && t.z < r.z1 + .15 && t.y > -.2)) continue;
+    if (trucks.some(T => bedPallets(T).includes(P))) continue;
+    let i = -1, bd = 1e9; sl.forEach((q, k) => { const d = Math.hypot(q.x - t.x, q.z - t.z) + Math.abs(q.y - t.y)*2; if (d < bd){ bd = d; i = k; } });
+    const busy = P.onFork !== null || staff.some(n => n.task && (n.task.P === P || (n.task.dest && sl.some(q => Math.hypot(q.x - n.task.dest.x, q.z - n.task.dest.z) < .3))));
+    const q = P.body.rotation(); out.push({P, i, y:t.y, yaw:2*Math.atan2(q.y, q.w), busy});
+  }
+  return out;
 }
 function pcAction(a, g, pid){
   // ---- rekken ----
@@ -4966,15 +5541,19 @@ function pcAction(a, g, pid){
   }
   if (a === 'bayMove' || a === 'spotMove' || a === 'bayRot' || a === 'spotRot'){
     const isBay = a.startsWith('bay'), list = isBay ? company.bays : company.spots, o = list.find(b => b.id === g.id); if (!o) return null;
-    if (isBay && palletsOnRack(bayRect(o))) return 'Take the pallets out of that rack first';
+    // pallets in het rek verhuizen mee (zelfde vak en hoogte); een pallet die nu op een vork zit niet
+    const carry = isBay ? rackLoad(o) : [];
+    if (carry.some(c => c.busy)) return 'A forklift is working at that rack — wait a moment';
     const n = Object.assign({}, o);
     if (a.endsWith('Move')){ n.x = snapG(+g.x); n.z = snapG(+g.z); }
     else if (g.op === 'rot') n.rot = o.rot ? 0 : 1;
     else n.face = -(o.face || 1);
     const pl = plotOf(n.x, n.z); if (!pl || !company.plots.includes(pl.id)) return 'You do not own that land';
     n.p = pl.id;
-    if (!(a.endsWith('Rot') && g.op !== 'rot')){ const err = placeErr(isBay ? bayRect(n) : spotRect(n), o); if (err) return err; }
-    Object.assign(o, n); rebuildHall(); if (!isBay && NET.mode === 'host') broadcastFleet(); notify(null,'sfx','buy'); return null;
+    if (!(a.endsWith('Rot') && g.op !== 'rot')){ const err = placeErr(isBay ? bayRect(n) : spotRect(n), o, new Set(carry.map(c => c.P))); if (err) return err; }
+    Object.assign(o, n); rebuildHall();
+    if (carry.length){ const ns = SLOTS.filter(q => q.bay === bayCode(o)), dy = (n.rot !== carry.rot0 ? Math.PI/2 : 0) + (n.face !== carry.face0 ? Math.PI : 0);
+      for (const c of carry){ const q = ns[c.i]; if (q) placePalletAt(c.P, q.x, q.z, c.yaw + dy, c.y); } } if (!isBay && NET.mode === 'host') broadcastFleet(); notify(null,'sfx','buy'); return null;
   }
   if (a === 'bayStore' || a === 'baySell' || a === 'spotStore' || a === 'spotDel'){
     const isBay = a.startsWith('bay'), list = isBay ? company.bays : company.spots, i = list.findIndex(b => b.id === g.id); if (i < 0) return null;
@@ -5101,7 +5680,7 @@ const pcForm = {prod:'fruit', n:2, express:false};
 const PCTABS = [['company','🏢 Company'],['market','📈 Market & buying'],['orders','📨 Orders'],['customers','🤝 Customers'],['fleet','🚜 Fleet'],['upgrades','⭐ Upgrades'],['staff','👷 Staff'],['plan','🗺 Warehouse plan']];
 $('pcTabs').innerHTML = PCTABS.map(([k,l]) => `<div class="tab" data-p="${k}">${l}</div>`).join('');
 document.querySelectorAll('#pcTabs .tab').forEach(t => t.onclick = () => { pcTab = t.dataset.p; renderPC(); });
-function openComputer(){ for (const c in keys) keys[c] = false; $('pc').style.display = 'flex'; freeMouse(); renderPC(); sfx('order'); }
+function openComputer(){ company.stats.pc = 1; for (const c in keys) keys[c] = false; $('pc').style.display = 'flex'; freeMouse(); if (tutOn()){ const s = TUT[company.tut.i]; if (s && s.tab) pcTab = s.tab; } renderPC(); sfx('order'); }
 function closePC(noLock){ $('pc').style.display = 'none'; if (state === 'play' && !noLock) tryLock(); }
 $('pcClose').onclick = closePC;
 function spark(h, i, col){
@@ -5130,7 +5709,8 @@ function renderPC(){
       <button class="btn" id="pcReset" style="width:auto;padding:8px 16px">📦 Reset stuck or tipped pallets</button><div class="sub">They are put upright outside, against the warehouse next to the receiving pad. On foot you can also look at one pallet and press ${keyName(SET.keys.palletReset[0])}.</div></div>
       <div class="pcbox"><h3>Team</h3>${players.map(P => `<div style="color:${P.col};font-weight:800">● ${esc(P.name)}${P === ME ? ' (you)' : ''} <span style="color:#8a96a6;font-weight:600">${P.drive !== null ? '— driving' : '— on foot'}</span></div>`).join('')}
       ${NET.mode === 'host' ? `<div class="muted" style="text-align:left">Join code: <b style="color:#ffe14d;font-size:20px;letter-spacing:3px">${NET.code}</b><br>Every new colleague brings ${eur(JOIN_BONUS)} start money.</div>` : NET.mode === 'solo' ? `<div class="muted" style="text-align:left">Play together: main menu → Online. Every new colleague brings ${eur(JOIN_BONUS)} start money.</div>` : ''}
-      <h3 style="margin-top:18px">How it works</h3><div class="muted" style="text-align:left;margin:0">1. Buy racks in the <b>Warehouse plan</b>.<br>2. Buy goods cheap on the <b>Market</b> — a truck delivers them.<br>3. Unload and store them in your racks.<br>4. Accept customer <b>Orders</b> when prices are high and load their truck.<br>Prices move all the time: buy low, store, sell high. ⚡ Rush orders pay extra but are in a hurry.</div></div></div>`;
+      <h3 style="margin-top:18px">How it works</h3><div class="muted" style="text-align:left;margin:0">1. Place racks in the <b>Warehouse plan</b> (a new company gets 2 for free).<br>2. Buy goods cheap on the <b>Market</b> — a truck delivers them.<br>3. Unload and store them in your racks.<br>4. Accept customer <b>Orders</b> when prices are high and load their truck.<br>Prices move all the time: buy low, store, sell high. ⚡ Rush orders pay extra but are in a hurry.<br>📦 Bigger orders get a <b>bulk discount</b> (up to −${Math.round(BULK[0][1]*100)}%). Suppliers need ~2 minutes and charge a waiting fee if their truck stays parked too long.<br>🏁 Load a customer truck quickly — only possible from your own stock — for a <b>+${Math.round(FAST_BONUS*100)}% bonus</b>.</div></div></div>`;
+    h += msBox();
   } else if (pcTab === 'market'){
     pcForm.truck = truckFor(pcForm.n); const tt = TTYPES['mega'], av = availOf(pcForm.prod), inc = incomingCount(), full = inc >= maxIncoming(); pcForm.n = clamp(pcForm.n, 1, Math.max(1, Math.min(tt.slots, av)));
     h += `<div class="steps"><div><b>1</b> Pick a product (cheap = ▼)</div><div><b>2</b> Order it below</div><div><b>3</b> The supplier truck parks on the green RECEIVING pad</div><div><b>4</b> Unload it and store the pallets in your racks</div><div><b>5</b> Sell them later via Orders when the price is high</div></div>`;
@@ -5139,19 +5719,22 @@ function renderPC(){
     h += `<div class="pcbox" style="margin-bottom:12px"><h3>Order ${prodById(pcForm.prod).icon} ${prodById(pcForm.prod).name} from ${prodById(pcForm.prod).supplier}</h3>
       <div class="formrow"><label>Pallets <input type="number" id="fN" min="1" max="${Math.max(1, Math.min(tt.slots, av))}" value="${pcForm.n}" class="num"> <span class="sub">(${av} available)</span></label>
       <span class="sub" style="font-size:13px">🚚 Comes with a <b>${TTYPES[pcForm.truck].name.toLowerCase()}</b> (${eur(TTYPES[pcForm.truck].fee)} delivery) — picked automatically</span>
-      <label class="chk"><input type="checkbox" id="fX" ${pcForm.express?'checked':''}> ⚡ Express (+€150, arrives right away)</label></div>
+      <label class="chk"><input type="checkbox" id="fX" ${pcForm.express?'checked':''}> ⚡ Express (+${eur(expressCost(pcForm.prod, pcForm.n))}, arrives right away instead of in ~2 min)</label></div>
+      <div class="bulk">${[[1,0],[4,BULK[2][1]],[6,BULK[1][1]],[8,BULK[0][1]]].map(([k, d]) => `<span class="${bulkDisc(pcForm.n) === d ? 'on' : ''}" data-bulk="${k}">${k === 1 ? '1–3' : k === 8 ? '8' : `${k}–${k+1}`} pallets<b>${d ? `−${Math.round(d*100)}%` : 'list price'}</b></span>`).join('')}
+        <span class="sub">Per pallet now: <b style="color:#fff">${eur(unitPrice(pcForm.prod, pcForm.n))}</b> + delivery ${eur(TTYPES[pcForm.truck].fee/pcForm.n)} = <b style="color:#9dff7a">${eur(cost/pcForm.n)}</b></span></div>
       <div style="display:flex;align-items:center;gap:14px;margin-top:8px"><div class="big">${eur(cost)}</div><button class="btn primary" id="fGo" style="width:auto;margin:0;padding:10px 26px" ${cost > company.cash || full || av < 1 ? 'disabled' : ''}>🛒 Place order</button><span class="sub" style="color:${full ? '#ff6b6b' : '#8fa0b3'}">Deliveries on the way: ${inc} / ${maxIncoming()}${full ? ' — wait until a truck has arrived' : ''}${av < 1 ? ' · sold out, check back later' : ''}</span></div>
-      <div class="muted" style="text-align:left">Click a product in the list below to order something else. Goods you already own never cost money again — even if they fall.</div></div>`;
+      <div class="muted" style="text-align:left">💡 Buy in bulk when the price is low and keep it in your racks: customers pay a <b>+${Math.round(FAST_BONUS*100)}% fast-load bonus</b> when their truck is loaded quickly — only possible from stock. Click a product below to order something else.</div></div>`;
     h += `<table class="pct"><tr><th>Product</th><th>Buy</th><th>Sell</th><th>Trend (buy / sell)</th><th>Available</th><th>In stock</th></tr>` + PRODUCTS.map(p => { const m = company.market[p.id];
       return `<tr class="${pcForm.prod === p.id ? 'sel' : ''}" data-prod="${p.id}"><td>${p.icon} ${p.name}<div class="sub">${p.supplier}</div></td><td>${eur(buyPrice(p.id))} ${trend(m.h,0)}</td><td style="color:#9dff7a">${eur(sellPrice(p.id))} ${trend(m.h,1)}</td><td>${spark(m.h,0,'#9ed3ff')} ${spark(m.h,1,'#9dff7a')}</td><td style="color:${availOf(p.id) ? '#dfe6ee' : '#ff6b6b'}">${availOf(p.id) || 'sold out'}</td><td>${Math.max(0, st[p.id]||0)}</td></tr>`; }).join('') + `</table>`;
     const inb = company.jobs.filter(j => j.kind === 'in');
     if (inb.length) h += `<div class="pcbox" style="margin-top:12px"><h3>Incoming deliveries</h3>${inb.map(j => `<div>📥 ${j.n}× ${prodById(j.prod).icon} ${prodById(j.prod).name} · ${TTYPES[j.truck].name} · ${j.state === 'truck' ? (trucks.some(T => T.job === j && T.state === 'queue') ? 'waiting at the gate' : 'truck on its way') : j.readyAt > elapsed ? `ready in ${fmtT(j.readyAt - elapsed)}` : 'waiting for a free dock'}</div>`).join('')}</div>`;
   } else if (pcTab === 'orders'){
     h += `<div class="steps"><div><b>1</b> A customer sends an order</div><div><b>2</b> You accept it here</div><div><b>3</b> Their truck parks on the blue SHIPPING pad (load it from the side)</div><div><b>4</b> Drive the pallets onto the truck</div><div><b>5</b> Truck leaves = you get paid 💰</div></div>`;
+    h += `<div class="sub" style="margin-bottom:6px">🏁 Fast-load bonus: load the truck within ${FAST_BASE} s + ${FAST_PER} s per pallet after it parks and you earn <b>+${Math.round(FAST_BONUS*100)}%</b>. Green = you have it in stock.</div>`;
     h += `<label class="chk"><input type="checkbox" id="pcAuto" ${company.autoAccept?'checked':''}> Auto-accept orders when the goods are in stock</label>`;
     if (NET.mode !== 'client') h += `<div class="sub" style="margin-bottom:6px">Next order in about ${fmtT(offerT)} · busier when more players are online (${players.length} now)</div>`;
     h += `<h3>New orders — choose which ones you want</h3>` + (company.offers.length ? company.offers.map(o => { const c = custById(o.cust), tot = o.items.reduce((a,b) => a + b.price*b.n, 0);
-      return `<div class="pcbox offer ${o.rush ? 'rush' : ''}"><div style="display:flex;justify-content:space-between;gap:10px"><div><b>${o.rush ? '⚡ RUSH — ' : ''}${c.name}</b> <span class="sub">· comes with a ${TTYPES[c.truck].name.toLowerCase()}</span><br>${o.items.map(it => `<span style="color:${(st[it.prod]||0) >= it.n ? '#9dff7a' : '#ffcf5a'}">${it.n}× ${prodById(it.prod).icon} ${prodById(it.prod).name} @ ${eur(it.price)}</span>`).join(' · ')}<div class="sub">Expires in ${fmtT(o.expires - elapsed)} · green = you have it in stock</div></div>
+      return `<div class="pcbox offer ${o.rush ? 'rush' : ''}"><div style="display:flex;justify-content:space-between;gap:10px"><div><b>${o.rush ? '⚡ RUSH — ' : ''}${c.name}</b>${o.items.every(it => (st[it.prod]||0) >= it.n) ? ' <span class="sub" style="color:#9dff7a">🏁 in stock</span>' : ''} <span class="sub">· comes with a ${TTYPES[c.truck].name.toLowerCase()}</span><br>${o.items.map(it => `<span style="color:${(st[it.prod]||0) >= it.n ? '#9dff7a' : '#ffcf5a'}">${it.n}× ${prodById(it.prod).icon} ${prodById(it.prod).name} @ ${eur(it.price)}</span>`).join(' · ')}<div class="sub">Expires in ${fmtT(o.expires - elapsed)} · green = you have it in stock</div></div>
         <div style="text-align:right"><div class="big" style="color:#9dff7a">${eur(tot)}</div><button class="btn primary sm" data-acc="${o.id}">Accept</button>${ownVehicles().length ? `<button class="btn sm" data-own="${o.id}" style="background:#8a6d00" ${!freeVehicleFor(o.items.reduce((a,b) => a+b.n, 0)) ? 'disabled' : ''}>🚐 We deliver (+25%)</button>` : ''}<button class="btn sm" data-dec="${o.id}">Decline</button></div></div></div>`; }).join('') : '<div class="muted" style="text-align:left">No new orders right now — they come in every half minute or so. More customers = more orders.</div>');
     const outs = company.jobs.filter(j => j.kind === 'out');
     h += `<h3 style="margin-top:16px">Accepted — load these trucks</h3>` + (outs.length ? outs.map(j => { const T = trucks.find(t => t.job && t.job.id === j.id), left = j.due - elapsed;
@@ -5195,7 +5778,7 @@ function renderPC(){
     h += `<div class="planbar"><span class="sub" style="margin-right:4px">PLACE:</span><button class="btn sm ${PMODE === 'rack' ? 'primary' : ''}" id="pmRack">▦ Rack ${inv.bays ? `(${inv.bays} in storage)` : eur(BAY_PRICE)}</button><button class="btn sm ${PMODE === 'spot' ? 'primary' : ''}" id="pmSpot">⚡P Parking ${inv.spots ? `(${inv.spots} in storage)` : eur(SPOT_PRICE)}</button><button class="btn sm" id="pmRot">↻ Turn 90° (R)</button>${company.plots.includes('p10') && !company.sideDoor ? `<button class="btn sm" id="pmSide" style="background:#8b2a2a">🚛 Loading dock ${eur(SIDE_DOOR_PRICE)}</button>` : ''}<span style="width:14px"></span><button class="btn sm" id="pzIn">＋</button><button class="btn sm" id="pzOut">－</button><button class="btn sm" id="pzFit">⤢ My hall</button><button class="btn sm" id="pzAll">🗺 Site</button></div>
       <div style="text-align:center"><canvas id="plan" width="900" height="560" style="max-width:100%;border-radius:12px;cursor:crosshair"></canvas>
       <div id="planInfo" class="planinfo">Move the mouse over your hall.</div>
-      <div class="muted" style="margin-top:4px">Click an empty spot to place · <b>drag</b> a rack or parking spot to move it · click it again to flip its front · <b>R</b> = turn 90° · right-click = put it in storage or sell it · scroll = zoom, drag the floor = move the map</div></div>`;
+      <div class="muted" style="margin-top:4px">Click an empty spot to place · <b>drag</b> a rack (pallets move along) or parking spot to move it · click it again to flip its front · <b>R</b> = turn 90° · right-click = put it in storage or sell it · scroll = zoom, drag the floor = move the map</div></div>`;
   }
   B.innerHTML = h;
   // knoppen koppelen
@@ -5206,6 +5789,7 @@ function renderPC(){
   on('tr[data-prod]', el => el.onclick = () => { pcForm.prod = el.dataset.prod; renderPC(); });
   if ($('fN')) $('fN').onchange = e => { pcForm.n = +e.target.value || 1; renderPC(); };
   if ($('fX')) $('fX').onchange = e => { pcForm.express = e.target.checked; renderPC(); };
+  on('[data-bulk]', el => el.onclick = () => { pcForm.n = Math.min(+el.dataset.bulk, availOf(pcForm.prod)) || 1; renderPC(); });
   if ($('fGo')) $('fGo').onclick = () => doPC('order', Object.assign({}, pcForm));
   on('[data-acc]', el => el.onclick = () => doPC('accept', {id:+el.dataset.acc}));
   on('[data-ext]', el => el.onclick = () => doPC('truckExtend', {id:+el.dataset.ext}));
@@ -5224,6 +5808,7 @@ function renderPC(){
   on('[data-fire]', el => el.onclick = async () => { if (await ask('Let this person go?', 'Let go')) doPC('fire', {id:+el.dataset.fire}); });
   on('[data-sell]', el => el.onclick = async () => { if (await ask('Sell this forklift? You get half the price back.', 'Sell')) doPC('sellLift', {id:+el.dataset.sell}); });
   if (pcTab === 'plan') setupPlan();
+  tutPC();
 }
 // live verversen zolang de computer open is (niet als je net iets typt)
 function pcTick(dt){
@@ -5471,8 +6056,9 @@ function renderSettings(){
     h += check('steerReturn','Steering returns to straight by itself');
   } else {
     h += `<div class="row"><label>Shadows</label><select data-k="shadows">${['uit','laag','normaal','hoog'].map(s=>`<option value="${s}" ${s===SET.shadows?'selected':''}>${({uit:'off',laag:'low',normaal:'normal',hoog:'high'})[s]}</option>`).join('')}</select></div>`;
-    h += `<div class="row"><label>Resolution (lower = more FPS)</label><select data-k="renderScale">${[['1','100%'],['.85','85%'],['.7','70%'],['.55','55%']].map(([v,t])=>`<option value="${v}" ${v===String(SET.renderScale||'1')?'selected':''}>${t}</option>`).join('')}</select></div>`;
-    h += `<div class="muted" style="text-align:left">Tip for 144 Hz: shadows on <b>low</b> and resolution <b>85%</b> keeps it looking nice and much faster.</div>`;
+    h += `<div class="row"><label>Resolution (lower = more FPS)</label><select data-k="renderScale">${[['auto','Auto (keeps FPS smooth)'],['1','100%'],['.85','85%'],['.7','70%'],['.55','55%']].map(([v,t])=>`<option value="${v}" ${v===String(SET.renderScale||'1')?'selected':''}>${t}</option>`).join('')}</select></div>`;
+    h += `<label class="chk"><input type="checkbox" id="sFps" ${SET.showFps ? 'checked' : ''}> Show FPS</label>`;
+    h += `<div class="muted" style="text-align:left">Tip for 144 Hz: shadows on <b>low</b> and resolution <b>85%</b> keeps it looking nice and much faster.${SOFT_GL ? '<br><b style="color:#ff6b6b">⚠ Your PC is drawing the game without the graphics card (software rendering). Update your graphics driver for a much higher FPS.</b>' : ''}</div>`;
     h += slider('volume','Volume (all)',0,1,.05);
     h += slider('motorVol','Motor sound',0,1,.05);
   }
@@ -5485,6 +6071,7 @@ function renderSettings(){
     if (r.dataset.k === 'tpDist') camDist = SET.tpDist; if (r.dataset.k === 'tpPitch') camPitch = SET.tpPitch*Math.PI/180; saveSet();
   });
   $('setBody').querySelectorAll('input[type=checkbox]').forEach(c => c.onchange = () => { SET[c.dataset.k] = c.checked; saveSet(); if (c.dataset.k === 'devMode'){ applyDev(); if (NET.mode === 'host') sendCompany(); } });
+  if ($('sFps')) $('sFps').onchange = e => { SET.showFps = e.target.checked; saveSet(); };
   $('setBody').querySelectorAll('select').forEach(s => s.onchange = () => { SET[s.dataset.k] = s.value; if (s.dataset.k === 'renderScale') applyRenderScale(); else applyShadows(); saveSet(); });
 }
 // =====================================================================
@@ -5505,11 +6092,31 @@ function dockLine(d){
   if (T.state === 'approach' || T.state === 'reverse') return `🚚 ${d.name}: ${T.label} is coming${T.blocked ? ` <span style="color:#ffcf5a">— waiting, ${T.blocked} is in the way</span>` : ''}`;
   if (T.state === 'leaving') return `✅ ${d.name}: ${T.label} is leaving${T.blocked ? ` <span style="color:#ffcf5a">— waiting, ${T.blocked} is in the way</span>` : ''}`;
   const dk = stationDoor(d), door = dk && dk.target < .5 ? ` <span style="color:#ffcf5a">· door closed (${keyName(SET.keys.deur[0])})</span>` : '';
-  if (j.kind === 'in'){ const c = bedPallets(T).length; return `📥 ${d.name} · ${T.label}: unload ${c} pallet${c===1?'':'s'}${door}`; }
+  if (j.kind === 'in'){ const c = bedPallets(T).length, wt = elapsed - (T.parkedAt ?? elapsed);
+    const fee = !c ? '' : wt > supFree(T) ? ` <span style="color:#ff6b6b">· waiting fee ${eur(SUP_FEE)}/min (${eur(T.waitFee || 0)})</span>` : wt > supFree(T) - 60 ? ` <span style="color:#ffcf5a">· free waiting ${fmtT(supFree(T) - wt)}</span>` : '';
+    return `📥 ${d.name} · ${T.label}: unload ${c} pallet${c===1?'':'s'}${fee}${door}`; }
   const left = (j.due || 0) - elapsed;
   const items = (j.items || []).map(o => { const h2 = (j.have && j.have[o.prod]) || 0, pr = prodById(o.prod); return `<span style="color:${h2>=o.n?'#9dff7a':'#fff'}">${pr.icon} ${h2}/${o.n}</span>`; }).join(' · ');
   const wrong = (j.wrong || []).length ? ` <span style="color:#ff6b6b">✖ wrong: ${j.wrong.map(id => prodById(id).icon).join(' ')}</span>` : '';
-  return `📤 ${d.name} · ${j.rush ? '⚡' : ''}${T.label}: ${items} · <span style="color:${left<60?'#ff6b6b':'#ffd84d'}">${left > 0 ? 'leaves in ' + fmtT(left) : 'leaving'}</span>${wrong}${door}`;
+  const fast = j.fastBy && j.fastBy > elapsed ? ` · <span style="color:#ffe14d">🏁 bonus ${fmtT(j.fastBy - elapsed)}</span>` : '';
+  return `📤 ${d.name} · ${j.rush ? '⚡' : ''}${T.label}: ${items}${fast} · <span style="color:${left<60?'#ff6b6b':'#ffd84d'}">${left > 0 ? 'leaves in ' + fmtT(left) : 'leaving'}</span>${wrong}${door}`;
+}
+// ---------- eerste stappen voor nieuwe spelers ----------
+const GOALS = [
+  [s => s.pc, k => `Walk into the office and press ${k('gebruik')} at the computer`],
+  [s => s.ordered, () => `On the computer: 📈 Market → order a few pallets (4+ = bulk discount)`],
+  [s => s.stored, () => `Unload the supplier truck on the green RECEIVING pad and put a pallet in a rack`],
+  [s => s.accepted, () => `On the computer: 📨 Orders → accept a customer order`],
+  [s => s.shipped, () => `Drive the pallets onto the customer's truck on the blue SHIPPING pad`],
+  [s => s.fast, () => `Load a customer truck from your racks before the 🏁 timer runs out: +${Math.round(FAST_BONUS*100)}% bonus`],
+  [s => (company.staff || []).length, () => `👷 Staff: hire a worker — they unload and load trucks for you`],
+];
+function goalLine(k){
+  const s = company.stats || {};
+  if (s.goalsDone || tutOn()) return '';
+  let n = GOALS.length; while (n > 0 && !GOALS[n - 1][0](s)) n--;   // alles vóór een gehaalde stap telt als gedaan
+  if (n >= GOALS.length){ s.goalsDone = 1; toast('🎉 You know the basics! Grow your company: more racks, customers, forklifts and staff.', '#9dff7a'); return ''; }
+  return `<div class="goal"><b>🎯 ${n + 1}/${GOALS.length}</b> ${GOALS[n][1](k)}</div>`;
 }
 function updateHUD(dt){
   for (const P of players){
@@ -5533,18 +6140,21 @@ function updateHUD(dt){
   if (hudT <= 0){
     hudT = .25;
     $('money').textContent = eur(company.cash);
-    $('coLbl').textContent = company.name + (company.devReal !== undefined || (NET.mode === 'client' && company.cash === DEV_CASH) ? '  ·  🛠 DEV MODE' : '');
+    $('coLbl').textContent = company.name + '  ·  ★' + coLevel() + (company.devReal !== undefined || (NET.mode === 'client' && company.cash === DEV_CASH) ? '  ·  🛠 DEV MODE' : '');
     const offers = company.offers.length, outs = company.jobs.filter(j => j.kind === 'out').length, ins = company.jobs.filter(j => j.kind === 'in').length;
-    $('jobsTxt').innerHTML = `📨 ${offers} new order${offers===1?'':'s'}${company.offers.some(o => o.rush) ? ' <span style="color:#ff9f43">⚡ rush!</span>' : ''} · 📤 ${outs} to ship · 📥 ${ins} incoming`;
+    $('jobsTxt').innerHTML = `📨 ${offers} new order${offers===1?'':'s'}${company.offers.some(o => o.rush) ? ' <span style="color:#ff9f43">⚡ rush!</span>' : ''} · 📤 ${outs} to ship · 📥 ${ins} incoming` + goalLine(a => `<b>${keyName(SET.keys[a][0])}</b>`);
     $('mpTxt').innerHTML = NET.mode !== 'solo' ? `🌐 ${players.map(P => `<span style="color:${P.col}">${esc(P.name)}</span>`).join(', ')}${NET.mode === 'host' ? ` · code <b>${NET.code}</b>` : ''}` : '';
     const lines = stations().map(dockLine);
     const wq = trucks.filter(T => T.state === 'queue').length;
     if (wq) lines.push(`<span style="color:#9dd7ff">🚚 ${wq} truck${wq===1?'':'s'} waiting at the gate</span>`);
-    $('truckP').innerHTML = lines.join('<br>');
+    { const h0 = lines.join('<br>'), tp = $('truckP'); if (tp._h !== h0){ tp._h = h0; tp.innerHTML = h0; }
+      // meldingen net onder het laadplekken-blok (anders schuiven ze er overheen)
+      const top = Math.round(tp.offsetTop + tp.offsetHeight + 8) + 'px'; if ($('toasts').style.top !== top) $('toasts').style.top = top; }
     const walking = !MF, k = a => `<b>${keyName(SET.keys[a][0])}</b>`;
     $('camP').innerHTML = `🎥 <b>${CAMS[camMode]}</b> (${k('camWissel')})${MF ? ` · 🚜 ${MF.model.name}` : ''}<br>` +
       (walking ? `🚶 ${k('rennen')} run · ${k('bukken')} crouch · ${k('uitstappen')} get in a forklift · ${k('deur')} roller door` : `${k('uitstappen')} get out · ${k('deur')} roller door · ${k('terugzetten')} reset`) + (muted ? '<br>🔇 sound off' : '') +
-      (SET.mouseLock && !document.pointerLockElement && state === 'play' && !panelOpen() ? '<br><span style="color:#ffe14d">Click in the game to look around with the mouse</span>' : '');
+      (SET.mouseLock && !document.pointerLockElement && state === 'play' && !panelOpen() ? '<br><span style="color:#ffe14d">Click in the game to look around with the mouse</span>' : '') +
+      (SET.showFps ? `<br><span style="color:${FPS.fps < 30 ? '#ff6b6b' : FPS.fps < 50 ? '#ffcf5a' : '#9dff7a'}">${Math.round(FPS.fps)} FPS${SET.renderScale === 'auto' ? ` · ${Math.round(DYN_SCALE*100)}% res` : ''}</span>` : '');
   }
   $('dash').style.display = MF ? 'flex' : 'none';
   const trk = trucks.find(t => t.id === TRACK);
@@ -5770,6 +6380,187 @@ function updateTracking(){
   }
   beamMat.opacity = pulse;
 }
+// ============================================================
+//  TUTORIAL: leidt een nieuwe speler stap voor stap door de eerste klus
+//  (rekken neerzetten → inkopen → lossen → opslaan → verkopen → laden → personeel)
+//  Staat in company.tut = {on, i (stap), base (tellers bij de start), fast (eerste levering al gehad)}
+// ============================================================
+const tutK = a => `<span class="kb2">${keyName(SET.keys[a][0])}</span>`;
+const racksPlaced = () => company.bays.filter(b => company.plots.includes(b.p)).length;
+const tutSup = () => trucks.find(T => T.job && T.job.kind === 'in' && T.state === 'parked' && bedPallets(T).length);
+const tutCust = () => trucks.find(T => T.job && T.job.kind === 'out' && (T.state === 'parked' || T.state === 'queue' || T.state === 'arriving'));
+function truckTop(T){ return T.pose ? truckWorld(T, T.pose.L/2, T.tt.bedH + 2.4, 0) : null; }
+function padTarget(kind, label){ const st = stations().find(s => s.kind === kind && s.at) || STATIONS.find(s => s.kind === kind); return {x:st.at.x + st.dir.x*6, y:.4, z:st.at.z + st.dir.z*6, label, ground:true}; }
+const pcTarget = () => panelOpen() ? null : {x:COMPUTER.x, y:1.35, z:COMPUTER.z, label:'💻 Computer'};
+function freeLift(){ return forklifts.find(F => F.ch && (F.driver === null || F.driver === undefined)) || null; }
+function rackTarget(){
+  const me = ME ? (MF ? MF.ch.translation() : ME.walk) : {x:8, z:8};
+  let best = null, bd = 1e9;
+  for (const s of SLOTS){ if (s.level !== 0 || slotTaken(s)) continue; const d = Math.hypot(s.x - me.x, s.z - me.z); if (d < bd){ bd = d; best = s; } }
+  return best ? {x:best.x, y:best.y + 1.7, z:best.z, label:'▦ Free rack spot'} : null;
+}
+function shipLine(){
+  const T = tutCust(); if (!T) return '';
+  const j = T.job, need = j.items.reduce((a, o) => a + o.n, 0), have = j.items.reduce((a, o) => a + Math.min(o.n, (j.have && j.have[o.prod]) || 0), 0);
+  return `<br><b>${have} / ${need}</b> pallets loaded for ${esc(j.label)}: ${j.items.map(o => `${o.n}× ${prodById(o.prod).icon} ${prodById(o.prod).name}`).join(', ')}`;
+}
+// een order voor iets dat je op voorraad hebt (anders kan de speler de stap niet afmaken)
+function tutOffer(){
+  const st = stockCounts(), prod = Object.keys(st).filter(p => st[p] > 0).sort((a, b) => st[b] - st[a])[0]; if (!prod) return;
+  if (company.offers.some(o => o.items.some(it => (st[it.prod] || 0) >= it.n))) return;
+  const owned = company.customers.map(custById).filter(Boolean); if (!owned.length) return;
+  const c = owned.find(c => c.prods.includes(prod)) || owned[0], n = Math.min(2, st[prod]);
+  company.offers.push({id:nid(), cust:c.id, items:[{prod, n, price:Math.round(sellPrice(prod)*c.factor*custBonus()*1.1)}], rush:false, expires:elapsed + 900});
+  notify(null, 'toast', `📨 New order from ${c.name} — accept it on the office computer`, '#ffd27a'); notify(null, 'sfx', 'order');
+}
+const TUT = [
+  {title:'Welcome to your warehouse!', next:'Let\'s go',
+   text:() => `You run a small logistics company. <b>Buy</b> goods cheap from suppliers, <b>store</b> them in your racks and <b>sell</b> them to customers for more. This short tutorial walks you through your first deal.`},
+  {title:'Go to the office computer', target:pcTarget, done:() => panelOpen() && $('pc').style.display === 'flex',
+   text:() => `Walk with ${tutK('vooruit')}${tutK('links')}${tutK('achteruit')}${tutK('rechts')} to the office — follow the <b>yellow arrow</b> — and press ${tutK('gebruik')} at the computer. Hold ${tutK('rennen')} to run.`},
+  {title:'Place your racks', tab:'plan', hi:'#pmRack', target:pcTarget, done:() => racksPlaced() >= 2 || (racksPlaced() >= 1 && !invOf().bays),
+   text:() => `A warehouse needs racks. On the computer open <b>🗺 Warehouse plan</b>, pick <b>▦ Rack</b> and click in your hall to place your <b>2 free racks</b> (${invOf().bays} left). Green = OK. Leave about <b>4 m</b> in front of a rack so a forklift can drive in.`},
+  {title:'Buy your first goods', tab:'market', hi:'#fGo', target:pcTarget, done:() => (company.stats.ordered || 0) > tutB().ordered,
+   text:() => `Open <b>📈 Market & buying</b>. Pick a product that is cheap right now (<span style="color:#9dff7a">▼</span>), set <b>4 pallets</b> (bulk discount!) and press <b>🛒 Place order</b>. Your first delivery comes right away.`},
+  {title:'Get on your forklift', target:() => { if (panelOpen()) return null; const F = freeLift(); if (!F) return null; const c = chassisInfo(F); return {x:c.t.x, y:2.9*F.model.s, z:c.t.z, label:'🚜 Your forklift'}; }, done:() => ME && ME.drive !== null,
+   text:() => `Close the computer (<span class="kb2">Esc</span>) and walk to your forklift. Look at it and press ${tutK('gebruik')} to get in. (${tutK('uitstappen')} gets you out again.)`},
+  {title:'Drive to the receiving pad', target:() => { const T = trucks.find(T => T.job && T.job.kind === 'in'); const p = T && T.state === 'parked' ? truckTop(T) : null; return p ? Object.assign(p, {label:'🚚 Supplier truck'}) : padTarget('in', '🟩 Receiving pad'); }, done:() => !!tutSup(),
+   text:() => `${tutK('vooruit')} / ${tutK('achteruit')} drive, ${tutK('links')} / ${tutK('rechts')} steer, ${tutK('rem')} brakes. Drive out through the roller door to the <b>green RECEIVING pad</b> — the supplier truck parks there.`},
+  {title:'Unload a pallet', target:() => { const T = tutSup(); const P = T && bedPallets(T)[0]; if (!P) return null; const t = P.body.translation(); return {x:t.x, y:t.y + 2, z:t.z, label:'📦 Pallet'}; }, done:() => !!(MF && loadOnFork(MF)),
+   text:() => `Drive up to the side of the truck, straight at a pallet. Set the forks to pallet height with ${tutK('vorkOp')} / ${tutK('vorkNeer')} — the dashboard shows <b style="color:#9dff7a">✓</b> when it is right. Drive the forks <b>under</b> the pallet, lift it a little and back out slowly.`},
+  {title:'Store it in a rack', target:rackTarget, done:() => (company.stats.stored || 0) > tutB().stored,
+   text:() => `Drive into the hall to a rack. Lift the pallet <b>just above the beam</b>, drive in straight, lower it (${tutK('vorkNeer')}) until it rests on the beam and back out. ${tutK('camWissel')} switches the camera — the fork camera helps!`},
+  {title:'That is your stock!', next:'Continue',
+   text:() => `Pallets in your racks are <b>stock</b>: you can sell them any time, and a customer truck can be loaded quickly from it. Unload the rest of the truck the same way — a supplier charges a waiting fee if it stays too long.`},
+  {title:'Sell to a customer', tab:'orders', hi:'[data-acc]', target:pcTarget, done:() => (company.stats.accepted || 0) > tutB().accepted, tick:tutOffer,
+   text:() => `Customers send orders. Go to the computer, open <b>📨 Orders</b> and press <b>Accept</b> on an order for goods you have in stock. Higher price than you paid = profit!`},
+  {title:'Load the customer truck', target:() => { const T = tutCust(); const p = T && T.state === 'parked' ? truckTop(T) : null; return p ? Object.assign(p, {label:'🚚 Customer truck'}) : padTarget('out', '🟦 Shipping pad'); }, done:() => (company.stats.shipped || 0) > tutB().shipped,
+   text:() => `The customer truck parks on the <b>blue SHIPPING pad</b>. Take the pallets it needs from your rack (they get a <b style="color:#7dff9a">green arrow</b>) and put them on its trailer. Load it before the 🏁 timer runs out for a <b>+${Math.round(FAST_BONUS*100)}% bonus</b>.` + shipLine()},
+  {title:'Hire help (optional)', tab:'staff', hi:'#pcHire', target:pcTarget, next:'Skip this step', done:() => (company.staff || []).length > tutB().staff,
+   text:() => `Getting busy? On the computer open <b>👷 Staff</b> and hire a worker: they unload and load trucks by themselves. Each worker needs a forklift — buy more in <b>🚜 Fleet</b>.`},
+  {title:'🎉 You are ready!', next:'Finish',
+   text:() => `Buy low, sell high: prices move all the time. Grow your company with more racks, extra plots, faster forklifts, staff, company vans and more customers. Good luck, boss!`},
+];
+const tutOn = () => !!(company && company.tut && company.tut.on && NET.mode !== 'client');
+const tutB = () => company.tut.base || (company.tut.base = {ordered:company.stats.ordered || 0, stored:company.stats.stored || 0, accepted:company.stats.accepted || 0, shipped:company.stats.shipped || 0, staff:(company.staff || []).length});
+function tutStart(){ company.tut = {on:1, i:0, fast:company.tut && company.tut.fast}; tutB(); if (!racksPlaced() && !invOf().bays) invOf().bays = 2; tutT = 0; tutRender(true); }
+function tutStop(done){ if (!company.tut) return; company.tut.on = 0; company.stats.goalsDone = 1; tutEl.style.display = 'none'; tutLbl.style.display = 'none'; tutBeacon.visible = false; tutPC(); if (done){ toast('🎓 Tutorial complete — have fun!', '#9dff7a'); sfx('ding'); } saveCompany(); }
+function tutNext(){ const t = company.tut; if (!t) return; t.i++; sfx('ding'); if (t.i >= TUT.length) tutStop(true); else { tutRender(true); if (panelOpen()) tutOpenTab(); } }
+function tutOpenTab(){ const s = TUT[company.tut.i]; if (s && s.tab && pcTab !== s.tab && $('pc').style.display === 'flex'){ pcTab = s.tab; renderPC(); } }
+
+// ---------- schermpje onderin + label bij het doel ----------
+const tutEl = document.createElement('div'); tutEl.id = 'tut'; tutEl.className = 'hud panel'; $('hudWrap').appendChild(tutEl);
+const tutLbl = document.createElement('div'); tutLbl.id = 'tutLbl'; tutLbl.className = 'hud'; $('hudWrap').appendChild(tutLbl);
+const tutBan = document.createElement('div'); tutBan.id = 'tutBan'; document.querySelector('.pccard').insertBefore(tutBan, $('pcBody'));
+let tutT = 0, tutHtml = '';
+function tutHead(){ const t = company.tut, n = TUT.length; return `<div class="th">🎓 TUTORIAL ${t.i + 1}/${n}<i><b style="width:${(t.i/(n - 1)*100).toFixed(0)}%"></b></i><span class="tx2" data-tut="stop">✕ end tutorial</span></div>`; }
+function tutRender(force){
+  if (!tutOn()){ tutEl.style.display = 'none'; return; }
+  const s = TUT[company.tut.i]; if (!s){ tutStop(true); return; }
+  const btn = s.next ? `<div class="nx"><span class="tbtn" data-tut="next">${s.next} ▶</span> <span class="sub">or press <span class="kb2">Enter</span></span></div>` : '';
+  const html = tutHead() + `<h4>${s.title}</h4><div class="tx">${s.text()}</div>` + btn;
+  if (force || html !== tutHtml){ tutHtml = html; tutEl.innerHTML = html; }
+  tutEl.style.display = (state === 'play' || state === 'pause') && !panelOpen() ? 'block' : 'none';   // in de computer staat de uitleg bovenin (banner)
+  tutPC();
+}
+// in de computer: balkje bovenaan + het tabblad / de knop die je nodig hebt laten oplichten
+function tutPC(){
+  document.querySelectorAll('.tutHi').forEach(e => e.classList.remove('tutHi'));
+  if (!tutOn() || $('pc').style.display !== 'flex'){ tutBan.style.display = 'none'; return; }
+  const s = TUT[company.tut.i]; if (!s){ tutBan.style.display = 'none'; return; }
+  const h = tutHead() + `<b>${s.title}</b> — ${s.text()}${s.next ? ` <span class="tbtn" data-tut="next">${s.next} ▶</span>` : ''}${!s.tab && !s.next ? ' <span class="sub">(close the computer with Esc)</span>' : ''}`;
+  if (tutBan._h !== h){ tutBan._h = h; tutBan.innerHTML = h; }
+  tutBan.style.display = 'block';
+  if (s.tab){ if (pcTab !== s.tab){ const t = document.querySelector(`#pcTabs .tab[data-p=${s.tab}]`); if (t) t.classList.add('tutHi'); } else if (s.hi){ const e = document.querySelector('#pcBody ' + s.hi); if (e) e.classList.add('tutHi'); } }
+}
+for (const el of [tutEl, tutBan]) el.addEventListener('click', e => { const a = e.target.closest('[data-tut]'); if (!a || !tutOn()) return; if (a.dataset.tut === 'next') tutNext(); else tutStop(false); });
+addEventListener('keydown', e => {
+  if (e.code !== 'Enter' || !tutOn() || askDone || (state !== 'play')) return;
+  const a = document.activeElement; if (a && ['INPUT','SELECT','TEXTAREA'].includes(a.tagName)) return;
+  const s = TUT[company.tut.i]; if (s && s.next){ e.preventDefault(); tutNext(); }
+});
+
+// ---------- gele pijl in de wereld boven het doel ----------
+const tutBeacon = new THREE.Group();
+{ const m = new THREE.MeshBasicMaterial({color:0xffc61a, depthTest:false, transparent:true, opacity:.95});
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(.3, .55, 16), m); cone.rotation.x = Math.PI; cone.renderOrder = 20;
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(.1, .1, .5, 10), m); stem.position.y = .5; stem.renderOrder = 20;
+  const ring = new THREE.Mesh(new THREE.RingGeometry(.75, .95, 40), new THREE.MeshBasicMaterial({color:0xffc61a, transparent:true, opacity:.55, side:THREE.DoubleSide, depthWrite:false}));
+  ring.rotation.x = -Math.PI/2; ring.name = 'ring';
+  const arrow = new THREE.Group(); arrow.add(cone, stem); arrow.name = 'arrow';
+  tutBeacon.add(arrow, ring); tutBeacon.visible = false; scene.add(tutBeacon); }
+const tutV = new THREE.Vector3();
+function tutTick(dt){
+  if (!tutOn() || (state !== 'play' && state !== 'pause') || !ME){ if (tutBeacon.visible || tutLbl.style.display !== 'none'){ tutBeacon.visible = false; tutLbl.style.display = 'none'; } if (!tutOn() && tutEl.style.display !== 'none') tutEl.style.display = 'none'; return; }
+  const t = company.tut; let s = TUT[t.i];
+  tutT -= dt;
+  if (tutT <= 0){
+    tutT = .25;
+    // klaar met deze stap (of meteen meerdere als de speler al verder was)?
+    let n = 0; while (s && s.done && s.done() && n++ < 3){ t.i++; sfx('ding'); s = TUT[t.i]; if (!s){ tutStop(true); return; } if (panelOpen()) tutOpenTab(); }
+    if (s && s.tick && ((t.tk = (t.tk || 0) - .25) <= 0)){ t.tk = 4; s.tick(); }
+    tutRender(false);
+  }
+  const g = s && s.target ? s.target() : null;
+  if (!g || state !== 'play'){ tutBeacon.visible = false; tutLbl.style.display = 'none'; return; }
+  const now = performance.now()/1000, arrow = tutBeacon.getObjectByName('arrow'), ring = tutBeacon.getObjectByName('ring');
+  tutBeacon.visible = true; tutBeacon.position.set(g.x, 0, g.z);
+  arrow.position.y = g.y + .45 + .18*Math.sin(now*3); arrow.rotation.y = now*1.5;
+  ring.position.y = .05; ring.scale.setScalar(1 + .12*Math.sin(now*4)); ring.visible = !!g.ground || g.y < 3.2;
+  // label met afstand; buiten beeld: aan de rand met een pijltje die kant op
+  const me = MF ? MF.ch.translation() : ME.walk, dist = Math.hypot(g.x - me.x, g.z - me.z);
+  tutV.set(g.x, g.y + 1.1, g.z).project(camera);
+  const W = innerWidth, H = innerHeight; let x = (tutV.x + 1)/2*W, y = (1 - tutV.y)/2*H; const behind = tutV.z > 1;
+  if (behind){ x = W - x; y = H - y; }
+  const m = 70, off = behind || x < m || x > W - m || y < m || y > H - m;
+  if (off){ const cx = W/2, cy = H/2, dx = x - cx, dz = y - cy, k = Math.min((W/2 - m)/Math.max(1e-3, Math.abs(dx)), (H/2 - m)/Math.max(1e-3, Math.abs(dz))); x = cx + dx*Math.min(k, behind ? k : 1); y = cy + dz*Math.min(k, behind ? k : 1); }
+  const ang = Math.atan2(y - H/2, x - W/2);
+  const html = `${off ? `<span class="ta" style="transform:rotate(${ang.toFixed(2)}rad)">➤</span>` : ''}${g.label} <span class="td">${dist < 2.5 ? 'here' : Math.round(dist) + ' m'}</span>`;
+  if (tutLbl._h !== html){ tutLbl._h = html; tutLbl.innerHTML = html; }
+  tutLbl.style.display = 'block'; tutLbl.style.left = x + 'px'; tutLbl.style.top = y + 'px';
+}
+// ============================================================
+//  MIJLPALEN: doelen voor de lange termijn, met een beloning en een bedrijfsniveau (★)
+//  Staat in company.ms = {id: tijdstip behaald}
+// ============================================================
+const stockNow = () => pallets.filter(P => { const t = P.body.translation(); return inHall(t.x, t.z) && !P.tipped && P.onFork === null; }).length;
+const MILESTONES = [
+  {id:'ship10',  icon:'📤', name:'First customers',  goal:'Ship 10 pallets',                  need:10,     val:() => company.stats.shipped || 0,   reward:500},
+  {id:'racks6',  icon:'▦',  name:'Real warehouse',   goal:'Have 6 racks',                     need:6,      val:() => company.bays.length,           reward:800},
+  {id:'stock16', icon:'📦', name:'Well stocked',     goal:'16 pallets in stock at once',      need:16,     val:stockNow,                            reward:1200},
+  {id:'fast3',   icon:'🏁', name:'Quick hands',      goal:'Earn 3 fast-load bonuses',         need:3,      val:() => company.stats.fast || 0,      reward:1000},
+  {id:'staff2',  icon:'👷', name:'Team player',      goal:'Hire 2 staff',                     need:2,      val:() => (company.staff || []).length,  reward:1000},
+  {id:'fleet3',  icon:'🚜', name:'Fleet manager',    goal:'Own 3 forklifts',                  need:3,      val:() => company.fleet.length,          reward:1500},
+  {id:'earn25',  icon:'💶', name:'In business',      goal:'Earn €25,000 in total',            need:25000,  val:() => company.stats.earned || 0,    reward:1500},
+  {id:'ship50',  icon:'🚚', name:'Logistics pro',    goal:'Ship 50 pallets',                  need:50,     val:() => company.stats.shipped || 0,   reward:2500},
+  {id:'cust4',   icon:'🤝', name:'Known in town',    goal:'Work for 4 customers',             need:4,      val:() => company.customers.length,      reward:2000},
+  {id:'plot2',   icon:'🗺', name:'Expansion',        goal:'Buy a second plot of land',        need:2,      val:() => company.plots.length,          reward:2500},
+  {id:'racks16', icon:'🏗', name:'Distribution hub', goal:'Have 16 racks',                    need:16,     val:() => company.bays.length,           reward:3000},
+  {id:'earn100', icon:'💰', name:'Big player',       goal:'Earn €100,000 in total',           need:100000, val:() => company.stats.earned || 0,    reward:4000},
+  {id:'ship200', icon:'🏆', name:'Forklift Hero',    goal:'Ship 200 pallets',                 need:200,    val:() => company.stats.shipped || 0,   reward:8000},
+];
+const msDone = () => Object.keys(company.ms || {}).length;
+const coLevel = () => 1 + msDone();
+let msT = 3;
+function msTick(dt){
+  if (NET.mode === 'client' || state !== 'play' || !company) return;
+  msT -= dt; if (msT > 0) return; msT = 2;
+  company.ms = company.ms || {};
+  for (const m of MILESTONES){
+    if (company.ms[m.id] || m.val() < m.need) continue;
+    company.ms[m.id] = Math.round(elapsed); company.cash += m.reward;
+    notify(null, 'toast', `🏆 Milestone: ${m.icon} ${m.name} — ${m.goal}! +${eur(m.reward)} · company level ★${coLevel()}`, '#ffe14d');
+    notify(null, 'sfx', 'ding');
+    if (ME) ftextAll(MF ? MF.ch.translation() : {x:ME.walk.x, y:1, z:ME.walk.z}, `🏆 ${m.name}  +${eur(m.reward)}`, '#ffe14d');
+    break;   // één tegelijk (anders vallen de meldingen over elkaar)
+  }
+}
+function msBox(){
+  const ms = company.ms || {}, open = MILESTONES.filter(m => !ms[m.id]), done = MILESTONES.filter(m => ms[m.id]);
+  const row = m => { const v = Math.min(m.need, m.val()), p = v/m.need, got = !!ms[m.id];
+    return `<div class="msrow${got ? ' got' : ''}"><span class="mi">${got ? '✅' : m.icon}</span><div style="flex:1"><b>${m.name}</b> <span class="sub">${m.goal}</span><i><b style="width:${(p*100).toFixed(0)}%"></b></i></div><span class="mr">${got ? 'done' : `${m.need >= 1000 ? eur(v) : v} / ${m.need >= 1000 ? eur(m.need) : m.need}`}<br><span class="sub">+${eur(m.reward)}</span></span></div>`; };
+  return `<div class="pcbox"><h3>🏆 Milestones — company level ★${coLevel()} <span class="sub">(${done.length}/${MILESTONES.length} reached)</span></h3>${open.slice(0, 5).map(row).join('')}${done.length ? `<div class="sub" style="margin-top:6px">Reached: ${done.map(m => `${m.icon} ${m.name}`).join(' · ')}</div>` : ''}</div>`;
+}
 // =====================================================================
 //  START + LOOP
 // =====================================================================
@@ -5801,25 +6592,25 @@ applyShadows();
 for (let i=0;i<60;i++){ for (const F of forklifts) F.vc.updateVehicle(1/60, undefined, undefined, F.pred); world.step(); }
 applyDev(); drawScreen();
 setState('menu');
-window.__g = {world, forklifts, pallets, trucks, players, keys, padAct, NET, get docks(){return docks;}, get company(){return company;}, get ME(){return ME;}, get MF(){return MF;}, get state(){return state;},
+window.__g = {get OBST(){return OBST;}, world, unitPrice, orderCost, expressCost, forklifts, pallets, trucks, players, keys, padAct, NET, get docks(){return docks;}, get company(){return company;}, get ME(){return ME;}, get MF(){return MF;}, get state(){return state;},
   setState, play, buildHall, MODELS, PRODUCTS, CUSTOMERS, get SET(){return SET;}, hostSpawn, chassisInfo, strapPallet, saveCompany, get SLOTS(){return SLOTS;}, get BAYS(){return BAYS;},
   pcAction, doPC, openComputer, closePC, renderPC, setPcTab(t){ pcTab = t; renderPC(); }, toggleWalk, enterForklift, exitForklift, interactTarget, useTarget, toggleDoor, resetForklift, placeOrder, acceptOffer, genOffer, economyStep,
   get elapsed(){return elapsed;}, set elapsed(v){ elapsed = v; }, truckPose, truckWorld, TTYPES, ownVehicle, acceptOwn, staff, hireStaff, findTask, resetPallet, palletAim, STATIONS, stations, buildGround, bedSlotWorld, get TRACK(){return TRACK;}, truckLocal, bedPallets, makePlayer, teleportBody, buildForkliftPhysics, newCompanyNow, hostGame, joinGame,
   enterTruck, exitTruck, navRoute, navTarget, truckNear, SHOPS, truckSide, RCN, renderer, scene, camera, physicsStep, syncVisuals, updateHUD,
-  setCam(n){ camMode = n; camYaw = 0; camPitchFP = -.24; }, strapTime, upgCost, UPGRADES,
+  setCam(n){ camMode = n; camYaw = 0; camPitchFP = -.24; }, strapTime, upgCost, UPGRADES, runIn, approachFor, forkReach, slotDir,
   step(n){ ALPHA = 1; for (let i=0;i<n;i++){ physicsStep(PHYS_DT); NET.tick++; } syncVisuals(1/60); updateCamera(1/60); updateHUD(1/60); updateGhosts(); updateMarkers(); renderer.shadowMap.needsUpdate = true; renderer.render(scene,camera); }};
 let last = performance.now(), ghostT = 0, coT = 0, frameN = 0;
 function snapAll(){ for (const F of forklifts) if (F.ch){ snapBody(F.ch); snapBody(F.mast); snapBody(F.car); snapBody(F.fk); } for (const P of pallets){ snapBody(P.body); for (const b of P.boxes) snapBody(b.body); } if (ME){ const W = ME.walk; W.p0 = {x:W.x, y:W.y || 0, z:W.z}; } }
 renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
 function loop(now){
-  const dt = Math.min(.1, (now-last)/1000); last = now;
+  const dt = Math.min(.1, (now-last)/1000); last = now; fpsTick(dt);
   pollPad(dt);
   if (NET.mode === 'client'){
     clientTick(dt);
   } else if (state === 'play' || state === 'menu' || state === 'online' || (state === 'pause' && NET.mode === 'host')){
     acc += dt; let n = 0;
-    while (acc >= PHYS_DT && n < 5){ snapAll(); physicsStep(PHYS_DT); acc -= PHYS_DT; n++; NET.tick++; if (NET.mode === 'host' && NET.tick % 3 === 0 && NET.conns.size) netSend(snapshot(NET.tick % 120 === 0)); }
-    if (n === 5) acc = 0;
+    while (acc >= PHYS_DT && n < 4){ snapAll(); physicsStep(PHYS_DT); acc -= PHYS_DT; n++; NET.tick++; if (NET.mode === 'host' && NET.tick % 3 === 0 && NET.conns.size) netSend(snapshot(NET.tick % 120 === 0)); }
+    if (n === 4) acc = 0;   // te ver achter: liever even iets trager dan vastlopen
     ALPHA = clamp(acc/PHYS_DT, 0, 1);
     if (NET.mode === 'host'){ coT -= dt; if (coT <= 0){ coT = 1.5; if (NET.conns.size) sendCompany(); } }
   }
@@ -5827,6 +6618,8 @@ function loop(now){
   updateCamera(dt);
   updateAudio();
   updateHUD(dt);
+  tutTick(dt);
+  msTick(dt);
   pcTick(dt);
   ghostT -= dt; if (ghostT <= 0){ updateGhosts(); updateMarkers(); updateTracking(); ghostT = .25; }
   if ((frameN++ & 1) === 0) renderer.shadowMap.needsUpdate = true;
