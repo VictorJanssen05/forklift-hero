@@ -2091,8 +2091,8 @@ function dayNightStep(dt){
   // aankondigingen bij schemer en ochtend
   const night = isNight();
   if (DN.lastAnn !== null && night !== DN.lastAnn && state === 'play'){
-    if (night) toast('🌙 Night falls — the black market is open and the police are asleep', '#b7a6ff');
-    else toast('☀ Good morning — the police are watching again, no stealing by day!', '#ffe14d');
+    if (night) toast('🌙 Night falls — the black market is open and only one police car patrols', '#b7a6ff');
+    else toast('☀ Good morning — more police on the roads and witnesses everywhere: stealing now is asking for trouble', '#ffe14d');
   }
   DN.lastAnn = night;
 }
@@ -6005,13 +6005,15 @@ const CAR_T = {
 const CAR_COLS = [0xd23b3b, 0x2f6fb8, 0xf2f2f2, 0x26a048, 0xf5c542, 0x2b2b2e, 0x8a5bd6, 0xe07b39, 0x5fb3c9, 0x9aa3ad, 0x7a1f2b, 0x1f4f3a];
 // wat er te halen valt: tijd = hoe lang je E vasthoudt, v = waarde op de zwarte markt
 const PARTS = {
-  cat:{name:'Catalytic converter', icon:'🔩', t:6.5, v:380, how:'from below (raise the lift and walk under the car)'},
-  ecu:{name:'Engine computer (ECU)', icon:'💾', t:4, v:220, how:'under the hood (lift down)'},
-  bat:{name:'Car battery', icon:'🔋', t:2.5, v:70, how:'under the hood (lift down)'},
+  cat:{name:'Catalytic converter', icon:'🔩', t:6.5, v:380, how:'from below: cut it out with the grinder (lift up) — loud!'},
+  ecu:{name:'Engine computer (ECU)', icon:'💾', t:4, v:220, how:'under the hood, driver side by the windscreen (lift down)'},
+  bat:{name:'Car battery', icon:'🔋', t:2.5, v:70, how:'under the hood, passenger side by the windscreen (lift down)'},
   radio:{name:'Car stereo', icon:'📻', t:3.5, v:110, how:'through the driver door (lift down)'},
   airbag:{name:'Airbag', icon:'🎈', t:3, v:150, how:'through the driver door (lift down)'},
+  alt:{name:'Alternator', icon:'⚡', t:4.5, v:140, how:'under the hood, at the front of the engine by the belt (lift down)'},
+  fuel:{name:'Fuel (jerrycan)', icon:'⛽', t:5, v:70, how:'from below: drill the fuel tank (lift up)'},
 };
-const PART_IDS = ['cat', 'ecu', 'bat', 'radio', 'airbag'], ALL_PARTS = 31;
+const PART_IDS = ['cat', 'ecu', 'bat', 'radio', 'airbag', 'alt', 'fuel'], ALL_PARTS = 127, PARTS_V = 2, CHOP_BONUS = 250;
 const CAR_MAX = 8, LOT = [9, 15, 21, 27].map(x => ({x, z:-11.3, free:0}));
 // de autolift (4 palen, twee oprijplaten): lengte, breedte, max hoogte, snelheid, prijs, paalposities
 const CL = {len:5.6, w:3.4, max:1.95, v:.3, price:2500, px:2.66, pz:1.55};
@@ -6032,24 +6034,58 @@ const carMats = (() => {
     ind:new THREE.MeshStandardMaterial({color:0xffa31a, emissive:0xff8a00, emissiveIntensity:.5}),
     plate:new THREE.MeshStandardMaterial({map:signTex('FH-042-K', '#f5c518', '#1a1a1a', 256, 64, 40), roughness:.5}),
     steel:M(0xa9b0b8, {metalness:.85, roughness:.3}), engine:M(0x3a3d42, {metalness:.55, roughness:.45}), cover:M(0x15171a, {roughness:.45}),
-    bat:M(0x1b1b1b, {roughness:.6}), red:M(0xc0262a, {roughness:.5}), ecu:M(0x7a838c, {metalness:.7, roughness:.35}), under:M(0x17181b, {roughness:.95}),
+    bat:M(0x1b1b1b, {roughness:.6}), red:M(0xc0262a, {roughness:.5}), ecu:M(0x7a838c, {metalness:.7, roughness:.35}), under:M(0x34373c, {roughness:.9}),
     cool:M(0xe8e2c8, {roughness:.4}), yel:M(0xf2c200, {roughness:.5}), seat:M(0x2f333a, {roughness:.85}), blue:M(0x2060d0, {roughness:.5}),
     lcd:new THREE.MeshBasicMaterial({color:0x48e0ff}), muff:M(0x6b6f75, {metalness:.6, roughness:.5}), shield:M(0xd8dde2, {metalness:.85, roughness:.3}), label:M(0xeeeeee, {roughness:.6}),
+    // motorruimte en onderkant
+    alu:M(0xb4bac2, {metalness:.75, roughness:.32}), iron:M(0x5a5e65, {metalness:.5, roughness:.55}), hs:M(0x9aa0a7, {metalness:.8, roughness:.4}), rust:M(0x7a5a46, {metalness:.45, roughness:.7}),
+    vcR:M(0xb81e1a, {metalness:.3, roughness:.3}), vcB:M(0x1a1c20, {metalness:.25, roughness:.35}),
+    sprY:M(0xf2b705, {roughness:.4}), sprR:M(0xd42a24, {roughness:.4}), sprB:M(0x2f6fd6, {roughness:.4}), sprG:M(0x3aa655, {roughness:.4}),
+    calip:M(0xd01f1b, {roughness:.35}), disc:M(0x8c9197, {metalness:.8, roughness:.38}), rubber:M(0x121315, {roughness:.92}), plast:M(0x24262a, {roughness:.7}),
+    tank:M(0x202226, {roughness:.75}), radi:M(0x8a9199, {metalness:.6, roughness:.45}), wash:M(0x2f8fe0, {roughness:.4}),
+    underD:M(0x34373c, {roughness:.9, side:THREE.DoubleSide}), oil:M(0x6b4a12, {metalness:.3, roughness:.12}),
   };
   m.glass.userData.dyn = true; return m;
 })();
 // zijaanzicht van de carrosserie, met wielkasten en een uitsparing voor de motorkap
 // mode 1 = open bak tot de raamlijn (de eigen auto: binnen zit een interieur, erboven een glazen kas met stijlen en dak), 2 = dicht tot de raamlijn
 const CAB_FLOOR = .44;
+// mode 1 heeft ook een open motorruimte (van boven en van onder open): de voorkant (bumper + radiateursteun) is dan een los stuk (carFront),
+// de zijpanelen (mode 2) lopen als spatborden langs de motorkap omhoog
 function carShape(T, mode){
   const {L, H, yb, wr, wx} = T, [xa, xb, xc, xd, yrb] = T.prof, by = yb + .42, ar = wr + .07, ay = Math.max(wr, yb), s = new THREE.Shape();
+  const arch = cx => { s.lineTo(cx - ar, yb); if (ay - yb > .005) s.lineTo(cx - ar, ay); s.absarc(cx, ay, ar, Math.PI, 0, true); s.lineTo(cx + ar, yb); };
   s.moveTo(-L/2 + .1, yb);
-  for (const cx of [-wx, wx]){ s.lineTo(cx - ar, yb); if (ay - yb > .005) s.lineTo(cx - ar, ay); s.absarc(cx, ay, ar, Math.PI, 0, true); s.lineTo(cx + ar, yb); }
-  s.lineTo(L/2 - .12, yb); s.lineTo(L/2, yb + .2); s.lineTo(L/2 - .03, by); s.lineTo(xa, by); s.lineTo(xa, by + .3);
-  if (mode === 1){ const f = yb + CAB_FLOOR; s.lineTo(xa - .03, by + .3); s.lineTo(xa - .03, f); s.lineTo(xd + .06, f); s.lineTo(xd + .06, by + .3); s.lineTo(xd, by + .3); }
-  else if (mode === 2) s.lineTo(xd, by + .3); else { s.lineTo(xb, H); s.lineTo(xc, H); s.lineTo(xd, yrb); }
+  if (mode === 1){
+    arch(-wx); s.lineTo(xa + .04, yb); s.lineTo(xa + .04, by + .26); s.lineTo(xa, by + .3);
+    const f = yb + CAB_FLOOR; s.lineTo(xa - .03, by + .3); s.lineTo(xa - .03, f); s.lineTo(xd + .06, f); s.lineTo(xd + .06, by + .3); s.lineTo(xd, by + .3);
+  } else {
+    arch(-wx); arch(wx); s.lineTo(L/2 - .12, yb); s.lineTo(L/2, yb + .2);
+    if (mode === 2){ s.lineTo(L/2 - .03, by - .04); s.lineTo(L/2 - .1, by + .07); s.lineTo(xa, by + .25); s.lineTo(xa, by + .3); s.lineTo(xd, by + .3); }
+    else { s.lineTo(L/2 - .03, by); s.lineTo(xa, by); s.lineTo(xa, by + .3); s.lineTo(xb, H); s.lineTo(xc, H); s.lineTo(xd, yrb); }
+  }
   s.lineTo(-L/2 + .1, yrb - .03); s.lineTo(-L/2, yrb - .32); s.lineTo(-L/2 + .02, yb + .12); s.lineTo(-L/2 + .1, yb);
   return s;
+}
+function carFront(T){ const {L, yb} = T, by = yb + .42, s = new THREE.Shape(); s.moveTo(L/2 - .1, yb + .04); s.lineTo(L/2 - .08, yb + .02); s.lineTo(L/2, yb + .2); s.lineTo(L/2 - .03, by - .04); s.lineTo(L/2 - .1, by - .04); s.lineTo(L/2 - .1, yb + .04); return s; }
+// slangen, veren en riemen: geometrie per autotype (gedeeld, dus nooit weggooien)
+const HOSEG = {};
+function hoseGeo(k, pts, r, seg = 7, n = 20, closed = false){ return HOSEG[k] || (HOSEG[k] = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, closed, 'catmullrom', .35), n, r, seg, closed)); }
+function coilGeo(k, R, wire, h, turns){
+  if (HOSEG[k]) return HOSEG[k];
+  const n = Math.round(turns*14), pts = []; for (let i = 0; i <= n; i++){ const a = i/14*Math.PI*2, t = i/n; pts.push(new THREE.Vector3(Math.cos(a)*R, Math.min(1, Math.max(0, t*1.06 - .03))*h, Math.sin(a)*R)); }
+  return (HOSEG[k] = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), n, wire, 5, false));
+}
+// riem om een stel poelies [x, y, r] (de buitenkant: convex omhulsel)
+function beltGeo(k, pul){
+  if (HOSEG[k]) return HOSEG[k];
+  const P = []; for (const [x, y, r] of pul) for (let i = 0; i < 24; i++){ const a = i/24*Math.PI*2; P.push([x + Math.cos(a)*(r + .007), y + Math.sin(a)*(r + .007)]); }
+  P.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cr = (o, a, b) => (a[0] - o[0])*(b[1] - o[1]) - (a[1] - o[1])*(b[0] - o[0]), lo = [], up = [];
+  for (const p of P){ while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+  for (let i = P.length - 1; i >= 0; i--){ const p = P[i]; while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
+  const hull = lo.slice(0, -1).concat(up.slice(0, -1)).map(p => new THREE.Vector3(p[0], p[1], 0));
+  return (HOSEG[k] = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(hull, true, 'centripetal'), hull.length*2, .008, 4, true));
 }
 // veelhoek (tegen de klok in) een stukje naar binnen schuiven
 function insetPoly(pts, d){
@@ -6066,7 +6102,7 @@ function carModel(type, col, opt = {}){
   const paint = PAINT(col, {roughness:.26});
   const ex = (shape, d, mat, par, b = bv) => { const geo = new THREE.ExtrudeGeometry(shape, {depth:d, bevelEnabled:b > 0, bevelThickness:b, bevelSize:b, bevelSegments:2, curveSegments:7}); geo.translate(0, 0, -d/2); const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; m.userData.own = true; par.add(m); return m; };
   ex(carShape(T, open ? 1 : 0), dep, paint, tmp);
-  if (open) for (const sz of [-1, 1]){ const sp = ex(carShape(T, 2), .001, paint, tmp); sp.position.z = sz*(W/2 - .0625); }
+  if (open){ for (const sz of [-1, 1]){ const sp = ex(carShape(T, 2), .001, paint, tmp); sp.position.z = sz*(W/2 - .0625); } ex(carFront(T), dep, paint, tmp); }
   const A = [xa, by + .3], B = [xb, H], C = [xc, H], D = [xd, yrb], lp = (p, q, t) => [p[0] + (q[0] - p[0])*t, p[1] + (q[1] - p[1])*t];
   const xm = ((xb + xc)/2 + (xa + xd)/2)/2 + .08, ph = H - (by + .3);
   const wheels = [], radio = new THREE.Group(), airbag = new THREE.Group(); g.add(radio, airbag);
@@ -6141,51 +6177,223 @@ function carModel(type, col, opt = {}){
     for (let k = 0; k < 5; k++){ const sp = mbox(.05, wr*.95, .02, cm.rim, 0, 0, sz*.115, wg); sp.rotation.z = k*Math.PI*2/5; }
     if (spin){ mergeMeshes(wg, [...wg.children], true); wheels.push({g:wg, front:sx > 0}); }
   }
-  // onderkant: bodemplaat, uitlaat (de katalysator zelf is los: die kun je eruit halen)
-  // uitlaat: voorpijp van de motor, (losse) katalysator, middenpijp, demper en eindpijp; flenzen waar de kat tussen zit
-  mbox(L - .9, .02, W - .32, cm.under, 0, yb - .045, 0, tmp);
-  const ez = -(W/2 - .5), ey = yb - .1, cx0 = .45, cx1 = -.15, mx = -L/2 + .8;
-  const pipeX = (x0, x1) => { const p = mcyl(.035, Math.abs(x0 - x1), 8, cm.dark, tmp); p.rotation.z = Math.PI/2; p.position.set((x0 + x1)/2, ey, ez); return p; };
-  pipeX(L/2 - .78, cx0 + .03); mcyl(.035, .2, 8, cm.dark, tmp).position.set(L/2 - .78, ey + .1, ez);
-  pipeX(cx1 - .03, mx + .3); pipeX(mx - .3, -L/2 + .08);
-  rbox(.6, .15, .3, .05, cm.muff, mx, ey + .01, ez, tmp);
-  for (const x of [cx0 + .03, cx1 - .03]){ const f = mcyl(.058, .016, 10, cm.steel, tmp); f.rotation.z = Math.PI/2; f.position.set(x, ey, ez); }
-  const tip = mcyl(.045, .14, 10, cm.chrome, tmp); tip.rotation.z = Math.PI/2; tip.position.set(-L/2 + .02, ey, ez);
-  // motorruimte (alleen te zien met de kap open)
-  const fy = by + .06, bx0 = xa + .06, bx1 = L/2 - .14;
-  rbox(.38, .17, .52, .03, cm.engine, bx0 + .26, fy + .085, .04, tmp); rbox(.32, .035, .38, .015, cm.cover, bx0 + .26, fy + .18, .04, tmp);
-  for (let k = 0; k < 4; k++) mbox(.28, .012, .018, cm.engine, bx0 + .26, fy + .2, -.09 + k*.085, tmp);
-  mcyl(.026, .03, 10, cm.yel, tmp).position.set(bx0 + .37, fy + .21, .19);
-  // accubak en de stekker met kabelboom van de motorcomputer (die blijven zitten als het onderdeel weg is)
-  mbox(.24, .02, .2, cm.dark, bx0 + .66, fy - .006, W/2 - .36, tmp);
-  mbox(.045, .04, .09, cm.cover, bx0 + .52, fy + .03, -(W/2 - .4), tmp);
-  { const lm = mcyl(.016, .16, 6, cm.cover, tmp); lm.rotation.z = Math.PI/2; lm.position.set(bx0 + .42, fy + .035, -(W/2 - .4)); }
-  mbox(.03, .12, W - .55, cm.dark, bx1 - .03, fy + .06, 0, tmp); rbox(.1, .08, .1, .02, cm.cool, bx0 + .2, fy + .04, -(W/2 - .3), tmp); rbox(.06, .04, .06, .01, cm.yel, bx0 + .2, fy + .1, -(W/2 - .3), tmp);
-  for (const sz of [-1, 1]) mcyl(.07, .1, 10, cm.engine, tmp).position.set(wx - .02, fy + .05, sz*(W/2 - .2));
+  // ---------- onderkant en motorruimte ----------
+  // (een open auto heeft een echte motorruimte: blok, kop, spruitstukken, riem met dynamo, radiateur, slangen, veerpoten met gekleurde veren;
+  //  en van onder: subframe, draagarmen, aandrijfassen, stuurhuis, remmen, torsieas met veren en dempers, tank en een gebogen uitlaat)
+  const V = (x, y, z) => new THREE.Vector3(x, y, z), K = type + ':';
+  const rod = (a, b, r, m, seg = 8) => tube(a, b, r, m, tmp, seg);
+  const hose = (k, pts, r, m, par = tmp, seg = 7, n = 20) => { const me = new THREE.Mesh(hoseGeo(K + k, pts, r, seg, n), m); me.castShadow = me.receiveShadow = true; par.add(me); return me; };
+  const cylX = (r, h, m, x, y, z, par = tmp, seg = 12, r2 = r) => { const c = mcyl(r, h, seg, m, par, r2); c.rotation.z = Math.PI/2; c.position.set(x, y, z); return c; };
+  const cylZ = (r, h, m, x, y, z, par = tmp, seg = 12, r2 = r) => { const c = mcyl(r, h, seg, m, par, r2); c.rotation.x = Math.PI/2; c.position.set(x, y, z); return c; };
+  const ar = wr + .07, ay = Math.max(wr, yb), yu = yb - .06, ey = yu - .05, ez = open ? -.12 : -(W/2 - .5), cx0 = .45, cx1 = -.15;
+  const cat = new THREE.Group(), bat = new THREE.Group(), ecu = new THREE.Group(), alt = new THREE.Group(), fuel = new THREE.Group(), fuelHole = new THREE.Group(), tank = new THREE.Group();
+  g.add(cat, bat, ecu, alt, fuel, fuelHole, tank);
+  if (!open){
+    // dichte auto (de politie): alleen bodemplaat en uitlaat
+    mbox(L - .9, .02, W - .32, cm.under, 0, yb - .045, 0, tmp);
+    cylX(.035, L - .86, cm.dark, -.05, ey, ez); rbox(.6, .15, .3, .05, cm.muff, -L/2 + .8, ey + .01, ez, tmp);
+  } else {
+    const fwx = xa + .1, rx = L/2 - .2, v6 = type === 'suv' || type === 'mpv';
+    const ex0 = Math.min(wx + .12, L/2 - .7), ez0 = .02, eb = yb + .02, bt = yb + (v6 ? .28 : .32), sIn = W/2 - .37, gx = ex0 - .15;
+    const vcm = {hatch:cm.vcB, sedan:cm.vcR, suv:cm.alu, mpv:cm.vcB}[type] || cm.vcB, spm = {hatch:cm.sprR, sedan:cm.sprY, suv:cm.sprB, mpv:cm.sprG}[type] || cm.sprY;
+    // --- bodem: zwarte coating, wielkuip-tunnel achter
+    const fx0 = -wx + ar - .06, rx1 = -wx - ar + .06;
+    mbox(fwx - fx0, .008, W - .3, cm.under, (fwx + fx0)/2, yu - .004, 0, tmp);
+    mbox(rx1 + L/2 - .25, .008, W - .3, cm.under, (rx1 - L/2 + .25)/2, yu - .004, 0, tmp);
+    { const lm = new THREE.Mesh(HOSEG[K + 'liner'] || (HOSEG[K + 'liner'] = new THREE.CylinderGeometry(ar - .065, ar - .065, W - .3, 18, 1, true, Math.PI/2, Math.PI)), cm.underD); lm.rotation.x = Math.PI/2; lm.position.set(-wx, ay, 0); lm.receiveShadow = true; tmp.add(lm); }
+    mbox(-wx + .45 - (xa + .05), .005, .22, cm.shield, (-wx + .45 + xa + .05)/2, yu - .012, ez, tmp);   // hitteschild boven de uitlaat
+    // remleidingen en brandstofleiding langs de bodem
+    for (const dz of [0, .028]) rod(V(fx0, yu - .01, W/2 - .38 + dz), V(fwx - .02, yu - .01, W/2 - .38 + dz), .006, cm.steel, 5);
+    // --- radiateur met twee ventilatoren
+    const ry0 = yb + .06, ry1 = by - .08, rh = ry1 - ry0, rm = (ry0 + ry1)/2, rw = W - .66;
+    rbox(.045, rh, rw, .01, cm.radi, rx, rm, 0, tmp);
+    for (let k = 1; k < 8; k++) mbox(.004, .005, rw - .04, cm.dark, rx - .024, ry0 + k*rh/8, 0, tmp);
+    for (const sz of [-1, 1]) rbox(.06, rh + .02, .05, .01, cm.plast, rx, rm, sz*(rw/2 + .02), tmp);
+    mcyl(.018, .03, 10, cm.chrome, tmp).position.set(rx, ry1 + .025, rw/2 + .02);
+    rbox(.03, rh - .02, rw - .06, .015, cm.plast, rx - .05, rm, 0, tmp);
+    const fr = Math.min(.16, rh/2 - .02);
+    for (const sz of [-1, 1]){ const fz = sz*rw/4; cylX(.045, .07, cm.cover, rx - .1, rm, fz); for (let k = 0; k < 7; k++){ const a = k/7*Math.PI*2, b = mbox(.006, fr, .045, cm.cover, rx - .075, rm + Math.cos(a)*fr/2, fz + Math.sin(a)*fr/2, tmp); b.rotation.set(a, .5, 0); } }
+    // --- motor
+    if (!v6){
+      // lijnmotor met 4 cilinders: blok met ribben, carter, cilinderkop, gekleurde kleppendeksel, bobines
+      const zk = [-.165, -.055, .055, .165].map(z => ez0 + z);
+      rbox(.3, bt - eb, .5, .03, cm.iron, ex0, (eb + bt)/2, ez0, tmp);
+      for (const y of [eb + .08, eb + .16, eb + .24]) mbox(.006, .012, .44, cm.iron, ex0 + .152, y, ez0, tmp);
+      rbox(.28, .1, .48, .02, cm.alu, ex0, bt + .05, ez0, tmp);
+      rbox(.22, .07, .44, .03, vcm, ex0, bt + .135, ez0, tmp);
+      for (const z of [-.11, 0, .11]) mbox(.18, .01, .012, vcm, ex0, bt + .174, ez0 + z, tmp);
+      zk.forEach(z => { rbox(.05, .05, .05, .01, cm.cover, ex0 - .01, bt + .19, z, tmp); mbox(.02, .016, .022, cm.wash, ex0 - .042, bt + .2, z, tmp); });
+      rod(V(ex0 - .05, bt + .205, zk[0] - .03), V(ex0 - .05, bt + .205, zk[3] + .03), .008, cm.cover, 6);
+      mcyl(.026, .025, 12, cm.yel, tmp).position.set(ex0 + .065, bt + .18, ez0 + .2);
+      rod(V(ex0 - .13, eb + .1, ez0 + .25), V(ex0 - .13, bt + .1, ez0 + .25), .006, cm.steel, 5);
+      { const t = new THREE.Mesh(new THREE.TorusGeometry(.018, .005, 6, 12), cm.yel); t.position.set(ex0 - .13, bt + .118, ez0 + .25); tmp.add(t); }
+      // inlaat achter: spruitstuk met 4 gebogen pijpen en het gasklephuis
+      rbox(.1, .1, .42, .03, cm.alu, ex0 - .28, bt + .03, ez0, tmp);
+      zk.forEach((z, k) => hose('ir' + k, [V(ex0 - .13, bt + .06, z), V(ex0 - .19, bt + .12, z), V(ex0 - .25, bt + .09, z*.92 + ez0*.08)], .022, cm.alu, tmp, 6, 8));
+      cylZ(.04, .06, cm.alu, ex0 - .28, bt + .04, ez0 - .24);
+      // uitlaatspruitstuk voor, onder een glimmend hitteschild
+      zk.forEach((z, k) => hose('em' + k, [V(ex0 + .13, bt + .05, z), V(ex0 + .2, bt + .02, z*.85), V(ex0 + .24, bt - .07, z*.35 + ez0*.65 - .02), V(ex0 + .25, bt - .14, ez0 - .02)], .021, cm.rust, tmp, 6, 10));
+      rbox(.12, .012, .4, .004, cm.hs, ex0 + .21, bt + .075, ez0, tmp);
+      for (let k = 0; k < 5; k++) mbox(.1, .006, .012, cm.hs, ex0 + .21, bt + .083, ez0 - .16 + k*.08, tmp);
+      rbox(.012, .1, .4, .004, cm.hs, ex0 + .275, bt + .025, ez0, tmp);
+    } else {
+      // V6: twee schuine cilinderbanken, inlaatverdeler in de V
+      rbox(.32, bt - eb, .5, .03, cm.iron, ex0, (eb + bt)/2, ez0, tmp);
+      for (const y of [eb + .08, eb + .16]) mbox(.006, .012, .44, cm.iron, ex0 + .162, y, ez0, tmp);
+      for (const s of [-1, 1]){
+        const B = new THREE.Group(); B.position.set(ex0 + s*.09, bt - .03, ez0); B.rotation.z = -s*.5; tmp.add(B);
+        rbox(.15, .09, .48, .02, cm.alu, 0, .045, 0, B); rbox(.12, .06, .44, .025, vcm, 0, .12, 0, B);
+        for (const z of [-.2, -.07, .07, .2]) mbox(.1, .008, .012, vcm, 0, .153, z, B);
+        for (const z of [-.14, 0, .14]){ rbox(.045, .045, .045, .01, cm.cover, 0, .17, z, B); mbox(.015, .014, .02, cm.wash, s*.026, .175, z, B); }
+      }
+      rbox(.13, .09, .42, .03, cm.alu, ex0, bt + .14, ez0, tmp); mbox(.08, .004, .12, cm.chrome, ex0, bt + .186, ez0 - .08, tmp);
+      for (const z of [-.12, 0, .12]) mbox(.11, .01, .012, cm.alu, ex0, bt + .186, ez0 + .1 + z*.4, tmp);
+      cylZ(.04, .06, cm.alu, ex0, bt + .14, ez0 - .24);
+      mcyl(.026, .025, 12, cm.yel, tmp).position.set(ex0 - .17, bt + .12, ez0 + .2);
+      [-.14, 0, .14].forEach((z, k) => hose('em' + k, [V(ex0 + .17, bt, ez0 + z), V(ex0 + .22, bt - .06, ez0 + z*.6), V(ex0 + .25, bt - .14, ez0 - .02)], .021, cm.rust, tmp, 6, 10));
+      rbox(.012, .1, .4, .004, cm.hs, ex0 + .275, bt - .04, ez0, tmp);
+    }
+    rbox(.24, .09, .42, .03, cm.iron, ex0 + .02, eb - .045, ez0, tmp);   // oliecarter
+    mcyl(.015, .02, 6, cm.chrome, tmp).position.set(ex0 + .05, eb - .095, ez0 + .1);
+    // distributiekap, poelies en de riem (de dynamo hangt erin)
+    const axp = Math.max(ex0 + .07, wx + .14), bz2 = ez0 + .29, pul = [[ex0 - .02, yb + .1, .065], [ex0 - .07, bt - .07, .045], [axp, bt - .03, .03], [ex0 + .12, yb + .2, .028]];
+    rbox(.26, bt + .06 - eb, .025, .01, cm.plast, ex0 - .01, (eb + bt + .06)/2, ez0 + .262, tmp);
+    for (const [x, y, r] of [pul[0], pul[1], pul[3]]) cylZ(r, .03, cm.steel, x, y, bz2, tmp, 16);
+    { const b = new THREE.Mesh(beltGeo(K + 'belt', pul), cm.rubber); b.position.z = bz2; b.scale.z = 2.2; b.castShadow = true; tmp.add(b); }
+    // versnellingsbak (aan de linkerkant) met koppelingshuis en schakelkabels
+    cylZ(.17, .08, cm.alu, ex0 - .03, (eb + bt)/2 - .02, ez0 - .27, tmp, 16, .14);
+    rbox(.24, .2, .13, .04, cm.alu, gx, yb + .12, ez0 - .385, tmp);
+    for (let k = 0; k < 3; k++) mbox(.2, .008, .006, cm.alu, gx, yb + .06 + k*.06, ez0 - .452, tmp);
+    hose('gs', [V(gx - .05, yb + .22, ez0 - .38), V(gx - .2, yb + .32, ez0 - .3), V(fwx + .02, by + .05, -.15)], .008, cm.cover, tmp, 5, 12);
+    // luchtfilterhuis linksvoor met aanzuigmond en de inlaatslang naar het gasklephuis
+    const ax = wx + .23, az = -(W/2 - .5), ay2 = bt + .03;
+    rbox(.16, .11, .24, .03, cm.plast, ax, ay2, az, tmp); rbox(.15, .02, .23, .02, cm.plast, ax, ay2 + .06, az, tmp);
+    for (const dz of [-.08, .08]) mbox(.012, .03, .02, cm.chrome, ax - .081, ay2 + .03, az + dz, tmp);
+    hose('ai', [V(ax + .07, ay2 + .01, az), V(rx - .08, ry1 + .03, az), V(rx + .06, ry1 + .04, az)], .028, cm.plast, tmp, 7, 10);
+    hose('ih', v6 ? [V(ax - .08, ay2 + .03, az + .05), V(ex0 + .06, bt + .17, ez0 - .32), V(ex0, bt + .14, ez0 - .27)]
+                  : [V(ax - .08, ay2 + .03, az + .05), V(ex0 - .02, bt + .16, ez0 - .31), V(ex0 - .2, bt + .1, ez0 - .29), V(ex0 - .28, bt + .04, ez0 - .27)], .032, cm.rubber, tmp, 8, 20);
+    // binnenschermen boven de voorwielen, veerpoten (schokdemper + gekleurde veer + domlager), fusee, remschijf met rode klauw, draagarmen, stuurstangen
+    const rkx = Math.min(gx - .17, wx - .16);
+    rod(V(rkx, wr + .04, -(W/2 - .6)), V(rkx, wr + .04, W/2 - .6), .024, cm.alu, 10);
+    for (const sz of [-1, 1]){
+      const z = sz*sIn;
+      mbox(rx - .05 - fwx, .02, .2, paint, (rx - .05 + fwx)/2, by - .05, sz*(W/2 - .2), tmp);
+      mbox(2*ar + .04, by - .06 - (wr + .2), .02, cm.under, wx, (by - .06 + wr + .2)/2, sz*(W/2 - .3), tmp);
+      rod(V(wx, wr + .06, z), V(wx, by - .14, z), .024, cm.cover); rod(V(wx, by - .14, z), V(wx, by - .05, z), .01, cm.chrome);
+      mbox(.05, .06, .09, cm.iron, wx, wr + .07, sz*(W/2 - .335), tmp);
+      mcyl(.075, .012, 14, cm.dark, tmp).position.set(wx, wr + .15, z); mcyl(.07, .012, 14, cm.dark, tmp).position.set(wx, by - .085, z);
+      { const sp = new THREE.Mesh(coilGeo(K + 'cf', .062, .011, (by - .09) - (wr + .155), 5.5), spm); sp.position.set(wx, wr + .155, z); sp.castShadow = true; tmp.add(sp); }
+      mcyl(.085, .04, 14, paint, tmp, .07).position.set(wx, by - .035, z); mcyl(.04, .012, 12, cm.rubber, tmp).position.set(wx, by - .012, z); mcyl(.02, .025, 6, cm.chrome, tmp).position.set(wx, by - .005, z);
+      for (let k = 0; k < 3; k++){ const a = k*2.094 + .5; mcyl(.009, .02, 6, cm.steel, tmp).position.set(wx + Math.cos(a)*.055, by - .008, z + Math.sin(a)*.055); }
+      rbox(.07, .2, .05, .015, cm.iron, wx, wr - .01, sz*(W/2 - .3), tmp);
+      cylZ(wr*.62, .022, cm.disc, wx, wr, sz*(W/2 - .275), tmp, 18);
+      rbox(.07, .1, .055, .015, cm.calip, wx - wr*.48, wr + wr*.3, sz*(W/2 - .275), tmp);
+      rod(V(wx, wr - .1, sz*(W/2 - .3)), V(wx - .22, yu + .03, sz*(W/2 - .62)), .018, cm.iron);
+      rod(V(wx, wr - .1, sz*(W/2 - .3)), V(wx + .12, yu + .03, sz*(W/2 - .6)), .018, cm.iron);
+      rod(V(rkx, wr + .04, sz*(W/2 - .52)), V(wx - .1, wr + .03, sz*(W/2 - .3)), .011, cm.steel, 6);
+      cylZ(sz > 0 ? .018 : .03, .09, cm.rubber, rkx, wr + .04, sz*(W/2 - .565), tmp, 10, sz > 0 ? .03 : .018);
+    }
+    // subframe en stabilisatorstang
+    rbox(.1, .06, W - .8, .02, cm.iron, wx - .24, yu + .02, 0, tmp);
+    for (const sz of [-1, 1]) rbox(.62, .05, .06, .02, cm.iron, wx - .02, yu + .02, sz*(W/2 - .6), tmp);
+    hose('arb', [V(wx - .02, wr - .05, -(W/2 - .36)), V(wx - .3, yu + .07, -(W/2 - .48)), V(wx - .33, yu + .07, 0), V(wx - .3, yu + .07, W/2 - .48), V(wx - .02, wr - .05, W/2 - .36)], .013, cm.iron, tmp, 6, 28);
+    // aandrijfassen met rubber hoezen
+    const dsx = gx - .02, zr0 = ez0 + .28, zr1 = W/2 - .31;
+    rod(V(dsx, wr, ez0 - .44), V(wx, wr, -zr1), .021, cm.iron); rod(V(dsx, wr, ez0 - .3), V(dsx, wr, zr0), .021, cm.iron); rod(V(dsx, wr, zr0), V(wx, wr, zr1), .021, cm.iron);
+    cylZ(.045, .07, cm.rubber, dsx, wr, ez0 - .49, tmp, 10, .022); cylZ(.022, .07, cm.rubber, dsx, wr, zr0 + .04, tmp, 10, .045);
+    for (const sz of [-1, 1]){ const z0 = sz > 0 ? zr0 : ez0 - .44, t = (sz*(W/2 - .37) - z0)/(sz*zr1 - z0); cylZ(sz > 0 ? .022 : .045, .08, cm.rubber, dsx + (wx - dsx)*t, wr, sz*(W/2 - .37), tmp, 10, sz > 0 ? .045 : .022); }
+    // uitlaat: voorpijp van het spruitstuk omlaag en onder de motor door naar achteren; (losse) katalysator; middenpijp, middendemper, einddemper, eindpijp
+    hose('dp', [V(ex0 + .25, bt - .14, ez0 - .02), V(ex0 + .27, yb + .04, ez0 - .05), V(ex0 + .17, ey + .01, ez), V(ex0 - .2, ey, ez), V(Math.min(wx - .6, ex0 - .3), ey, ez), V(cx0 + .03, ey, ez)], .034, cm.dark, tmp, 8, 36);
+    for (const x of [cx0 + .03, cx1 - .03]) cylX(.058, .016, cm.steel, x, ey, ez, tmp, 10);
+    const mz = -(W/2 - .5), mx = -L/2 + .36;
+    hose('ex2', [V(cx1 - .03, ey, ez), V(-.5, ey, ez), V(-wx + .4, ey, ez), V(-wx - .25, ey, ez + .01), V(mx + .22, ey + .01, mz + .2), V(mx + .1, ey + .02, mz + .2)], .032, cm.dark, tmp, 7, 30);
+    rbox(.32, .1, .13, .04, cm.muff, -.45, ey + .005, ez, tmp);
+    rbox(.24, .14, .5, .05, cm.muff, mx, yu - .04, mz, tmp);
+    hose('tp', [V(mx - .1, yu - .06, mz - .14), V(-L/2 + .12, ey, mz - .16), V(-L/2 + .03, ey, mz - .16)], .03, cm.dark, tmp, 7, 10);
+    cylX(.042, .14, cm.chrome, -L/2 + .02, ey, mz - .16, tmp, 10);
+    for (const [x, z] of [[-.85, ez], [-wx - .2, ez], [mx, mz + .22]]) mbox(.02, .05, .022, cm.rubber, x, ey + .055, z, tmp);
+    // achteras (torsieas) met draagarmen, gekleurde veren en schokdempers; remtrommels
+    rbox(.09, .1, W - .62, .02, cm.iron, -wx + .1, wr - .02, 0, tmp);
+    const yt = ay + ar - .12;
+    for (const sz of [-1, 1]){
+      rod(V(-wx, wr, sz*(W/2 - .32)), V(-wx + .55, yu - .01, sz*(W/2 - .32)), .03, cm.iron);
+      cylZ(.045, .07, cm.rubber, -wx + .55, yu - .01, sz*(W/2 - .32), tmp, 12);
+      { const sp = new THREE.Mesh(coilGeo(K + 'cr', .06, .011, yt - (wr + .04), 4.5), spm); sp.position.set(-wx + .16, wr + .04, sz*(W/2 - .48)); sp.castShadow = true; tmp.add(sp); }
+      mcyl(.072, .012, 14, cm.dark, tmp).position.set(-wx + .16, wr + .035, sz*(W/2 - .48)); mcyl(.072, .012, 14, cm.dark, tmp).position.set(-wx + .16, yt + .005, sz*(W/2 - .48));
+      rod(V(-wx - .07, wr - .02, sz*(W/2 - .4)), V(-wx - .13, wr + .15, sz*(W/2 - .4)), .024, cm.cover); rod(V(-wx - .13, wr + .15, sz*(W/2 - .4)), V(-wx - .16, yt, sz*(W/2 - .4)), .011, cm.chrome);
+      cylZ(wr*.58, .07, cm.disc, -wx, wr, sz*(W/2 - .29), tmp, 18);
+    }
+    // brandstoftank (zwart, met spanbanden) en de vulpijp naar rechtsachter
+    const tx = -wx + ar + .27, tz = .23, tw = .42;
+    tank.position.set(tx, yu - .06, tz);
+    rbox(.55, .12, tw, .04, cm.tank, 0, 0, 0, tank);
+    for (const dx of [-.15, .15]) mbox(.03, .006, tw + .04, cm.steel, dx, -.062, 0, tank);
+    mbox(.1, .004, .07, cm.yel, -.04, -.0615, -.12, tank);
+    hose('fn', [V(tx - .25, yu - .03, tz + .15), V(-wx + .15, yu + .1, W/2 - .45), V(-wx - .1, ay + .2, W/2 - .3)], .022, cm.rubber, tmp, 7, 16);
+    // aftapplug (de buit: benzine); is hij weg, dan zit er een geboord gat met een natte vlek
+    fuel.position.set(tx + .1, yu - .126, tz + .05); cylZ(.02, .016, cm.chrome, 0, 0, 0, fuel, 6).rotation.x = 0;
+    fuelHole.position.copy(fuel.position); mcyl(.011, .006, 10, cm.rubber, fuelHole); mbox(.09, .002, .05, cm.oil, -.03, -.002, 0, fuelHole);
+    // --- rechts achter de motor: accu op een bak; links: rembekrachtiger, hoofdremcilinder met reservoir, motorcomputer met kabelboom
+    mbox(.22, .02, .18, cm.dark, xa + .3, by - .255, W/2 - .42, tmp);
+    hose('bc', [V(xa + .36, by - .07, W/2 - .38), V(xa + .5, by - .06, W/2 - .45), V(axp - .12, bt + .04, ez0 + .38), V(axp, bt + .05, ez0 + .37)], .009, cm.cover, tmp, 5, 16);
+    const bz = -(W/2 - .55);
+    cylX(.1, .08, cm.cover, fwx + .04, by - .1, bz, tmp, 16); cylX(.028, .14, cm.alu, fwx + .15, by - .1, bz);
+    rbox(.07, .05, .08, .01, cm.cool, fwx + .15, by - .05, bz, tmp); mcyl(.02, .02, 10, cm.yel, tmp).position.set(fwx + .15, by - .015, bz);
+    hose('bl', [V(fwx + .2, by - .1, bz), V(fwx + .25, by - .2, bz - .1), V(wx - .2, wr + .2, -(W/2 - .35)), V(wx - .05, wr + .1, -(W/2 - .3))], .005, cm.steel, tmp, 4, 16);
+    mbox(.045, .04, .09, cm.cover, xa + .2, by - .1, -(W/2 - .4), tmp); mbox(.12, .01, .05, cm.dark, xa + .3, by - .13, -(W/2 - .32), tmp);
+    hose('wl', [V(xa + .18, by - .1, -(W/2 - .4)), V(fwx + .03, by + .05, -(W/2 - .5)), V(fwx + .03, by + .06, 0), V(ex0 - .2, bt + .13, ez0 + .05)], .013, cm.cover, tmp, 6, 20);
+    // koelvloeistof (rechts op het binnenscherm) en ruitensproeiervloeistof (links), radiateurslangen
+    const cwx = wx + .22;
+    rbox(.14, .1, .1, .02, cm.cool, cwx, by + .01, W/2 - .2, tmp); mcyl(.025, .02, 10, cm.cover, tmp).position.set(cwx, by + .07, W/2 - .2);
+    rbox(.14, .09, .1, .02, cm.plast, cwx, by + .005, -(W/2 - .2), tmp); mcyl(.025, .02, 10, cm.wash, tmp).position.set(cwx, by + .06, -(W/2 - .2));
+    hose('cr', [V(cwx - .06, by - .02, W/2 - .25), V(ex0 + .1, bt + .1, ez0 + .24)], .008, cm.cover, tmp, 5, 8);
+    rbox(.06, .05, .06, .01, cm.alu, ex0 + .1, bt + .06, ez0 + .2, tmp);
+    hose('ruh', [V(ex0 + .12, bt + .07, ez0 + .22), V(ex0 + .2, bt + .1, ez0 + .28), V(rx - .1, ry1 - .02, rw/2 - .05), V(rx - .03, ry1 - .04, rw/2 + .01)], .02, cm.rubber, tmp, 7, 18);
+    hose('rlh', [V(ex0 + .15, yb + .15, ez0 + .2), V(ex0 + .24, yb + .1, ez0 + .26), V(rx - .1, ry0 + .04, rw/2 - .05), V(rx - .03, ry0 + .03, rw/2 + .01)], .02, cm.rubber, tmp, 7, 18);
+    // isolatie op het schutbord
+    mbox(.01, by + .2 - (yb + .12), W - .34, cm.under, fwx + .005, (by + .2 + yb + .12)/2, 0, tmp);
+    // --- de dynamo (te stelen): aluminium met koelsleuven, poelie in de riemlijn, rode B+ dop
+    alt.position.set(axp, bt - .03, ez0 + .37);
+    cylZ(.07, .13, cm.alu, 0, 0, 0, alt, 16);
+    for (const dz of [-.045, -.015, .015, .045]) cylZ(.072, .008, cm.dark, 0, 0, dz, alt, 16);
+    cylZ(.03, .03, cm.steel, 0, 0, bz2 - (ez0 + .37), alt, 14); cylZ(.045, .02, cm.dark, 0, 0, .075, alt, 12);
+    mcyl(.012, .02, 8, cm.red, alt).position.set(0, .075, .03);
+    for (const y of [-.06, .06]) mbox(.05, .02, .03, cm.alu, -.06, y, -.03, alt);
+  }
   mergeMeshes(g, [tmp], true); g.remove(tmp);
-  // losse onderdelen (verdwijnen als ze gestolen zijn)
+  // ---------- losse onderdelen (verdwijnen als ze gestolen zijn) ----------
   // katalysator: glimmende pot met kegels, hitteschild en ribbels aan de onderkant
-  const cat = new THREE.Group(); cat.position.set((cx0 + cx1)/2, ey, ez); g.add(cat);
+  cat.position.set((cx0 + cx1)/2, ey, ez);
   const cl = cx0 - cx1 - .16; rbox(cl, .16, .23, .06, cm.steel, 0, 0, 0, cat); rbox(cl - .06, .025, .27, .01, cm.shield, 0, .088, 0, cat);
   for (let k = 0; k < 4; k++) mbox(.025, .006, .19, cm.chrome, -cl/2 + .07 + k*(cl - .14)/3, -.081, 0, cat);
   for (const s of [-1, 1]){ const cn = mcyl(.036, .1, 10, cm.steel, cat, .075); cn.rotation.z = -s*Math.PI/2; cn.position.x = s*(cl/2 + .045); }
-  // accu: zwarte bak met deksel, gele sticker, rode en zwarte pool met kabels
-  const bat = new THREE.Group(); bat.position.set(bx0 + .66, fy + .075, W/2 - .36); g.add(bat);
-  rbox(.2, .15, .16, .02, cm.bat, 0, 0, 0, bat); rbox(.2, .02, .16, .008, cm.trim, 0, .08, 0, bat); mbox(.16, .035, .004, cm.yel, 0, .01, .081, bat);
-  for (const [x, m] of [[.06, cm.red], [-.06, cm.dark]]){ mcyl(.015, .03, 8, m, bat).position.set(x, .1, .04); const cb = mcyl(.008, .16, 6, m, bat); cb.rotation.x = Math.PI/2; cb.position.set(x, .11, -.04); }
-  mergeMeshes(bat, [...bat.children], true);
-  // motorcomputer: aluminium kastje met koelribben en een sticker (de stekker blijft in de kabelboom hangen)
-  const ecu = new THREE.Group(); ecu.position.set(bx0 + .62, fy + .03, -(W/2 - .4)); g.add(ecu);
-  rbox(.17, .05, .13, .015, cm.ecu, 0, 0, 0, ecu); for (let k = 0; k < 4; k++) mbox(.14, .012, .006, cm.ecu, .01, .03, -.045 + k*.03, ecu);
-  mbox(.05, .004, .035, cm.label, .02, .027, .045, ecu); mergeMeshes(ecu, [...ecu.children], true);
-  mergeMeshes(radio, [...radio.children], true); mergeMeshes(airbag, [...airbag.children], true);
-  mergeMeshes(cat, [...cat.children], true);
-  // motorkap (scharniert bij de voorruit)
-  const hs = new THREE.Shape(); hs.moveTo(L/2 - .03, by); hs.lineTo(L/2 - .1, by + .12); hs.lineTo(xa, by + .3); hs.lineTo(xa, by); hs.lineTo(L/2 - .03, by);
+  if (open){
+    // accu: zwarte bak met deksel, gele sticker, rode en zwarte pool met kabels
+    bat.position.set(xa + .3, by - .17, W/2 - .42);
+    rbox(.2, .15, .16, .02, cm.bat, 0, 0, 0, bat); rbox(.2, .02, .16, .008, cm.trim, 0, .08, 0, bat); mbox(.16, .035, .004, cm.yel, 0, .01, .081, bat);
+    for (const [x, m] of [[.06, cm.red], [-.06, cm.dark]]){ mcyl(.015, .03, 8, m, bat).position.set(x, .1, .04); const cb = mcyl(.008, .16, 6, m, bat); cb.rotation.x = Math.PI/2; cb.position.set(x, .11, -.04); }
+    // motorcomputer: aluminium kastje met koelribben en een sticker (de stekker blijft in de kabelboom hangen)
+    ecu.position.set(xa + .3, by - .1, -(W/2 - .4));
+    rbox(.17, .05, .13, .015, cm.ecu, 0, 0, 0, ecu); for (let k = 0; k < 4; k++) mbox(.14, .012, .006, cm.ecu, .01, .03, -.045 + k*.03, ecu);
+    mbox(.05, .004, .035, cm.label, .02, .027, .045, ecu);
+  }
+  for (const G of [cat, bat, ecu, alt, fuel, fuelHole, tank, radio, airbag]) if (G.children.length) mergeMeshes(G, [...G.children], true);
+  fuelHole.visible = false;
+  // motorkap (scharniert bij de voorruit); bij een open auto een dunne kap met isolatiemat aan de binnenkant
   const hood = new THREE.Group(); hood.position.set(xa, by + .3, 0); g.add(hood);
-  const hm = ex(hs, dep, paint, hood); hm.position.set(-xa, -(by + .3), 0);
+  const hs = new THREE.Shape();
+  if (open){
+    hs.moveTo(L/2 - .03, by); hs.lineTo(L/2 - .1, by + .12); hs.lineTo(xa, by + .3); hs.lineTo(xa, by + .265); hs.lineTo(L/2 - .115, by + .09); hs.lineTo(L/2 - .06, by + .005); hs.lineTo(L/2 - .03, by);
+    const hm = ex(hs, W - .28, paint, hood, .015); hm.position.set(-xa, -(by + .3), 0);
+    const yU = x => by + .265 + (x - xa)*(.09 - .265)/(L/2 - .115 - xa) - .017, x0 = xa + .06, x1 = L/2 - .18, ins = new THREE.Shape();
+    ins.moveTo(x0, yU(x0)); ins.lineTo(x1, yU(x1)); ins.lineTo(x1, yU(x1) - .014); ins.lineTo(x0, yU(x0) - .014); ins.lineTo(x0, yU(x0));
+    const im = ex(ins, W - .56, cm.under, hood, 0); im.position.set(-xa, -(by + .3), 0);
+  } else {
+    hs.moveTo(L/2 - .03, by); hs.lineTo(L/2 - .1, by + .12); hs.lineTo(xa, by + .3); hs.lineTo(xa, by); hs.lineTo(L/2 - .03, by);
+    const hm = ex(hs, dep, paint, hood); hm.position.set(-xa, -(by + .3), 0);
+  }
   cat.traverse(o => { o.castShadow = false; });
-  return {g, hoodG:hood, cat, bat, ecu, radio, airbag, paint, wheels};
+  return {g, hoodG:hood, cat, bat, ecu, alt, fuel, fuelHole, tank, radio, airbag, paint, wheels};
 }
 // ---------- auto in de natuurkunde ----------
 function carBody(T, tr){
@@ -6203,7 +6411,12 @@ function makeCar(o){
   const C = Object.assign({id:o.id, type, col:o.col ?? 0xd23b3b, parts:o.parts ?? ALL_PARTS, hood:o.hood ? 1 : 0, hoodA:o.hood ? 1 : 0, T, body, junkT:0, grip:null}, md);
   carParts(C); CARS.push(C); syncMesh({body, mesh:C.g}); return C;
 }
-function carParts(C){ for (const p of PART_IDS) C[p].visible = hasPart(C, p); }
+function carParts(C){
+  const was = C._pm ?? C.parts;
+  for (const p of PART_IDS){ C[p].visible = hasPart(C, p); if ((was & (1 << PART_IDS.indexOf(p))) && !hasPart(C, p)) partDrop(C, p); }
+  if (C.fuelHole) C.fuelHole.visible = !hasPart(C, 'fuel');
+  C._pm = C.parts;
+}
 function removeCar(C){
   world.removeRigidBody(C.body); scene.remove(C.g);
   C.g.traverse(o => { if (o.geometry && (o.userData.baked || o.userData.own)) o.geometry.dispose(); });
@@ -6218,11 +6431,11 @@ function spawnCars(fresh){
   for (const C of CARS.slice()) removeCar(C);
   if (NET.mode === 'client') return;
   const list = !fresh && Array.isArray(company.cars) ? company.cars : null;
-  if (list) for (const o of list){ if (o && o.tr && o.tr.length === 7 && o.tr[1] > -2) makeCar(o); }
+  if (list) for (const o of list){ if (o && o.tr && o.tr.length === 7 && o.tr[1] > -2) makeCar(o.pv === PARTS_V ? o : Object.assign({}, o, {parts:(o.parts ?? 31) | 96})); }
   else LOT.forEach((s, i) => newLotCar(i));
   LOT.forEach(s => { s.free = 0; });
 }
-const carsSave = () => CARS.map(C => ({id:C.id, type:C.type, col:C.col, parts:C.parts, hood:C.hood, tr:trOf(C.body)}));
+const carsSave = () => CARS.map(C => ({id:C.id, type:C.type, col:C.col, parts:C.parts, pv:PARTS_V, hood:C.hood, tr:trOf(C.body)}));
 // auto in het eigen assenstelsel (x = naar voren, z = naar rechts)
 function carLocal(C, x, y, z){ const t = C.body.translation(), r = C.body.rotation(); _q2.set(r.x, r.y, r.z, r.w).invert(); return V3(x - t.x, y - t.y, z - t.z).applyQuaternion(_q2); }
 function carWorld(C, x, y, z){ const t = C.body.translation(), r = C.body.rotation(); _q2.set(r.x, r.y, r.z, r.w); return V3(x, y, z).applyQuaternion(_q2).add(V3(t.x, t.y, t.z)); }
@@ -6237,7 +6450,7 @@ const clYaw = o => o.rot ? Math.PI/2 : 0;
 function clW(o, u, v){ const a = clYaw(o), c = Math.cos(a), s = Math.sin(a); return {x:o.x + u*c + v*s, z:o.z - u*s + v*c}; }
 function clL(o, x, z){ const a = clYaw(o), c = Math.cos(a), s = Math.sin(a), dx = x - o.x, dz = z - o.z; return {u:dx*c - dz*s, v:dx*s + dz*c}; }
 const clBox = o => { const f = o.face === -1 ? -1 : 1, p = clW(o, CL.px, f*(CL.pz + .17)); return {x:p.x, y:1.15, z:p.z}; };
-const liftMat = {post:PAINT(0xc0392b, {roughness:.35}), run:M(0x3d434b, {metalness:.6, roughness:.45}), edge:M(0xf2c200, {roughness:.5}), steel:M(0x8d949c, {metalness:.8, roughness:.3}), dark:M(0x22252a, {roughness:.6}),
+const liftMat = {led:new THREE.MeshStandardMaterial({color:0xffffff, emissive:0xfff4e0, emissiveIntensity:1}), post:PAINT(0xc0392b, {roughness:.35}), run:M(0x3d434b, {metalness:.6, roughness:.45}), edge:M(0xf2c200, {roughness:.5}), steel:M(0x8d949c, {metalness:.8, roughness:.3}), dark:M(0x22252a, {roughness:.6}),
   box:M(0x2d3138, {roughness:.5}), up:new THREE.MeshStandardMaterial({color:0x0c3a12, emissive:0x22ff44, emissiveIntensity:1.1}), dn:new THREE.MeshStandardMaterial({color:0x3a0c0c, emissive:0xff2a2a, emissiveIntensity:1.1})};
 // vaste delen (palen, voetplaten, bedieningskast) horen bij de hal: buildHall roept dit aan
 function clStatic(o){
@@ -6274,7 +6487,10 @@ function clDyn(o){
   for (const su of [-1, 1]){ mbox(.24, .14, 2*CL.pz + .3, m.post, su*CL.px, .09, 0, part); for (const sv of [-1, 1]) mbox(.3, .32, .3, m.steel, su*CL.px, .14, sv*CL.pz, part); }
   // hydraulische cilinder onder een oprijplaat
   mcyl(.06, 2.6, 10, m.steel, part).rotation.z = Math.PI/2; part.children[part.children.length - 1].position.set(0, -.02, .8);
+  // werklicht: ledstrips aan de binnenkant van de oprijplaten en een lamp die de onderkant van de auto verlicht als de lift omhoog staat
+  for (const sv of [-1, 1]) mbox(4.3, .025, .02, m.led, 0, .045, sv*.52, part, false);
   mergeMeshes(g, [part], true); g.remove(part);
+  L.light = new THREE.PointLight(0xfff2dc, 0, 3.8, 1.3); L.light.position.set(0, -.1, 0); g.add(L.light);
   return L;
 }
 // na buildHall: liften bijwerken (nieuwe maken, verplaatste opnieuw, weggehaalde opruimen)
@@ -6361,7 +6577,7 @@ function garageStep(h){
     if (F && humanDriven(F) && t.y > .04 && carUp(C) > .5 && !carOnLift(C)) carGrip(C, F, h); else C.grip = null;
     // helemaal gesloopte auto die nergens op staat: de sloper sleept hem weg
     const gone = PART_IDS.filter(p => !hasPart(C, p)).length;
-    if (gone >= 3 && !carOnLift(C) && !C.grip) C.junkT += h; else C.junkT = 0;
+    if (gone >= 5 && !carOnLift(C) && !C.grip) C.junkT += h; else C.junkT = 0;
     if (C.junkT > 150){ notify(null, 'toast', '🚛 The scrapyard towed away a stripped car', '#9dd7ff'); removeCar(C); }
   }
   // nieuwe auto's op lege plekken van het parkeerterrein (een paar speluren later)
@@ -6385,23 +6601,27 @@ function hostSteal(P, C, part){
   if (!C || !PARTS[part] || !hasPart(C, part) || P.jail) return;
   if (!carOnLift(C)) return notify(P.id, 'toast', 'Put the car on your car lift first', '#ffcf5a');
   const t = C.body.translation(); if (Math.hypot(P.walk.x - t.x, P.walk.z - t.z) > 5) return;
-  if (!isNight()) return bust(P);
+  P.stealing = null;
   C.parts &= ~(1 << PART_IDS.indexOf(part)); carParts(C);
   lootOf()[part] = (lootOf()[part] || 0) + 1;
   company.stats.stolen = (company.stats.stolen || 0) + 1;
+  heatAdd(isNight() ? (part === 'cat' ? 10 : part === 'fuel' ? 8 : 5) : 20);
   notify(P.id, 'toast', `${PARTS[part].icon} ${PARTS[part].name} in your stash — sell it on the black market (computer)`, '#c9b8ff'); notify(null, 'sfx', 'loot');
   ftextAll({x:t.x, y:t.y + 1.2, z:t.z}, `${PARTS[part].icon} +${PARTS[part].name}`, '#c9b8ff');
+  // helemaal leeg: de sloper betaalt voor het kale karkas
+  if (!C.parts){ earn(CHOP_BONUS); company.stats.chopped = (company.stats.chopped || 0) + 1; notify(null, 'toast', `🏁 Fully stripped! The chop shop pays ${eur(CHOP_BONUS)} for the empty shell`, '#9dff7a'); notify(null, 'sfx', 'cash'); ftextAll({x:t.x, y:t.y + 1.7, z:t.z}, `🏁 +${eur(CHOP_BONUS)}`, '#9dff7a'); }
 }
-// overdag gepakt: borgsom betalen of uitzitten, de buit is in beslag genomen
-function bust(P){
+// opgepakt (src/16i): borgsom betalen of uitzitten, de buit is in beslag genomen; car = waar de politiewagen staat
+const BUST_TXT = {red:'caught red-handed at the car', search:'found by the police', wanted:'pulled over by a patrol while wanted'};
+function bust(P, why = 'red', car = null){
   if (P.jail) return;
-  const lost = lootVal(), bail = Math.round((BAIL_BASE + lost*.5)/10)*10;
+  const lost = lootVal(), bail = Math.round((BAIL_BASE + lost*.5 + heatOf()*5)/10)*10;
   company.loot = {};
-  P.jail = {t0:elapsed, until:elapsed + JAIL_T, bail, lost, x:P.walk.x, z:P.walk.z};
+  P.jail = {t0:elapsed, until:elapsed + JAIL_T, bail, lost, x:P.walk.x, z:P.walk.z, why, car};
   company.stats.busted = (company.stats.busted || 0) + 1;
-  STEAL = P === ME ? null : STEAL;
+  if (P === ME) stealAbort();
   notify(null, 'sfx', 'siren');
-  notify(null, 'toast', `🚓 ${P.name} got caught stealing car parts in broad daylight!`, '#ff6b6b');
+  notify(null, 'toast', `🚓 ${P.name} was ${BUST_TXT[why] || 'caught by the police'}!`, '#ff6b6b');
 }
 function payBail(P){
   const J = P && P.jail; if (!J) return;
@@ -6427,7 +6647,7 @@ function bmStep(h){
   const B = bmOf();
   if (!isNight()){ if (B.orders.length) B.orders = []; B.next = Math.min(B.next, elapsed + 20); return; }
   if (B.orders.length < 4 && elapsed >= B.next){
-    const part = pick(['cat', 'cat', 'ecu', 'ecu', 'bat', 'radio', 'airbag', 'airbag']), n = 1 + Math.floor(Math.random()*(part === 'cat' ? 3 : 2));
+    const part = pick(['cat', 'cat', 'ecu', 'ecu', 'bat', 'radio', 'airbag', 'airbag', 'alt', 'alt', 'fuel', 'fuel']), n = 1 + Math.floor(Math.random()*(part === 'cat' ? 3 : 2));
     B.orders.push({id:nid(), part, n, price:Math.round(PARTS[part].v*(1.1 + Math.random()*.5)/5)*5, who:pick(BM_WHO)});
     B.next = elapsed + 35 + Math.random()*45;
   }
@@ -6454,9 +6674,10 @@ function bmAction(a, g, pid){
 function bmHtml(){
   const B = bmOf(), lo = lootOf(), night = isNight(), s = company.stats || {};
   let h = `<div class="pcgrid"><div class="pcbox"><h3>🕶 Black market — ${night ? `<span style="color:#9dff7a">OPEN</span> until 06:00` : `<span style="color:#ff6b6b">CLOSED</span>`}</h3>`;
-  if (!night) h += `<div class="muted" style="text-align:left;margin:0">The buyers only come out in the dark: <b>21:00 – 06:00</b> (in ${Math.floor(minsUntil(NIGHT_FROM)/60)}h${String(Math.floor(minsUntil(NIGHT_FROM) % 60)).padStart(2, '0')}). Stealing by day = the police catch you.</div><button class="btn" id="bmSleep" style="width:auto;padding:8px 18px">😴 Wait until dark (skip to 21:00)</button>`;
+  if (!night) h += `<div class="muted" style="text-align:left;margin:0">The buyers only come out in the dark: <b>21:00 – 06:00</b> (in ${Math.floor(minsUntil(NIGHT_FROM)/60)}h${String(Math.floor(minsUntil(NIGHT_FROM) % 60)).padStart(2, '0')}). By day there are more patrols and witnesses everywhere.</div><button class="btn" id="bmSleep" style="width:auto;padding:8px 18px">😴 Wait until dark (skip to 21:00)</button>`;
+  h += polBmLine();
   h += `<h3 style="margin-top:14px">Your stash</h3><div>${PART_IDS.map(p => `<span class="bchip" style="display:inline-flex;gap:6px;align-items:center;background:#1b2330;border-radius:8px;padding:5px 9px;margin:3px">${PARTS[p].icon} ${PARTS[p].name} <b style="color:${lo[p] ? '#c9b8ff' : '#6b7685'}">×${lo[p] || 0}</b>${night && lo[p] ? `<button class="btn sm" data-fence="${p}" style="margin:0;padding:1px 8px">Fence ${eur(PARTS[p].v*FENCE)}</button>` : ''}</span>`).join('')}</div>
-    <div class="sub" style="margin-top:6px">Worth ${eur(lootVal())} · parts stolen ${s.stolen || 0} · earned here ${eur(s.bmEarned || 0)} · busted ${s.busted || 0}×${night ? ' · the fence always buys, but only pays ' + Math.round(FENCE*100) + '%' : ''}</div></div>`;
+    <div class="sub" style="margin-top:6px">Worth ${eur(lootVal())} · parts stolen ${s.stolen || 0} · cars stripped ${s.chopped || 0} · earned here ${eur(s.bmEarned || 0)} · police called ${s.alerts || 0}× · escaped ${s.escapes || 0}× · busted ${s.busted || 0}×${night ? ' · the fence always buys, but only pays ' + Math.round(FENCE*100) + '%' : ''}</div></div>`;
   h += `<div class="pcbox"><h3>Buyers tonight</h3>`;
   if (!night) h += `<div class="muted" style="text-align:left;margin:0">Come back after dark.</div>`;
   else if (!B.orders.length) h += `<div class="muted" style="text-align:left;margin:0">Nobody yet… new buyers show up during the night.</div>`;
@@ -6465,8 +6686,9 @@ function bmHtml(){
     1. Buy a <b>🚗 car lift</b> in the <b>Warehouse plan</b> tab (${eur(CL.price)}) and place it in your hall.<br>
     2. Fetch a car from the <b>parking lot</b> north of the hall: drive your forks under it from the <b>long side, between the wheels</b>, and lift.<br>
     3. Set it down on the two <b>runways</b> of the lift and back out. The red/green box on a post raises and lowers the lift.<br>
-    4. <b>Lift down:</b> open the hood (battery, ECU) and go to the driver door (stereo, airbag). <b>Lift up:</b> walk under the car and cut out the <b>catalytic converter</b>.<br>
-    5. Hold ${keyName(SET.keys.gebruik[0])} to take a part. ⚠ <b>Only at night</b> — by day the police arrest you: pay bail or sit it out, and they take your stash.</div>${night ? `<div class="sub" style="margin-top:10px;color:#ffb0a0">🤫 ${casFound() ? 'See you in the back room later?' : 'Psst… feeling lucky? There is a back room somewhere in town. Look for a red lamp above a side door and knock.'}</div>` : ''}</div>`;
+    4. <b>Lift down:</b> open the hood (battery, ECU, alternator) and go to the driver door (stereo, airbag). <b>Lift up:</b> walk under the car: cut out the <b>catalytic converter</b> or drill the <b>fuel tank</b>.<br>
+    5. Hold ${keyName(SET.keys.gebruik[0])} to take a part. Strip a car completely and the chop shop pays ${eur(CHOP_BONUS)} extra for the shell.<br>
+    6. 🚓 <b>Police:</b> patrols drive the main road and the town. Noise near a patrol (the grinder is loud!) or a witness = someone calls them. Then you have a few seconds: get away from the car and hide (office, outside the hall, far away). Caught = bail + stash gone. Got away = wanted for a while. Night, closed roller doors and low heat keep you safe.</div>${night ? `<div class="sub" style="margin-top:10px;color:#ffb0a0">🤫 ${casFound() ? 'See you in the back room later?' : 'Psst… feeling lucky? There is a back room somewhere in town. Look for a red lamp above a side door and knock.'}</div>` : ''}</div>`;
   return h;
 }
 function bmWire(B){
@@ -6476,22 +6698,32 @@ function bmWire(B){
 }
 
 // ---------- wat kan ik hier doen? (te voet) ----------
+// het kastje van de lift wint alleen als je er echt voor staat; anders eerst de auto (de voorkant zit er vlakbij)
 function garageTarget(P){
   const W = P.walk;
-  for (const L of LIFTS.values()){ const b = clBox(L.o); if (Math.hypot(W.x - b.x, W.z - b.z) < 1.35) return {kind:'lift', L, label:L.dir ? 'stop the car lift' : L.h < .05 ? 'raise the car lift' : L.h > CL.max - .05 ? 'lower the car lift' : (L.last > 0 ? 'lower the car lift' : 'raise the car lift'), x:b.x, y:1.5, z:b.z}; }
+  let lt = null, ld = 1.35;
+  for (const L of LIFTS.values()){ const b = clBox(L.o), d = Math.hypot(W.x - b.x, W.z - b.z); if (d < ld){ ld = d; lt = {kind:'lift', L, label:L.dir ? 'stop the car lift' : L.h < .05 ? 'raise the car lift' : L.h > CL.max - .05 ? 'lower the car lift' : (L.last > 0 ? 'lower the car lift' : 'raise the car lift'), x:b.x, y:1.5, z:b.z}; } }
+  if (lt && ld < .75) return lt;
+  const ct = carTarget(P); return ct && ct.kind !== 'info' ? ct : lt || ct;
+}
+function carTarget(P){
+  const W = P.walk;
   let best = null, bd = 1e9;
   for (const C of CARS){ const t = C.body.translation(), d = Math.hypot(W.x - t.x, W.z - t.z); if (d < 4.2 && d < bd){ bd = d; best = C; } }
   if (!best) return null;
-  const C = best, T = C.T, L = carOnLift(C), l = carLocal(C, W.x, (W.y || 0) + 1, W.z), warn = isNight() ? '' : ' ⚠ daylight: the police will catch you!';
+  const C = best, T = C.T, L = carOnLift(C), l = carLocal(C, W.x, (W.y || 0) + 1, W.z), warn = isNight() ? '' : ' ⚠ daylight: witnesses call the police!';
   const steal = (part, why) => hasPart(C, part) ? {kind:'steal', C, part, label:`hold: ${why}${warn}`, x:W.x, y:1.2, z:W.z} : null;
+  // het onderdeel het dichtst bij waar je staat (loop naar de kant waar het zit)
+  const WHY = {cat:'cut out the catalytic converter', fuel:'drill the tank and drain the fuel', ecu:'unplug the engine computer (ECU)', bat:'take the battery', alt:'unbolt the alternator'};
+  const near = list => { let b = null, bd = 1e9; for (const p of list){ if (!hasPart(C, p)) continue; const o = p === 'fuel' ? C.tank : C[p], d = Math.hypot(l.x - o.position.x, l.z - o.position.z); if (d < bd){ bd = d; b = p; } } return b ? steal(b, WHY[b]) : null; };
   if (L){
     if (L.h > 1.4 && Math.abs(l.x) < T.L/2 - .2 && Math.abs(l.z) < T.W/2){
-      return steal('cat', 'cut out the catalytic converter') || {kind:'info', label:'the catalytic converter is already gone', x:W.x, y:1.2, z:W.z};
+      return near(['cat', 'fuel']) || {kind:'info', label:'nothing left to take from below', x:W.x, y:1.2, z:W.z};
     }
     if (L.h < .55){
-      if (l.x > T.L/2 - .4 && l.x < T.L/2 + 1.5 && Math.abs(l.z) < T.W/2 + .5){
+      if (l.x > T.prof[0] + .3 && l.x < T.L/2 + 1.5 && Math.abs(l.z) < T.W/2 + 1.0){
         if (!C.hood) return {kind:'hood', C, label:'open the hood', x:W.x, y:1.2, z:W.z};
-        return steal('ecu', 'unplug the engine computer (ECU)') || steal('bat', 'take the battery') || {kind:'hood', C, label:'close the hood', x:W.x, y:1.2, z:W.z};
+        return near(['ecu', 'bat', 'alt']) || {kind:'hood', C, label:'close the hood', x:W.x, y:1.2, z:W.z};
       }
       if (l.z < -(T.W/2 - .15) && l.z > -(T.W/2 + 1.5) && l.x > -1.2 && l.x < T.prof[0] + .3){
         return steal('radio', 'rip out the car stereo') || steal('airbag', 'take the airbag out of the steering wheel') || {kind:'info', label:'nothing left behind the driver door', x:W.x, y:1.2, z:W.z};
@@ -6505,7 +6737,7 @@ function garageTarget(P){
 function garageUse(tg){
   if (tg.kind === 'lift'){ if (NET.mode === 'client') netSend({t:'cmd', c:'clift', id:tg.L.id}); else liftToggle(tg.L, ME); }
   else if (tg.kind === 'hood'){ if (NET.mode === 'client') netSend({t:'cmd', c:'hood', id:tg.C.id}); else hostHood(ME, tg.C); }
-  else if (tg.kind === 'steal'){ STEAL = {id:tg.C.id, part:tg.part, t:0, T:PARTS[tg.part].t, sfx:0}; }
+  else if (tg.kind === 'steal'){ STEAL = {id:tg.C.id, part:tg.part, t:0, T:PARTS[tg.part].t, sfx:0}; stealNote(true); }
   else if (tg.kind === 'info') toast(tg.label, '#9dd7ff');
   else return false;
   return true;
@@ -6514,6 +6746,7 @@ function garageCmd(P, d){
   if (d.c === 'clift'){ liftToggle(LIFTS.get(d.id), P); return true; }
   if (d.c === 'hood'){ hostHood(P, CARS.find(C => C.id === d.id)); return true; }
   if (d.c === 'steal'){ hostSteal(P, CARS.find(C => C.id === d.id), d.part); return true; }
+  if (d.c === 'stealing'){ P.stealing = d.on && PARTS[d.part] ? {id:d.id, part:d.part, t0:elapsed} : null; return true; }
   if (d.c === 'bail'){ payBail(P); return true; }
   return false;
 }
@@ -6535,9 +6768,103 @@ function applyCars(list){
 function applyLifts(list){ for (const [id, hh, dir] of (list || [])){ const L = LIFTS.get(id); if (!L) continue; L.h = hh; L.dir = dir; L.body.setTranslation({x:L.o.x, y:hh, z:L.o.z}, true); } }
 
 // ---------- beeld, geluid en het vasthouden van E (elk frame, ook op een client) ----------
-const SPKN = 160, SPK = [], spkMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(.02, .02, .07), new THREE.MeshBasicMaterial({color:0xffc94a}), SPKN);
+const SPKN = 220, SPK = [], spkMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(.02, .02, .07), new THREE.MeshBasicMaterial({color:0xffffff}), SPKN);
 spkMesh.count = 0; spkMesh.frustumCulled = false; scene.add(spkMesh);
-function sparkAdd(x, y, z){ if (SPK.length >= SPKN) SPK.shift(); const a = Math.random()*6.28, s = 1.5 + Math.random()*3; SPK.push({x, y, z, vx:Math.cos(a)*s, vy:-.5 - Math.random()*2.5, vz:Math.sin(a)*s, t:0}); }
+const SPK_COL = [new THREE.Color(0xffc94a), new THREE.Color(0xd8b24a)];
+for (let i = 0; i < SPKN; i++) spkMesh.setColorAt(i, SPK_COL[0]);
+function sparkAdd(x, y, z){ if (SPK.length >= SPKN) SPK.shift(); const a = Math.random()*6.28, s = 1.5 + Math.random()*3; SPK.push({x, y, z, vx:Math.cos(a)*s, vy:-.5 - Math.random()*2.5, vz:Math.sin(a)*s, t:0, c:0}); }
+// benzinedruppel: valt recht naar beneden in de jerrycan
+function dropAdd(x, y, z){ if (SPK.length >= SPKN) SPK.shift(); SPK.push({x, y, z, vx:(Math.random() - .5)*.1, vy:-.4, vz:(Math.random() - .5)*.1, t:0, c:1}); }
+// ---------- slopen: animatie per onderdeel (alleen bij wie sloopt) ----------
+const _stv = new THREE.Vector3();
+let POSE_HOLD = null;
+function stealPose(C, part, k){
+  const o = C[part]; if (!o || part === 'fuel') return;
+  const R = o.userData.rest || (o.userData.rest = {p:o.position.clone(), r:o.rotation.clone()});
+  o.position.copy(R.p); o.rotation.copy(R.r);
+  if (k <= 0) return;
+  const t = performance.now()/1000, jit = (a, f = 31) => Math.sin(t*f)*a, up = (a, b) => clamp((k - a)/(b - a), 0, 1);
+  if (part === 'cat'){
+    // trilt van de slijptol; na de eerste snede zakt de voorkant (draait om de achterste flens)
+    o.position.y += jit(.003, 47); o.position.z += jit(.002, 39);
+    const a = -.26*up(.5, .62) - .05*up(.62, 1), c = Math.cos(a), sn = Math.sin(a);
+    o.position.x += .33*(c - 1); o.position.y += .33*sn; o.rotation.z += a;
+  } else if (part === 'bat'){ const u = up(.55, 1); o.rotation.y += k < .55 ? jit(.02) : 0; o.position.y += u*.3; o.position.z += u*.12; o.rotation.x += u*.18; }
+  else if (part === 'ecu'){ const u = up(.5, 1); o.rotation.x += k < .5 ? jit(.06, 24) : 0; o.position.y += u*.22; o.position.z -= u*.1; o.rotation.z += u*.3; }
+  else if (part === 'alt'){ const u = up(.6, 1); o.rotation.x += k < .6 ? jit(.03, 18) : 0; o.position.y += u*.28; o.position.z += u*.1; o.rotation.y += u*.4; }
+  else if (part === 'radio'){ const u = up(.4, 1); o.position.y += k < .4 ? jit(.003) : 0; o.position.x -= u*.24; }
+  else if (part === 'airbag'){ const u = up(.7, 1); o.position.x -= u*.16; o.position.y += u*.07; o.rotation.z += jit(.02)*(1 - u); }
+}
+function stealAbort(){ if (!STEAL) return; const C = CARS.find(c => c.id === STEAL.id); if (C){ stealPose(C, STEAL.part, 0); C.fuel.visible = hasPart(C, 'fuel'); C.fuelHole.visible = !C.fuel.visible; } stealNote(false); STEAL = null; }
+// de host moet weten dat je bezig bent (politie: lawaai en getuigen)
+function stealNote(on){
+  if (!STEAL) return;
+  if (NET.mode === 'client') netSend({t:'cmd', c:'stealing', id:STEAL.id, part:STEAL.part, on:on ? 1 : 0});
+  else if (ME) ME.stealing = on ? {id:STEAL.id, part:STEAL.part, t0:elapsed} : null;
+}
+// jerrycan op de vloer onder de tank (tijdens het tappen)
+const JERRY = (() => {
+  const g = new THREE.Group(), red = M(0xc4231f, {roughness:.45}), blk = M(0x1d1f22, {roughness:.6});
+  const fill = new THREE.Group(); g.add(fill); rbox(.3, .36, .14, .03, red, 0, .18, 0, fill); fill.children[0].position.y = .18; fill.position.y = 0;
+  rbox(.31, .36, .15, .03, M(0x8a1a17, {roughness:.5, transparent:true, opacity:.55}), 0, .18, 0, g);
+  mbox(.16, .03, .03, blk, -.05, .39, 0, g); mbox(.03, .05, .03, blk, .1, .385, 0, g); mcyl(.025, .06, 8, red, g).position.set(.11, .42, 0);
+  g.visible = false; scene.add(g); return g;
+})();
+// ---------- losse onderdelen: vallen, stuiteren en vliegen dan naar wie ze gesloopt heeft (alleen beeld) ----------
+const LOOSE = [], _lb = new THREE.Box3();
+const BOLT_GEO = new THREE.CylinderGeometry(.009, .009, .04, 6), BOLT_MAT = M(0xa3a9b0, {metalness:.8, roughness:.35});
+const DROP_SND = {cat:'clang', bat:'thunk', alt:'thunk', fuel:'thunk', ecu:'tink', radio:'tink', airbag:'tink', bolt:'tink'};
+function looseAdd(src, kind, o = {}){
+  if (LOOSE.length > 40) looseKill(0);
+  src.updateWorldMatrix(true, true);
+  const c = src.clone(true), piv = new THREE.Group(); c.visible = true; c.traverse(q => { q.visible = true; });
+  src.matrixWorld.decompose(c.position, c.quaternion, c.scale); piv.add(c); scene.add(piv); piv.updateMatrixWorld(true);
+  _lb.setFromObject(c); const ctr = _lb.getCenter(new THREE.Vector3()), hy = Math.max(.01, (_lb.max.y - _lb.min.y)/2);
+  piv.position.copy(ctr); c.position.sub(ctr);
+  const L = {g:piv, kind, hy, v:new THREE.Vector3(o.vx || 0, o.vy || 0, o.vz || 0), w:o.w || 0, t:0, fly:o.fly ?? 99, life:o.life ?? 12, to:o.to || null, snd:0, own:!!o.own};
+  LOOSE.push(L); return L;
+}
+function looseKill(i){ const L = LOOSE[i]; scene.remove(L.g); if (L.own) L.g.traverse(q => { if (q.geometry && q.geometry !== BOLT_GEO) q.geometry.dispose(); }); LOOSE.splice(i, 1); }
+function boltDrop(par, x, plug){
+  par.updateWorldMatrix(true, false);
+  const m = new THREE.Mesh(BOLT_GEO, BOLT_MAT); m.position.copy(par.localToWorld(_stv.set(x, 0, (Math.random() - .5)*.16))); m.rotation.set(Math.random()*3, Math.random()*3, Math.random()*3);
+  if (plug){ const q = looseAdd(par, 'bolt', {vx:(Math.random() - .5)*.4, vz:(Math.random() - .5)*.4, w:6, life:8}); return q; }
+  scene.add(m); const L = looseAdd(m, 'bolt', {vx:(Math.random() - .5)*.8, vy:.3, vz:(Math.random() - .5)*.8, w:8, life:8}); scene.remove(m); return L;
+}
+// een onderdeel is net verdwenen: laat het (los) vallen of eruit springen; wie er het dichtst bij staat krijgt het
+function partDrop(C, p){
+  if (!C.g.parent || camera.position.distanceTo(C.g.position) > 45) return;
+  const t = C.body.translation();
+  let to = null, bd = 6; for (const P of players){ if (P.drive !== null || P.car || P.truck) continue; const d = Math.hypot(P.walk.x - t.x, P.walk.z - t.z); if (d < bd){ bd = d; to = P; } }
+  if (p === 'fuel'){
+    // de volle jerrycan (bij wie zelf tapte staat hij er al)
+    C.fuel.updateWorldMatrix(true, false); const w = C.fuel.localToWorld(_stv.set(0, 0, 0));
+    if (!JERRY.visible){ JERRY.position.set(w.x, 0, w.z); JERRY.rotation.y = C.g.rotation.y; }
+    JERRY.children[0].scale.y = 1; JERRY.visible = true; looseAdd(JERRY, 'fuel', {fly:.7, to}); JERRY.visible = false; return;
+  }
+  const L = looseAdd(C[p], p, p === 'cat' ? {vy:-.2, w:.8, fly:1.6, to} : {vy:1.7, vx:to ? (to.walk.x - t.x)*.25 : 0, vz:to ? (to.walk.z - t.z)*.25 : 0, w:2, fly:.35, to});
+  L.g.traverse(q => { q.castShadow = true; });
+  stealPose(C, p, 0);
+}
+const _lt = new THREE.Vector3();
+function looseStep(dt){
+  for (let i = LOOSE.length - 1; i >= 0; i--){
+    const L = LOOSE[i], g = L.g; L.t += dt;
+    if (L.to && L.t > L.fly && players.includes(L.to)){
+      // naar de dief toe, steeds kleiner (in de tas)
+      const P = L.to, f = Math.min(1, dt*9); _lt.set(P.walk.x, (P.walk.y || 0) + .9, P.walk.z); g.position.lerp(_lt, f);
+      const s = Math.max(0, 1 - (L.t - L.fly)/.55); g.scale.setScalar(s); g.rotation.y += dt*6;
+      if (s <= .02){ looseKill(i); } continue;
+    }
+    L.v.y -= 9.8*dt; g.position.addScaledVector(L.v, dt); g.rotation.y += L.w*dt;
+    if (g.position.y < L.hy){
+      g.position.y = L.hy;
+      if (L.v.y < -1.1 && L.snd < 3){ L.snd++; sfxAt(DROP_SND[L.kind] || 'tink', g.position.x, 0, g.position.z); }
+      L.v.y *= -.28; L.v.x *= .55; L.v.z *= .55; L.w *= .5; if (Math.abs(L.v.y) < .3) L.v.y = 0;
+    }
+    if (L.t > L.life){ const s = Math.max(0, 1 - (L.t - L.life)/.6); g.scale.setScalar(s); if (s <= 0) looseKill(i); }
+  }
+}
 const _spk3 = new THREE.Object3D();
 let humT = 0;
 function garageFx(dt){
@@ -6545,28 +6872,57 @@ function garageFx(dt){
     if (NET.mode !== 'client') syncMesh({body:C.body, mesh:C.g}); else { C.g.position.copy(C.body.translation()); C.g.quaternion.copy(C.body.rotation()); }
     C.hoodA += clamp(C.hood - C.hoodA, -dt*1.6, dt*1.6); C.hoodG.rotation.z = C.hoodA*1.15;
   }
-  for (const L of LIFTS.values()){ L.g.position.y = L.h; }
+  for (const L of LIFTS.values()){ L.g.position.y = L.h; if (L.light) L.light.intensity = clamp((L.h - .7)/.6, 0, 1)*3.2; }
   // hydraulisch zoemen van een lift die beweegt (dichtbij)
   humT -= dt; if (humT <= 0){ humT = .42; for (const L of LIFTS.values()) if (L.dir && camera.position.distanceTo(V3(L.o.x, 1, L.o.z)) < 22){ sfx('hum'); break; } }
-  // E vasthouden: onderdeel eruit halen
+  // E vasthouden: onderdeel eruit halen (met een animatie per onderdeel, vonken, boren en tappen)
   if (STEAL){
     const tg = state === 'play' && !panelOpen() && ME && !ME.jail ? interactTarget(ME) : null;
-    if (!tg || tg.kind !== 'steal' || tg.C.id !== STEAL.id || tg.part !== STEAL.part || !down('gebruik')){ if (STEAL.t > .3) toast('Stopped', '#ffcf5a'); STEAL = null; }
+    if (!tg || tg.kind !== 'steal' || tg.C.id !== STEAL.id || tg.part !== STEAL.part || !down('gebruik')){ if (STEAL.t > .3) toast('Stopped', '#ffcf5a'); stealAbort(); }
     else {
+      const C = tg.C, pt = STEAL.part, k0 = STEAL.t/STEAL.T;
       STEAL.t += dt; STEAL.sfx -= dt;
-      const C = tg.C;
-      if (STEAL.part === 'cat'){ if (STEAL.sfx <= 0){ STEAL.sfx = .45; sfx('grind'); } const p = carWorld(C, .15, C.T.yb - .12, -(C.T.W/2 - .5)); for (let k = 0; k < 3; k++) sparkAdd(p.x, p.y, p.z); }
-      else if (STEAL.sfx <= 0){ STEAL.sfx = .55; sfx('wrench'); }
-      if (STEAL.t >= STEAL.T){ const s = STEAL; STEAL = null; if (NET.mode === 'client') netSend({t:'cmd', c:'steal', id:s.id, part:s.part}); else hostSteal(ME, C, s.part); }
+      const k = Math.min(1, STEAL.t/STEAL.T);
+      stealPose(C, pt, k);
+      if (pt === 'cat'){
+        // eerst de voorste flens doorslijpen, dan zakt de kat aan die kant, dan de achterste
+        if (STEAL.sfx <= 0){ STEAL.sfx = .45; sfx('grind'); }
+        C.cat.updateWorldMatrix(true, false); const p = C.cat.localToWorld(_stv.set(k < .5 ? .33 : -.33, .02, 0));
+        for (let n = 0; n < 3; n++) sparkAdd(p.x, p.y, p.z);
+        if (k0 < .5 && k >= .5){ sfx('clang'); for (let n = 0; n < 2; n++) boltDrop(C.cat, .33); }
+      } else if (pt === 'fuel'){
+        // boren tot het lek is, dan loopt de tank leeg in een jerrycan
+        C.fuel.updateWorldMatrix(true, false); const p = C.fuel.localToWorld(_stv.set(0, -.01, 0));
+        if (k < .35){ if (STEAL.sfx <= 0){ STEAL.sfx = .45; sfx('drill'); } if (Math.random() < .5) sparkAdd(p.x, p.y, p.z); }
+        else {
+          if (k0 < .35){ boltDrop(C.fuel, 0, true); sfx('tink'); C.fuel.visible = false; C.fuelHole.visible = true; }
+          if (STEAL.sfx <= 0){ STEAL.sfx = .5; sfx('pour'); }
+          JERRY.visible = true; JERRY.position.set(p.x, 0, p.z); JERRY.rotation.y = -C.g.rotation.y;
+          for (let n = 0; n < 2; n++) dropAdd(p.x + (Math.random() - .5)*.02, p.y, p.z + (Math.random() - .5)*.02);
+          JERRY.children[0].scale.y = .2 + .8*(k - .35)/.65;
+        }
+      } else {
+        if (STEAL.sfx <= 0){ STEAL.sfx = .55; sfx('wrench'); }
+        for (const th of [.3, .6]) if (k0 < th && k >= th) sfx('tink');
+      }
+      if (STEAL.t >= STEAL.T){
+        const s = STEAL; stealNote(false); STEAL = null; POSE_HOLD = {C, part:s.part, t:2};
+        if (NET.mode === 'client') netSend({t:'cmd', c:'steal', id:s.id, part:s.part}); else hostSteal(ME, C, s.part);
+      }
     }
   }
+  if (POSE_HOLD && (POSE_HOLD.t -= dt) < 0){ if (CARS.includes(POSE_HOLD.C)) stealPose(POSE_HOLD.C, POSE_HOLD.part, 0); POSE_HOLD = null; }
+  if (!STEAL && JERRY.visible) JERRY.visible = false;
+  looseStep(dt);
   const hb = $('holdBar');
   if (hb){ hb.style.display = STEAL ? 'block' : 'none'; if (STEAL){ hb.firstChild.textContent = `${PARTS[STEAL.part].icon} ${PARTS[STEAL.part].name}…`; hb.lastChild.style.width = Math.min(100, STEAL.t/STEAL.T*100) + '%'; } }
   // vonken van de slijptol
-  for (let i = SPK.length - 1; i >= 0; i--){ const q = SPK[i]; q.t += dt; q.vy -= 9.8*dt; q.x += q.vx*dt; q.y += q.vy*dt; q.z += q.vz*dt; if (q.y < .01){ q.y = .01; q.vy *= -.3; q.vx *= .5; q.vz *= .5; } if (q.t > .6) SPK.splice(i, 1); }
-  SPK.forEach((q, i) => { _spk3.position.set(q.x, q.y, q.z); _spk3.lookAt(q.x + q.vx, q.y + q.vy, q.z + q.vz); _spk3.updateMatrix(); spkMesh.setMatrixAt(i, _spk3.matrix); });
-  spkMesh.count = SPK.length; spkMesh.instanceMatrix.needsUpdate = true;
-  policeFx(dt); partHighlight(); partsHud();
+  for (let i = SPK.length - 1; i >= 0; i--){ const q = SPK[i]; q.t += dt; q.vy -= 9.8*dt; q.x += q.vx*dt; q.y += q.vy*dt; q.z += q.vz*dt;
+    if (q.c){ if (q.y < .36 || q.t > 1.5) SPK.splice(i, 1); continue; }
+    if (q.y < .01){ q.y = .01; q.vy *= -.3; q.vx *= .5; q.vz *= .5; } if (q.t > .6) SPK.splice(i, 1); }
+  SPK.forEach((q, i) => { _spk3.position.set(q.x, q.y, q.z); _spk3.lookAt(q.x + q.vx, q.y + q.vy, q.z + q.vz); _spk3.updateMatrix(); spkMesh.setMatrixAt(i, _spk3.matrix); spkMesh.setColorAt(i, SPK_COL[q.c]); });
+  spkMesh.count = SPK.length; spkMesh.instanceMatrix.needsUpdate = true; if (spkMesh.instanceColor) spkMesh.instanceColor.needsUpdate = true;
+  policeFx(dt); polFx(dt); partHighlight(); partsHud();
 }
 // ---------- welk onderdeel bedoel je? gele gloed (ook door de carrosserie heen) en een lijstje bij de auto ----------
 const PHL = (() => {
@@ -6579,8 +6935,8 @@ function partHighlight(){
   PHL.part = null;
   const C0 = STEAL ? CARS.find(c => c.id === STEAL.id) : null;
   const tg = state === 'play' && ME && !panelOpen() ? (C0 ? {kind:'steal', C:C0, part:STEAL.part} : interactTarget(ME)) : null;
-  const o = !tg || !tg.C ? null : tg.kind === 'steal' ? tg.C[tg.part] : tg.kind === 'hood' && !tg.C.hood ? tg.C.hoodG : null;
-  if (!o || !o.visible){ PHL.visible = false; return; }
+  const o = !tg || !tg.C ? null : tg.kind === 'steal' ? (tg.part === 'fuel' ? tg.C.tank : tg.C[tg.part]) : tg.kind === 'hood' && !tg.C.hood ? tg.C.hoodG : null;
+  if (!o || !o.visible || (tg.kind === 'steal' && !hasPart(tg.C, tg.part))){ PHL.visible = false; return; }
   o.updateWorldMatrix(true, true); _pb.setFromObject(o); _pb.getCenter(PHL.position); _pb.getSize(_pv); PHL.scale.copy(_pv).addScalar(.04);
   PHL.visible = true; PHL.part = tg.kind === 'steal' ? tg.part : null;
   const k = .5 + .5*Math.sin(performance.now()/150); PHL.material.opacity = .1 + .16*k; PHL.children[0].material.opacity = .55 + .45*k;
@@ -6594,22 +6950,27 @@ function partsHud(){
   }
   if (!C){ if (el.style.display !== 'none') el.style.display = 'none'; return; }
   const L = carOnLift(C), cur = STEAL && STEAL.id === C.id ? STEAL.part : PHL.part, night = isNight();
-  const key = [C.id, C.parts, !!L, cur, night].join(':'); el.style.display = 'block';
+  const pl = L ? polHudLine() : '', key = [C.id, C.parts, !!L, cur, night, pl].join(':'); el.style.display = 'block';
   if (el.dataset.k === key) return; el.dataset.k = key;
   el.innerHTML = `<b>🚗 ${C.T.name} — parts inside</b>` + PART_IDS.map(p => { const has = hasPart(C, p);
       return `<div class="pt ${has ? '' : 'gone'} ${cur === p ? 'cur' : ''}">${PARTS[p].icon} ${PARTS[p].name}${has ? ` <i>${eur(PARTS[p].v)}</i>` : ' — taken'}${has ? `<span>${PARTS[p].how}</span>` : ''}</div>`; }).join('')
-    + (L ? (night ? '<div class="ok">🌙 Night — strip it before sunrise</div>' : '<div class="warn">☀ Daylight — the police will catch you</div>') : '<div class="sub" style="margin-top:6px">Lift it onto your car lift with a forklift to strip it</div>');
+    + (L ? (night ? '<div class="ok">🌙 Night — strip it before sunrise</div>' : '<div class="warn">☀ Daylight — witnesses will call the police</div>') + pl : '<div class="sub" style="margin-top:6px">Lift it onto your car lift with a forklift to strip it</div>');
 }
 // ---------- politie bij een opgepakte speler (alleen beeld) ----------
 const polMats = {blue:new THREE.MeshStandardMaterial({color:0x0a1a66, emissive:0x2255ff, emissiveIntensity:2}), red:new THREE.MeshStandardMaterial({color:0x660a0a, emissive:0xff2222, emissiveIntensity:2}), stripe:M(0x1e4fd6, {roughness:.4}), orange:M(0xff7a1a, {roughness:.4})};
 polMats.blue.userData.dyn = polMats.red.userData.dyn = true;
+const BEAM_GEO = (() => { const q = new THREE.ConeGeometry(1.5, 11, 16, 1, true); q.translate(0, -5.5, 0); q.rotateZ(Math.PI/2); return q; })();
+const BEAM_MAT = new THREE.MeshBasicMaterial({color:0xfff0c8, transparent:true, opacity:.08, depthWrite:false, blending:THREE.AdditiveBlending, side:THREE.DoubleSide});
 function policeCar(){
   const md = carModel('sedan', 0xf4f6f8), g = md.g;
   for (const sz of [-1, 1]){ mbox(3.2, .12, .01, polMats.stripe, -.2, .62, sz*.905, g); mbox(3.2, .05, .01, polMats.orange, -.2, .54, sz*.905, g); }
   mbox(.3, .08, 1.0, liftMat.dark, -.45, 1.47, 0, g);
   const lb = mbox(.24, .09, .38, polMats.blue, -.45, 1.55, -.24, g), lr = mbox(.24, .09, .38, polMats.blue, -.45, 1.55, .24, g);
   const cop = personModel(0x1d3a8a, 0x0e1b3d, null, scene);
-  return {g, lb, lr, cop, paint:md.paint};
+  // koplampbundels (alleen 's nachts zichtbaar, src/16i)
+  const T = CAR_T.sedan, beam = new THREE.Group(); beam.visible = false; g.add(beam);
+  for (const sz of [-1, 1]){ const c = new THREE.Mesh(BEAM_GEO, BEAM_MAT); c.position.set(T.L/2 - .02, T.yb + .35, sz*(T.W/2 - .25)); c.rotation.set(sz*.06, 0, -.09); c.renderOrder = 3; beam.add(c); }
+  return {g, lb, lr, cop, paint:md.paint, beam};
 }
 // waar de politieauto stopt: buiten de hal, op vrije grond zo dicht mogelijk bij de dader
 function policeSpot(x, z){
@@ -6624,8 +6985,8 @@ function policeFx(dt){
     let B = BUST.get(P.id);
     if (P.jail && !B){
       B = policeCar(); BUST.set(P.id, B); scene.add(B.g);
-      const x = P.jail.x ?? P.walk.x, z = P.jail.z ?? P.walk.z, S = policeSpot(x, z), dx = x - S.x, dz = z - S.z, d = Math.hypot(dx, dz) || 1;
-      B.g.position.set(S.x, 0, S.z); B.g.rotation.y = Math.atan2(-dz, dx) + Math.PI/2; B.t = 0;
+      const x = P.jail.x ?? P.walk.x, z = P.jail.z ?? P.walk.z, pc = P.jail.car, S = pc ? {x:pc[0], z:pc[1]} : policeSpot(x, z), dx = x - S.x, dz = z - S.z, d = Math.hypot(dx, dz) || 1;
+      B.g.position.set(S.x, 0, S.z); B.g.rotation.y = pc ? pc[2] : Math.atan2(-dz, dx) + Math.PI/2; B.t = 0;
       // de agent staat naast je (de auto staat buiten)
       B.cop.g.position.set(x - dx/d*1.05, 0, z - dz/d*1.05); B.cop.g.rotation.set(0, Math.atan2(-dz, dx), 0);
     } else if (!P.jail && B){ scene.remove(B.g, B.cop.g); B.g.traverse(o => { if (o.geometry && (o.userData.baked || o.userData.own)) o.geometry.dispose(); }); B.paint.dispose(); BUST.delete(P.id); }
@@ -6639,10 +7000,10 @@ function garageHud(){
   el.style.display = J && state === 'play' ? 'flex' : 'none';
   if (!J) return;
   const left = Math.max(0, Math.ceil((J.until ?? elapsed + (J.left || 0)) - elapsed)), bail = J.bail || 0;
-  $('bustTxt').innerHTML = `You were caught stealing car parts in broad daylight.${J.lost ? ` The police took your stash (${eur(J.lost)}).` : ''}<br>Steal only at <b>night (21:00 – 06:00)</b>.`;
+  $('bustTxt').innerHTML = `You were ${BUST_TXT[J.why] || 'caught by the police'}.${J.lost ? ` The police took your stash (${eur(J.lost)}).` : ''}<br>Next time: steal at <b>night</b>, close your roller doors, wait for the patrol to pass — and run when they are called.`;
   $('bustHint').innerHTML = `Press <b>${keyName(SET.keys.gebruik[0])}</b> to pay the bail: <b>${eur(bail)}</b>${company.cash < bail ? ' <span style="color:#ff8a8a">(not enough money)</span>' : ''} · or sit it out: <b>${left} s</b>`;
 }
-function garageReset(){ for (const P of players) P.jail = null; STEAL = null; for (const [id, B] of BUST){ scene.remove(B.g, B.cop.g); BUST.delete(id); } }
+function garageReset(){ for (const P of players){ P.jail = null; P.stealing = null; } STEAL = null; POSE_HOLD = null; for (let i = LOOSE.length - 1; i >= 0; i--) looseKill(i); JERRY.visible = false; polReset(); for (const [id, B] of BUST){ scene.remove(B.g, B.cop.g); BUST.delete(id); } }
 // =====================================================================
 //  DE ACHTERKAMER: een geheim casino (roulette en blackjack) met het geld van het bedrijf.
 //  Gewoon een huis in het dorp (BACKROOM, src/06); de ingang is een stalen zijdeur met een rood lampje erboven.
@@ -7486,6 +7847,405 @@ function renderWorld(){
   } else renderer.render(scene, camera);
 }
 // =====================================================================
+//  POLITIE: patrouilles op de grote weg en door het dorp, hitte (heat), een melding als je sloopt,
+//  aanrijden met de sirene, een agent die bij de auto zoekt, en ontsnappen (of opgepakt worden).
+//  De host rekent alles; clients krijgen 'po' in de snapshot en tekenen alleen.
+// =====================================================================
+const POL = {cars:[], nid:1, alert:null, wanted:new Map(), spawnT:0, net:null, vis:new Map(), sirT:0, cop:null, first:true};
+const POL_MAX = 5, POL_S = -300, POL_N = 650, POL_LANE = .95, POL_OV = 1.75;
+const POL_V = {road:9, town:7, resp:15};
+const NOISE_R = {cat:55, fuel:30};          // de slijptol hoor je ver; de rest 20 m
+const SEARCH_T = 11, WANTED_T = 90, COP_V = 3.1;
+// de rondes door het dorp: de buitenste straten, met de klok mee vanaf de grote weg
+const TOWN_LOOP = [[-33, 410], [TOWN_W, 410], [TOWN_W, 230], [-33, 230], [TOWN_E, 230], [TOWN_E, 410], [-33, 410]];
+// hekken (hebben een botslichaam, maar staan niet in OBST)
+const POL_FENCE = [[-.6, -4, 49, -4], [-.6, 62, 49, 62], [49, -4, 49, 62], [-44, -4, -44, 38]];
+const heatOf = () => (company && company.heat) || 0;
+function heatAdd(n){ if (company) company.heat = clamp(heatOf() + n, 0, 100); }
+// hoeveel patrouilles: 1 's nachts, 2 in de ochtend- en avondspits, 3 overdag; +1 per 30 hitte (max 5)
+function polWant(){
+  const m = gameMin(), base = isNight() ? 1 : (m < 9*60 || m >= 18*60) ? 2 : 3;
+  return Math.min(POL_MAX, base + Math.floor(heatOf()/30));
+}
+const polCarsOn = () => NET.mode === 'client' ? (POL.net ? POL.net.c : []) : POL.cars.map(c => [c.id, c.x, c.z, c.yaw, c.sir ? 1 : 0, c.v]);
+
+// ---------- rijden over een lijn (de bochten iets afgesneden), met een eigen rijstrook ----------
+function polPose(c){
+  const P = c.path, a = pathAt(P, c.u - 2.2), b = pathAt(P, c.u + 2.2), f0 = pathAt(P, c.u - 2.6), f1 = pathAt(P, c.u + 2.6);
+  let fx = f1.x - f0.x, fz = f1.z - f0.z; const n = Math.hypot(fx, fz) || 1; fx /= n; fz /= n;
+  c.x = (a.x + b.x)/2 - fz*c.lo; c.z = (a.z + b.z)/2 + fx*c.lo; c.fx = fx; c.fz = fz;
+  c.yaw = Math.atan2(-fz, fx);
+}
+function polNew(kind, at){
+  const c = {id:POL.nid++, kind, u:0, v:0, lo:POL_LANE, lt:POL_LANE, base0:POL_LANE, mode:'pat', sir:0, blk:0, ghost:0, ov:0, leave:false};
+  polRoute(c, at); polPose(c); POL.cars.push(c); return c;
+}
+// route: 'road' heen en weer over de hele grote weg, 'town' komt uit het noorden, rijdt 2-3 rondjes door het dorp en gaat weer weg
+function polRoute(c, at){
+  if (c.kind === 'road'){
+    const north = at === 'n' || (at !== 's' && Math.random() < .5);
+    c.path = mkPath(north ? [{x:-33, z:POL_N}, {x:-33, z:POL_S}] : [{x:-33, z:POL_S}, {x:-33, z:POL_N}]);
+  } else {
+    const pts = [{x:-33, z:POL_N}]; for (let k = 0, n = 2 + (Math.random() < .5 ? 1 : 0); k < n; k++) for (const [x, z] of TOWN_LOOP) pts.push({x, z});
+    pts.push({x:-33, z:POL_N}); c.path = mkPath(pts.filter((p, i) => !i || Math.hypot(p.x - pts[i-1].x, p.z - pts[i-1].z) > .5));
+  }
+  c.u = at === 'mid' ? Math.random()*c.path.len*.8 + c.path.len*.1 : 0; c.lo = c.lt = POL_LANE;
+}
+// wat staat er voor deze auto? (afstand tot het eerste obstakel op zijn strook, en of het stilstaat)
+function polBlock(c, lat){
+  const fx = c.fx, fz = c.fz, rx = -fz, rz = fx, cx = c.x + rx*(lat - c.lo), cz = c.z + rz*(lat - c.lo);
+  for (let d = 2.6; d <= 10; d += 1.2){
+    const qx = cx + fx*d, qz = cz + fz*d;
+    for (const T of trucks){ if (!T.pose) continue; const p = T.pose, co = Math.cos(p.yaw), si = Math.sin(p.yaw), dx = qx - p.x, dz = qz - p.z, lx = dx*co - dz*si, lz = dx*si + dz*co;
+      if (lx > -1.2 && lx < p.L + 1.2 && Math.abs(lz) < T.tt.w/2 + .95) return {d, still:(T.v || 0) < .5 || T.state === 'parked'}; }
+    if (OC){ const m = OC.m, co = Math.cos(m.yaw), si = Math.sin(m.yaw), dx = qx - m.x, dz = qz - m.z; if (Math.abs(dx*co - dz*si) < 2.9 && Math.abs(dx*si + dz*co) < 1.9) return {d, still:Math.abs(m.v) < .5}; }
+    for (const o of POL.cars){ if (o === c) continue; const dx = qx - o.x, dz = qz - o.z, lx = dx*o.fx + dz*o.fz, lz = -dx*o.fz + dz*o.fx; if (Math.abs(lx) < 2.7 && Math.abs(lz) < 1.75) return {d, still:o.v < .5}; }
+    for (const P of players){ if (P.drive !== null || P.car || P.truck || P.jail) continue; if (Math.hypot(qx - P.walk.x, qz - P.walk.z) < 1.5) return {d, still:true, ped:true}; }
+    for (const F of forklifts){ if (!F.ch) continue; const t = F.ch.translation(); if (Math.hypot(qx - t.x, qz - t.z) < 2.3) return {d, still:true}; }
+  }
+  return null;
+}
+// in de zijstraten van het dorp staan auto's geparkeerd op ±2 m: daar rijdt de politie over het midden
+const polSide = c => (Math.abs(c.x - TOWN_W) < 3.5 || Math.abs(c.x - TOWN_E) < 3.5) && c.z > 196 && c.z < 470 && Math.abs(c.fz) > .7;
+function polDrive(c, h){
+  const P = c.path, resp = c.mode === 'resp';
+  if (!resp){ const b = polSide(c) ? 0 : POL_LANE; if (b !== c.base0){ if (c.lt === c.base0) c.lt = b; c.base0 = b; } }
+  // bocht in de buurt: afremmen
+  const a0 = pathAt(P, c.u), a1 = pathAt(P, c.u + 4), a2 = pathAt(P, c.u + 10);
+  const h1 = Math.atan2(a1.z - a0.z, a1.x - a0.x), h2 = Math.atan2(a2.z - a1.z, a2.x - a1.x);
+  let dh = Math.abs(h2 - h1); if (dh > Math.PI) dh = 2*Math.PI - dh;
+  let vt = resp ? POL_V.resp : POL_V[c.kind];
+  if (dh > .45) vt = Math.min(vt, resp ? 7 : 5);
+  if (resp){ const left = P.len - c.u; vt = Math.min(vt, Math.max(1.2, left*.9)); }
+  // verkeer voor je: erachter blijven, of (staat het stil) over de andere strook erlangs
+  // (met zwaailicht stopt hij alleen voor mensen te voet)
+  c.ghost -= h;
+  const B = c.ghost > 0 ? null : polBlock(c, c.lo), yard = resp || (c.leave && onSite(c.x, c.z));
+  if (B && !(yard && !B.ped)){
+    if (B.still && !B.ped && !resp && c.lt === c.base0 && c.ov <= 0){ const o = polBlock(c, -POL_OV); if (!o){ c.lt = -POL_OV; c.ov = 4; } }
+    vt = Math.min(vt, Math.max(0, (B.d - 3.2)*1.3));
+    c.blk += vt < .3 ? h : 0; if (c.blk > 7){ c.ghost = 3; c.blk = 0; }   // te lang vast: er gewoon langs (dan klopt het beeld even niet, maar niets loopt vast)
+  } else c.blk = Math.max(0, c.blk - h);
+  c.ov -= h; if (c.ov <= 0 && c.lt !== c.base0 && !polBlock(c, c.base0)) c.lt = c.base0;
+  c.lo += clamp(c.lt - c.lo, -1.1*h, 1.1*h);
+  c.v += clamp(vt - c.v, -7*h, 3.2*h); c.u += c.v*h;
+  polPose(c);
+  return c.u >= P.len - .05;
+}
+
+// ---------- de patrouilles bijhouden (host) ----------
+function polStep(h){
+  if (NET.mode === 'client' || !company) return;
+  company.heat = Math.max(0, heatOf() - .25*h);
+  // aantal: bijspawnen aan een eind van de weg, of de overbodige laten wegrijden
+  POL.spawnT -= h;
+  if (POL.spawnT <= 0){
+    POL.spawnT = 2;
+    const want = polWant(), act = POL.cars.filter(c => c.mode === 'pat' && !c.leave);
+    // bij het laden staan ze al ergens onderweg; later komen ze van het eind van de weg
+    if (POL.first){ POL.first = false; for (let k = 0; k < want; k++) polNew(k % 2 ? 'town' : 'road', 'mid'); }
+    else if (act.length < want){
+      const nRoad = act.filter(c => c.kind === 'road').length, kind = nRoad <= act.length - nRoad ? 'road' : 'town';
+      polNew(kind, kind === 'road' ? (Math.random() < .5 ? 's' : 'n') : 'n');
+    } else if (act.length > want){
+      let far = null, fd = -1; for (const c of act){ const d = Math.min(...players.map(P => Math.hypot(P.walk.x - c.x, P.walk.z - c.z)), 1e9); if (d > fd){ fd = d; far = c; } }
+      if (far) far.leave = true;
+    }
+  }
+  for (const c of POL.cars.slice()){
+    if (c.mode === 'park'){ c.v = 0; continue; }
+    const end = polDrive(c, h);
+    if (!end) continue;
+    if (c.mode === 'resp'){ c.mode = 'park'; c.v = 0; polArrive(c); continue; }
+    if (c.mode === 'pat' && c.kind === 'road' && !c.leave){ const back = c.path.pts[0]; c.path = mkPath([c.path.pts[c.path.pts.length - 1], back]); c.u = 0; continue; }
+    polKill(c);
+  }
+  polDetect(h);
+  polAlertStep(h);
+  // gezocht: een patrouille vlak bij je = aan de kant / opgepakt
+  for (const [pid, until] of POL.wanted){
+    const P = players.find(q => q.id === pid);
+    if (!P || elapsed > until){ POL.wanted.delete(pid); if (P && !P.jail) notify(P.id, 'toast', '😮‍💨 The police stopped looking for you', '#9dff7a'); continue; }
+    if (P.jail || P.skew) continue;
+    const p = polWho(P);
+    for (const c of POL.cars){ if (Math.hypot(c.x - p.x, c.z - p.z) < (P.car || P.truck ? 11 : 9) && inHall(p.x, p.z) === inHall(c.x, c.z)){ polBust(P, c, 'wanted'); break; } }
+  }
+}
+function polKill(c){ POL.cars = POL.cars.filter(o => o !== c); if (POL.alert && POL.alert.cid === c.id) POL.alert = null; }
+// waar is deze speler (te voet, in een heftruck, wagen of auto)
+function polWho(P){
+  if (P.car && OC) return {x:OC.m.x, z:OC.m.z, veh:'car'};
+  if (P.truck){ const T = trucks.find(t => t.id === P.truck); if (T && T.pose) return {x:T.pose.x, z:T.pose.z, veh:'truck'}; }
+  if (P.drive !== null){ const F = forklifts.find(f => f.id === P.drive); if (F && F.ch){ const t = F.ch.translation(); return {x:t.x, z:t.z, veh:'lift'}; } }
+  return {x:P.walk.x, z:P.walk.z, veh:null};
+}
+
+// ---------- iemand hoort of ziet je slopen ----------
+function polDetect(h){
+  for (const P of players){
+    const S = P.stealing; if (!S) continue;
+    if (elapsed - S.t0 > 20 || P.jail){ P.stealing = null; continue; }
+    if (POL.alert) continue;
+    const C = CARS.find(c => c.id === S.id); if (!C){ P.stealing = null; continue; }
+    const t = C.body.translation(), m = gameMin(), night = isNight(), dusk = !night && (m < 9*60 || m >= 18*60);
+    // in je eigen hal met alle roldeuren dicht: minder te zien en te horen
+    const shut = inHall(t.x, t.z) && docks.every(d => d.open < .12);
+    let rate = (night ? .006 : dusk ? .05 : .1)*(1 + heatOf()/100)*(shut ? .35 : 1), why = 'A witness saw you and called the police';
+    for (const T of trucks){ if (!T.drv || T.drvDead || T.state !== 'parked' || !T.pose) continue; if (Math.hypot(T.pose.x - t.x, T.pose.z - t.z) < 30) rate += shut ? .015 : .06; }
+    const R = (NOISE_R[S.part] || 20)*(shut ? .55 : 1);
+    let pr = 0; for (const c of POL.cars){ const d = Math.hypot(c.x - t.x, c.z - t.z); if (d < R) pr += .6*(1 - d/R); }
+    if (pr > rate) why = S.part === 'cat' ? 'A passing patrol heard your grinder' : S.part === 'fuel' ? 'A passing patrol heard the drill' : 'A passing patrol noticed something';
+    rate += pr;
+    if (Math.random() < rate*h) polCall(P, C, why);
+  }
+}
+function polCall(P, C, why){
+  const t = C.body.translation();
+  POL.alert = {pids:[P.id], car:C.id, x:t.x, z:t.z, ph:'call', t:0, why, cid:null, cop:null};
+  heatAdd(15); company.stats.alerts = (company.stats.alerts || 0) + 1;
+  notify(null, 'toast', `🚨 ${why} — the police are coming! Get away from the car and hide (office, or out of the hall)`, '#ff6b6b');
+  notify(null, 'sfx', 'siren');
+}
+// ---------- waar zet de politie de auto neer, en hoe komt hij daar (vrij van loods, hekken, vrachtwagens en heftrucks) ----------
+function polFree(x, z, r){
+  if (!inDriveArea(x, z) || inHall(x, z)) return false;
+  for (const o of OBST){ const c = Math.cos(o.rot), s = Math.sin(o.rot), dx = x - o.x, dz = z - o.z; if (Math.abs(dx*c + dz*s) < o.hx + r && Math.abs(-dx*s + dz*c) < o.hz + r) return false; }
+  for (const [x0, z0, x1, z1] of POL_FENCE){ const vx = x1 - x0, vz = z1 - z0, k = clamp(((x - x0)*vx + (z - z0)*vz)/(vx*vx + vz*vz), 0, 1); if (Math.hypot(x - x0 - vx*k, z - z0 - vz*k) < r) return false; }
+  for (const T of trucks){ if (!T.pose) continue; const p = T.pose, co = Math.cos(p.yaw), si = Math.sin(p.yaw), dx = x - p.x, dz = z - p.z, lx = dx*co - dz*si, lz = dx*si + dz*co; if (lx > -r && lx < p.L + r && Math.abs(lz) < T.tt.w/2 + r) return false; }
+  for (const F of forklifts){ if (!F.ch) continue; const t = F.ch.translation(); if (Math.hypot(x - t.x, z - t.z) < 1.6 + r) return false; }
+  for (const L of LIFTS.values()){ const q = clRect(L.o); if (x > q.x0 - r && x < q.x1 + r && z > q.z0 - r && z < q.z1 + r) return false; }
+  return true;
+}
+function polSegFree(a, b, r){ const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z)/.8); for (let i = 1; i <= n; i++){ const k = i/n; if (!polFree(a.x + (b.x - a.x)*k, a.z + (b.z - a.z)*k, r)) return false; } return true; }
+// staat de auto binnen: via welke roldeur gaat de agent naar binnen (de dichtstbijzijnde bij de auto)
+function polDoor(x, z){
+  if (!inHall(x, z)) return null;
+  let best = null, bl = 1e9;
+  for (const d of docks){
+    const n = d.axis === 'x' ? {x:1, z:0} : {x:0, z:1}, s = inHall(d.cx + n.x*1.5, d.cz + n.z*1.5) ? 1 : -1;
+    const at = k => ({x:d.cx + n.x*s*k, z:d.cz + n.z*s*k}), pi = at(1.6), po = Object.assign(at(-1.4), {door:d}), pf = at(-5.5);
+    if (!inHall(pi.x, pi.z) || inHall(po.x, po.z)) continue;
+    const L = Math.hypot(x - pi.x, z - pi.z); if (L < bl){ bl = L; best = {pi, po, pf}; }
+  }
+  return best;
+}
+function polApproach(cx, cz, r0 = 3.4){
+  const RX = -33 + POL_LANE, road = z => ({x:RX, z});
+  for (let rr = r0; rr <= 26; rr += 1.6) for (let k = 0; k < 20; k++){
+    const a = k/20*Math.PI*2 + rr, S = {x:cx + Math.cos(a)*rr, z:cz + Math.sin(a)*rr};
+    if (S.x < -26 || !polFree(S.x, S.z, 1.5)) continue;
+    // liefst een L-vormige aanrit: dan staat hij langs de muur geparkeerd en kan hij er vooruit weer uit
+    for (const dz of [4, -4, 8, -8, 13, -13, 19, -19, 0]){
+      const E = road(S.z + dz), M2 = {x:S.x, z:S.z + dz};
+      if (!dz && polSegFree(E, S, 1.15)) return {spot:S, pts:[E, S]};
+      if (dz && polSegFree(E, M2, 1.15) && polSegFree(M2, S, 1.15)) return {spot:S, pts:[E, M2, S]};
+    }
+  }
+  // niets vrij: aan de kant van de grote weg
+  const z = clamp(cz, -80, 470); return {spot:{x:-26.8, z}, pts:[road(z), {x:-26.8, z}]};
+}
+// ---------- de melding afhandelen: patrouille sturen, aankomen, de agent laten zoeken ----------
+function polAlertStep(h){
+  const A = POL.alert; if (!A) return;
+  A.t += h;
+  // niemand gevonden: de agent loopt terug naar de wagen en rijdt weg
+  if (A.ph === 'back'){
+    const K = A.cop, tg = K.path[K.i], c = POL.cars.find(q => q.id === A.cid);
+    if (!tg || !c || A.t > 40){ polFinish(); return; }
+    const dx = tg.x - K.x, dz = tg.z - K.z, d = Math.hypot(dx, dz);
+    if (d < .3){ K.i++; if (K.i >= K.path.length){ notify(null, 'sfx', 'door'); polFinish(); } }
+    else { const s = Math.min(d, 2.2*h); K.x += dx/d*s; K.z += dz/d*s; K.yaw = Math.atan2(-dz, dx); K.v = 2.2; }
+    return;
+  }
+  const sus = A.pids.map(id => players.find(P => P.id === id)).filter(P => P && !P.jail);
+  if (!sus.length){ polEnd(false); return; }
+  const C = CARS.find(c => c.id === A.car);
+  if (C){ const t = C.body.translation(); A.x = t.x; A.z = t.z; }
+  // wie nu nog aan deze auto sloopt is ook verdacht
+  for (const P of players) if (P.stealing && P.stealing.id === A.car && !A.pids.includes(P.id)) A.pids.push(P.id);
+  if (A.ph === 'call' && A.t > 2.5){
+    // de dichtstbijzijnde patrouille (over de weg) komt; is die te ver, dan een extra wagen uit een zijweg
+    A.door = polDoor(A.x, A.z);
+    const ap = A.door ? polApproach(A.door.pf.x, A.door.pf.z, 1.2) : polApproach(A.x, A.z), first = ap.pts[0];
+    let best = null, bl = 1e9;
+    for (const c of POL.cars){ if (c.mode !== 'pat') continue; const r = navRoute({x:c.x, z:c.z}, first); if (r.len < bl){ bl = r.len; best = c; } }
+    if (!best || bl/POL_V.resp > 24){ best = polNew('road', 's'); const z0 = clamp(A.z - 280, POL_S, A.z - 120); best.path = mkPath([{x:-33, z:z0 - 20}, {x:-33, z:z0}]); best.u = 20; polPose(best); }
+    const r = navRoute({x:best.x, z:best.z}, first), pts = [...r.pts, ...ap.pts.slice(1)];
+    best.mode = 'resp'; best.sir = 1; best.lo = best.lt = 0; best.base0 = 0; best.path = mkPath(pts.filter((p, i) => !i || Math.hypot(p.x - pts[i-1].x, p.z - pts[i-1].z) > .4)); best.u = 0;
+    A.cid = best.id; A.spot = ap.spot; A.ph = 'drive'; A.t = 0;
+  }
+  const c = POL.cars.find(q => q.id === A.cid);
+  if (A.ph !== 'call' && !c){ polEnd(false); return; }
+  if (A.ph === 'drive') A.eta = Math.max(0, (c.path.len - c.u)/POL_V.resp + Math.max(0, POL_V.resp - c.v)/6.4 + 1);
+  if (A.ph === 'walk' || A.ph === 'search'){
+    const K = A.cop;
+    if (A.ph === 'walk'){
+      // via een roldeur naar binnen (de politie doet hem gewoon open)
+      const tg = K.path[K.i];
+      if (tg.door && tg.door.open < .85){ if (tg.door.target < .5 && Math.hypot(K.x - tg.x, K.z - tg.z) < 3.2) toggleDoor(tg.door); if (Math.hypot(K.x - tg.x, K.z - tg.z) < .5){ K.v = 0; polSee(K, c); return; } }
+      const dx = tg.x - K.x, dz = tg.z - K.z, d = Math.hypot(dx, dz);
+      if (d < .3){ K.i++; if (K.i >= K.path.length){ A.ph = 'search'; A.t = 0; K.a0 = Math.atan2(K.z - A.z, K.x - A.x); } }
+      else { const s = Math.min(d, COP_V*h); K.x += dx/d*s; K.z += dz/d*s; K.yaw = Math.atan2(-dz, dx); K.v = COP_V; }
+    } else {
+      // rondje om de auto met de zaklamp, af en toe stilstaan en rondkijken
+      const R0 = 2.6, w = A.t < SEARCH_T*.5 ? .55 : -.55, a = K.a0 + w*A.t, tx = A.x + Math.cos(a)*R0, tz = A.z + Math.sin(a)*R0;
+      const dx = tx - K.x, dz = tz - K.z, d = Math.hypot(dx, dz), s = Math.min(d, 1.8*h); if (d > .01){ K.x += dx/d*s; K.z += dz/d*s; }
+      const look = Math.sin(A.t*1.3)*1.1; K.yaw = Math.atan2(-(A.z - K.z), A.x - K.x) + look; K.v = s/h;
+      if (A.t > SEARCH_T){ polEnd(true); return; }
+    }
+    polSee(K, c);
+  }
+}
+// de auto staat stil: wie er nog bij de auto staat is meteen de klos, anders stapt de agent uit en gaat zoeken
+function polArrive(c){
+  const A = POL.alert; if (!A || A.cid !== c.id){ polLeave(c); return; }
+  for (const id of A.pids){ const P = players.find(q => q.id === id); if (!P || P.jail) continue; const p = polWho(P); if (Math.hypot(p.x - A.x, p.z - A.z) < 6 && !p.veh){ polBust(P, c, 'red'); return; } }
+  // looproute: uitstappen, naar de dichtstbijzijnde roldeur (als de auto binnen staat), naar de auto
+  // uitstappen aan de kant van de deur/auto
+  const sd = Math.sign((A.x - c.x)*-c.fz + (A.z - c.z)*c.fx) || 1, out = {x:c.x - c.fz*1.4*sd, z:c.z + c.fx*1.4*sd}, path = [];
+  const D = inHall(A.x, A.z) ? (A.door || polDoor(A.x, A.z)) : null;
+  if (D) path.push(D.pf, D.po, D.pi);
+  const lx = path.length ? path[path.length - 1] : out, dx = lx.x - A.x, dz = lx.z - A.z, dd = Math.hypot(dx, dz) || 1;
+  path.push({x:A.x + dx/dd*2.6, z:A.z + dz/dd*2.6});
+  A.cop = {x:out.x, z:out.z, yaw:c.yaw, v:0, path, i:0, out};
+  A.ph = 'walk'; A.t = 0; A.eta = 0;
+  notify(null, 'sfx', 'door');
+}
+// ziet de agent een verdachte? (zicht korter in het donker, bijna niets door muren, in het kantoor of in een voertuig)
+function polSee(K, c){
+  const A = POL.alert, night = isNight();
+  for (const id of A.pids){
+    const P = players.find(q => q.id === id); if (!P || P.jail || P.skew) continue;
+    const p = polWho(P), d = Math.hypot(p.x - K.x, p.z - K.z);
+    let R = night ? 9 : 14;
+    if (!p.veh && p.x > OFFICE.x0 && p.x < OFFICE.x1 && p.z > OFFICE.z0 && p.z < OFFICE.z1) R = 2.2;
+    else if (p.veh === 'lift') R = Math.min(R, 5); else if (p.veh) R = 3;
+    if (inHall(p.x, p.z) !== inHall(K.x, K.z)) R = Math.min(R, 2.5);
+    if (P.stealing) R = Math.max(R, 9);
+    if (d < R){ polBust(P, c, 'search'); return true; }
+  }
+  return false;
+}
+// afgelopen: niemand gevonden = ontsnapt (wel gezocht, en de hitte blijft hoog); de agent loopt eerst terug
+function polEnd(escaped){
+  const A = POL.alert; if (!A) return;
+  if (escaped){
+    for (const id of A.pids){ const P = players.find(q => q.id === id); if (!P || P.jail) continue; POL.wanted.set(P.id, elapsed + WANTED_T); notify(P.id, 'toast', `🏃 You got away! But you are WANTED for ${WANTED_T} s — stay away from police cars`, '#ffe14d'); }
+    company.stats.escapes = (company.stats.escapes || 0) + 1; heatAdd(10);
+    notify(null, 'toast', '🚓 The police found nobody — they give up', '#9dd7ff');
+  }
+  const K = A.cop;
+  if (escaped && K){ K.path = [...K.path.slice(0, Math.max(0, K.i)).reverse(), K.out]; K.i = 0; A.ph = 'back'; A.t = 0; A.pids = []; return; }
+  polFinish();
+}
+function polFinish(){ const A = POL.alert; POL.alert = null; const c = A && POL.cars.find(q => q.id === A.cid); if (c) polLeave(c); }
+// terug naar het dichtstbijzijnde eind van de grote weg, en dan weg
+function polLeave(c){
+  const end = {x:-33, z:c.z > 200 ? POL_N : POL_S}, me = {x:c.x, z:c.z};
+  // eerst een stukje rechtdoor (niet ter plekke omdraaien), als dat vrij is
+  const fwd = [8, 5, 3].map(d => ({x:c.x + c.fx*d, z:c.z + c.fz*d})).find(q => polSegFree(me, q, 1.1));
+  const r = navRoute(fwd || me, end);
+  c.mode = 'pat'; c.sir = 0; c.leave = true; c.kind = 'road'; c.base0 = c.lt = POL_LANE; c.lo = 0; c.v = 0;
+  c.path = mkPath([me, ...r.pts, end].filter((p, i, a) => !i || Math.hypot(p.x - a[i-1].x, p.z - a[i-1].z) > .4)); c.u = 0;
+}
+// opgepakt: de patrouillewagen wordt de wagen bij het arrestatiescherm
+function polBust(P, c, why){
+  if (P.jail) return;
+  if (P.drive !== null) exitForklift(P); if (P.truck) exitTruck(P); if (P.car){ if (P.car === 1 && OC) OC.m.v = 0; ocarOut(P); }
+  if (P === ME) stealAbort(); P.stealing = null;
+  POL.wanted.delete(P.id);
+  bust(P, why, c ? [c.x, c.z, c.yaw] : null);
+  if (c) polKill(c);
+  if (POL.alert && POL.alert.pids.every(id => { const q = players.find(p => p.id === id); return !q || q.jail; })) POL.alert = null;
+}
+function polReset(){ POL.cars = []; POL.alert = null; POL.wanted.clear(); POL.spawnT = 0; POL.first = true; POL.net = null; for (const v of POL.vis.values()) polVisFree(v); POL.vis.clear(); if (POL.cop){ scene.remove(POL.cop.g); POL.cop = null; } }
+
+// ---------- netwerk ----------
+const PH_ID = {call:0, drive:1, walk:2, search:3, back:4};
+function polNet(){
+  const A = POL.alert, K = A && A.cop;
+  return {c:POL.cars.map(c => [c.id, r3(c.x), r3(c.z), r3(c.yaw), c.sir, r3(c.v)]), h:Math.round(heatOf()),
+    a:A ? [PH_ID[A.ph], Math.ceil(A.eta || 0), r3(A.x), r3(A.z), K ? r3(K.x) : 0, K ? r3(K.z) : 0, K ? r3(K.yaw) : 0, K ? r3(K.v) : 0, A.cid || 0, A.pids.join(','), Math.ceil(Math.max(0, SEARCH_T - (A.ph === 'search' ? A.t : 0)))] : 0,
+    w:[...POL.wanted].map(([id, u]) => [id, Math.ceil(u - elapsed)])};
+}
+function applyPol(d){ if (!d) return; POL.net = d; if (company) company.heat = d.h; }
+// wat zie ik van de melding (host: direct, client: uit de snapshot)
+function polView(){
+  if (NET.mode !== 'client'){ const A = POL.alert, K = A && A.cop; return A ? {ph:A.ph, eta:A.eta || 0, x:A.x, z:A.z, cop:K && (A.ph === 'walk' || A.ph === 'search' || A.ph === 'back') ? K : null, cid:A.cid, pids:A.pids, left:A.ph === 'search' ? SEARCH_T - A.t : SEARCH_T} : null; }
+  const a = POL.net && POL.net.a; if (!a) return null;
+  const ph = Object.keys(PH_ID).find(k => PH_ID[k] === a[0]);
+  return {ph, eta:a[1], x:a[2], z:a[3], cop:ph === 'walk' || ph === 'search' || ph === 'back' ? {x:a[4], z:a[5], yaw:a[6], v:a[7]} : null, cid:a[8], pids:a[9] === '' ? [] : String(a[9]).split(',').map(Number), left:a[10]};
+}
+const wantedLeft = P => NET.mode === 'client' ? ((POL.net && POL.net.w || []).find(w => w[0] === P.id) || [0, 0])[1] : (POL.wanted.has(P.id) ? Math.ceil(POL.wanted.get(P.id) - elapsed) : 0);
+
+// ---------- beeld (elke computer): de wagens, zwaailichten, sirene, de agent met zaklamp ----------
+polMats.off = M(0x1b2340, {roughness:.5});
+const FLASH_MAT = new THREE.MeshBasicMaterial({color:0xfff2c4, transparent:true, opacity:.16, depthWrite:false, blending:THREE.AdditiveBlending, side:THREE.DoubleSide});
+function polVisFree(v){ scene.remove(v.g, v.cop.g); v.g.traverse(o => { if (o.geometry && (o.userData.baked || o.userData.own)) o.geometry.dispose(); }); v.paint.dispose(); }
+function polFx(dt){
+  const list = polCarsOn(), seen = new Set(), A = polView();
+  let sirD = 1e9, sirP = null;
+  for (const [id, x, z, yaw, sir, v] of list){
+    seen.add(id);
+    let V = POL.vis.get(id);
+    if (!V){ V = policeCar(); V.cop.g.visible = false; scene.add(V.g); V.x = x; V.z = z; V.yaw = yaw; V.t = 0; POL.vis.set(id, V); }
+    // client: vloeiend naar de laatste stand (met een stukje vooruit rekenen)
+    if (NET.mode === 'client'){ const k = Math.min(1, dt*8); V.x += (x + Math.cos(yaw)*v*.05 - V.x)*k; V.z += (z - Math.sin(yaw)*v*.05 - V.z)*k; let dy = yaw - V.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); V.yaw += dy*k; }
+    else { V.x = x; V.z = z; V.yaw = yaw; }
+    V.g.position.set(V.x, 0, V.z); V.g.rotation.y = V.yaw;
+    V.t += dt; const on = Math.floor(V.t*6) % 2; V.beam.visible = isNight();
+    V.lb.material = sir ? (on ? polMats.blue : polMats.red) : polMats.off; V.lr.material = sir ? (on ? polMats.red : polMats.blue) : polMats.off;
+    if (sir){ const d = camera.position.distanceTo(V3(V.x, 1, V.z)); if (d < sirD){ sirD = d; sirP = V; } }
+  }
+  for (const [id, V] of POL.vis) if (!seen.has(id)){ polVisFree(V); POL.vis.delete(id); }
+  POL.sirT -= dt; if (sirP && POL.sirT <= 0 && state === 'play'){ POL.sirT = 3.6; sfxAt('siren', sirP.x, 1, sirP.z, .025); }
+  // de agent die zoekt
+  if (A && A.cop){
+    if (!POL.cop){ POL.cop = personModel(0x1d3a8a, 0x0e1b3d, null, scene); const fl = new THREE.Mesh(new THREE.ConeGeometry(1.1, 5, 18, 1, true), FLASH_MAT); fl.geometry.translate(0, -2.5, 0); fl.geometry.rotateZ(Math.PI/2); fl.position.set(.25, 1.25, -.22); fl.rotation.z = -.28; POL.cop.g.add(fl); POL.cop.fl = fl; POL.cop.x = A.cop.x; POL.cop.z = A.cop.z; POL.cop.yaw = A.cop.yaw; }
+    const K = POL.cop, k = NET.mode === 'client' ? Math.min(1, dt*8) : 1;
+    K.x += (A.cop.x - K.x)*k; K.z += (A.cop.z - K.z)*k; let dy = A.cop.yaw - K.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); K.yaw += dy*Math.min(1, dt*8);
+    K.g.position.set(K.x, 0, K.z); K.g.rotation.set(0, K.yaw, 0); animPerson(K, A.cop.v || 0, dt);
+    K.fl.material.opacity = isNight() ? .3 : .08;
+  } else if (POL.cop){ scene.remove(POL.cop.g); POL.cop = null; }
+  polHud();
+}
+// ---------- HUD ----------
+let polBarEl = null;
+function polHud(){
+  if (!polBarEl){ polBarEl = document.createElement('div'); polBarEl.id = 'polBar'; polBarEl.className = 'hud panel'; polBarEl.style.cssText = 'left:50%;top:96px;transform:translateX(-50%);padding:9px 16px;font-weight:800;font-size:15px;display:none;text-align:center;max-width:560px;line-height:1.35'; document.body.appendChild(polBarEl); }
+  let h = '', col = '#ffb0a0';
+  if (state === 'play' && ME && !ME.jail){
+    const A = polView(), mine = A && A.pids.includes(ME.id), w = wantedLeft(ME);
+    if (A && mine){
+      if (A.ph === 'call') h = '🚨 Someone called the police — get away from the car!';
+      else if (A.ph === 'drive') h = `🚨 POLICE ON THE WAY — ${Math.ceil(A.eta)} s<br><span style="font-size:12.5px;color:#ffd7cc">get away from the car: hide in the office, leave the hall, or drive off</span>`;
+      else h = `🔦 The police are searching${A.ph === 'search' ? ` (${Math.ceil(A.left)} s)` : ''} — stay out of sight!<br><span style="font-size:12.5px;color:#ffd7cc">they see ${isNight() ? '9' : '14'} m · walls, the office and vehicles hide you</span>`;
+    } else if (A && A.ph !== 'back'){ h = '🚨 The police are coming to the car lift'; col = '#ffd27a'; }
+    else if (w > 0){ h = `⭐ WANTED — ${w} s · stay away from police cars`; col = '#ffe14d'; }
+  }
+  if (!h){ if (polBarEl.style.display !== 'none') polBarEl.style.display = 'none'; return; }
+  polBarEl.style.display = 'block'; polBarEl.style.color = col;
+  if (polBarEl.dataset.h !== h){ polBarEl.dataset.h = h; polBarEl.innerHTML = h; }
+}
+// een regel in het onderdelenlijstje: patrouilles, de dichtstbijzijnde en je hitte
+function polHudLine(){
+  const list = polCarsOn(); if (!ME) return '';
+  let nd = 1e9; for (const c of list) nd = Math.min(nd, Math.hypot(c[1] - ME.walk.x, c[2] - ME.walk.z));
+  const ht = Math.round(heatOf()), w = wantedLeft(ME);
+  return `<div class="sub" style="margin-top:6px;color:${nd < 70 ? '#ff8a8a' : '#9aa4b2'}">🚓 ${list.length} patrol${list.length === 1 ? '' : 's'} out${list.length ? ` · nearest ${nd < 1e8 ? Math.round(nd/10)*10 + ' m' : '?'}` : ''}${nd < 70 ? ' — wait until it has passed!' : ''}</div>`
+    + `<div class="sub" style="color:${ht > 50 ? '#ff8a8a' : ht > 20 ? '#ffcf5a' : '#9aa4b2'}">🔥 Heat ${ht}%${ht > 20 ? ' — more patrols, quicker calls' : ''}${w > 0 ? ` · ⭐ wanted ${w} s` : ''}</div>`
+    + (docks.some(d => d.open > .12) ? '<div class="sub" style="color:#9aa4b2">Tip: close all roller doors — less noise, fewer witnesses</div>' : '');
+}
+function polBmLine(){
+  const ht = Math.round(heatOf());
+  return `<h3 style="margin-top:14px">🚓 Police</h3><div class="muted" style="text-align:left;margin:0;line-height:1.5">Patrols now: <b>${polCarsOn().length}</b> (1 at night, 2 at dawn/dusk, 3 by day, +1 per 30 heat). Your heat: <b style="color:${ht > 50 ? '#ff8a8a' : ht > 20 ? '#ffcf5a' : '#9dff7a'}">${ht}%</b> — it cools down slowly.</div>`;
+}
+// minikaart: patrouilles (rood/blauw als ze met zwaailicht rijden)
+function polMini(ctx){
+  for (const [, x, z, yaw, sir] of polCarsOn()){ ctx.save(); ctx.translate(x, z); ctx.rotate(-yaw); ctx.fillStyle = sir ? (Math.floor(performance.now()/200) % 2 ? '#ff3a3a' : '#3a6bff') : '#e8edf5'; ctx.fillRect(-2.4, -1, 4.8, 2); ctx.fillStyle = '#1e4fd6'; ctx.fillRect(-.6, -1, 1.2, 2); ctx.restore(); }
+  const A = polView(); if (A && A.cop){ ctx.fillStyle = '#3a6bff'; ctx.beginPath(); ctx.arc(A.cop.x, A.cop.z, .9, 0, 7); ctx.fill(); }
+}
+// =====================================================================
 //  PHYSICS STAP (solo of host) — het spel loopt gewoon door, geen werkdagen
 // =====================================================================
 let acc = 0, shake = 0;
@@ -7505,7 +8265,7 @@ function physicsStep(h){
     // een fout in de medewerkers mag de natuurkunde niet stilzetten (dan bevriest alles)
     try { staffStep(h); } catch(e){ if (!physicsStep.err){ physicsStep.err = 1; console.error('staff', e); } }
     try { skewerStep(h); } catch(e){ if (!physicsStep.err2){ physicsStep.err2 = 1; console.error('skewer', e); } }
-    try { garageStep(h); casinoStep(h); ocarStep(h); } catch(e){ if (!physicsStep.err3){ physicsStep.err3 = 1; console.error('garage', e); } }
+    try { garageStep(h); casinoStep(h); ocarStep(h); polStep(h); } catch(e){ if (!physicsStep.err3){ physicsStep.err3 = 1; console.error('garage', e); } }
     elapsed += h;
     autosaveT -= h; if (autosaveT <= 0){ autosaveT = 20; saveCompany(); }
   }
@@ -7567,13 +8327,13 @@ function fullState(){
 }
 function snapshot(full){
   const f = forklifts.filter(F => F.ch).map(F => { const n = F.net; return [F.id, F.driver ?? -1, ...trOf(F.ch), ...trOf(F.mast), ...trOf(F.car), ...trOf(F.fk), r3(n.speed), r3(n.steer), ...n.wr.map(r3), ...n.sl.map(r3), ...n.ws.map(r3), r3(n.liftRel), r3(n.tilt), r3(n.side), Math.round(n.bat*10)/10, r3(n.pedal), n.hyd?1:0, n.load, n.tipped?1:0, n.horn?1:0, n.charging?1:0, r3(n.strapT), n.overload?1:0, ...n.lev, r3(F.blood || 0), r3(F.washP || 0)]; });
-  const pl = players.map(P => [P.id, r3(P.walk.x), r3(P.walk.z), r3(P.walk.face), r3(P.walk.spd), P.walk.crouch?1:0, P.drive ?? -1, r3(P.walk.y || 0), P.truck || 0, P.skew ? 1 : 0, P.jail ? Math.max(1, Math.ceil(P.jail.until - elapsed)) : 0, P.jail ? P.jail.bail : 0, P.jail ? P.jail.lost : 0, P.car || 0]);
+  const pl = players.map(P => [P.id, r3(P.walk.x), r3(P.walk.z), r3(P.walk.face), r3(P.walk.spd), P.walk.crouch?1:0, P.drive ?? -1, r3(P.walk.y || 0), P.truck || 0, P.skew ? 1 : 0, P.jail ? Math.max(1, Math.ceil(P.jail.until - elapsed)) : 0, P.jail ? P.jail.bail : 0, P.jail ? P.jail.lost : 0, P.car || 0, P.jail ? P.jail.why || '' : '', P.jail && P.jail.car ? P.jail.car.map(r3) : 0]);
   const p = [];
   for (const P of pallets){
     const awake = !P.body.isSleeping() || P.boxes.some(b => !b.body.isSleeping());
     if (full || awake) p.push([P.id, ...trOf(P.body), P.boxes.map(b => trOf(b.body)), P.stored?1:0, P.tipped?1:0, P.boxes.map(b => b.fallen?1:0)]);
   }
-  return {t:'s', c:[Math.round(company.cash), Math.round(elapsed*10)/10], f, pl, p, tk:trucks.map(truckInfo), dr:docks.map(d => [r3(d.open), d.target]), sk:skewNet(), ca:carsNet(), cl:liftsNet(), oc:ocarNet()};
+  return {t:'s', c:[Math.round(company.cash), Math.round(elapsed*10)/10], f, pl, p, tk:trucks.map(truckInfo), dr:docks.map(d => [r3(d.open), d.target]), sk:skewNet(), ca:carsNet(), cl:liftsNet(), oc:ocarNet(), po:polNet()};
 }
 // ---------- host ----------
 async function hostGame(){
@@ -7768,12 +8528,12 @@ function applySnap(d){
     F.blood = a[o++] || 0; F.washP = a[o++] || 0;
     F.battery = n.bat; F.tipped = n.tipped;
   }
-  for (const [id, x, z, face, spd, crouch, drv, wy, trk, skw, jl, bail, lost, car] of d.pl){
+  for (const [id, x, z, face, spd, crouch, drv, wy, trk, skw, jl, bail, lost, car, why, pcar] of d.pl){
     const P = players.find(p => p.id === id); if (!P) continue;
     const drive = drv < 0 ? null : drv;
     if (P === ME){
       if (ME.jail && !jl){ ME.walk.x = x; ME.walk.z = z; ME.walk.y = wy || 0; ME.walk.yaw = ME.walk.face = face; ME.walk.vy = 0; camYaw = 0; teleportBody(ME); }
-      ME.jail = jl ? {left:jl, until:elapsed + jl, bail, lost, x, z} : null; if (ME.jail) STEAL = null;
+      ME.jail = jl ? {left:jl, until:elapsed + jl, bail, lost, x, z, why, car:pcar || null} : null; if (ME.jail && STEAL) stealAbort();
       if (ME.skew && !skw){ ME.walk.x = x; ME.walk.z = z; ME.walk.y = wy || 0; ME.walk.yaw = ME.walk.face = face; ME.walk.vy = 0; camYaw = 0; teleportBody(ME); }
       if (ME.truck && !trk){ ME.walk.x = x; ME.walk.z = z; ME.walk.y = wy || 0; ME.walk.yaw = ME.walk.face = face; camYaw = 0; teleportBody(ME); }
       if (ME.car && !car){ ME.walk.x = x; ME.walk.z = z; ME.walk.y = wy || 0; ME.walk.yaw = ME.walk.face = face; ME.walk.vy = 0; camYaw = 0; teleportBody(ME); }
@@ -7783,10 +8543,10 @@ function applySnap(d){
       if (ME.drive !== null && drive === null){ ME.walk.x = x; ME.walk.z = z; ME.walk.y = wy || 0; ME.walk.yaw = ME.walk.face = face; camYaw = 0; teleportBody(ME); }
       if (ME.drive === null && drive !== null) camYaw = 0;
       ME.drive = drive;
-    } else { P.jail = jl ? {left:jl, until:elapsed + jl, bail, lost, x, z} : null; P.drive = drive; P.truck = trk || 0; P.car = car || 0; P.tgw = [x, z, face]; P.walk.y = wy || 0; P.walk.spd = spd; P.walk.crouch = !!crouch; }
+    } else { P.jail = jl ? {left:jl, until:elapsed + jl, bail, lost, x, z, why, car:pcar || null} : null; P.drive = drive; P.truck = trk || 0; P.car = car || 0; P.tgw = [x, z, face]; P.walk.y = wy || 0; P.walk.spd = spd; P.walk.crouch = !!crouch; }
   }
   applySkew(d.sk);
-  applyCars(d.ca); applyLifts(d.cl); applyOcar(d.oc);
+  applyCars(d.ca); applyLifts(d.cl); applyOcar(d.oc); applyPol(d.po);
   for (const P of pallets) P.onFork = null;
   for (const F of forklifts){ const P = pallets.find(p => p.id === F.net.load); if (P) P.onFork = F.id; }
   for (const a of d.p){
@@ -8065,15 +8825,19 @@ function updateAudio(){
   if (on && OC && OC.m.horn) horn = Math.max(horn, .08/(1 + Math.hypot(camera.position.x - OC.m.x, camera.position.z - OC.m.z)*.08));
   hornGain.gain.setTargetAtTime(horn, t, .02);
 }
+// SFXV: volume van het volgende geluid (sfxAt: zachter op afstand)
+let SFXV = 1;
+function sfxAt(type, x, y, z, fall = .1){ const d = camera.position.distanceTo(V3(x, y, z)); if (d > 70) return; SFXV = 1/(1 + d*fall); sfx(type); SFXV = 1; }
 function tone(type,f1,f2,dur,vol,delay=0){
   const t = actx.currentTime+delay, o = actx.createOscillator(), g = actx.createGain();
+  vol = Math.max(.0012, vol*SFXV);
   o.type = type; o.frequency.setValueAtTime(f1,t); o.frequency.exponentialRampToValueAtTime(f2,t+dur);
   g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(.001,t+dur);
   o.connect(g).connect(master); o.start(t); o.stop(t+dur+.05);
 }
 function sfx(type){
   if (!actx || muted) return;
-  const noiseHit = (f,vol) => { const s = actx.createBufferSource(); s.buffer = noiseBuf; const lp = actx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value = f; const g = actx.createGain(); g.gain.value = vol; s.connect(lp).connect(g).connect(master); s.start(); };
+  const noiseHit = (f,vol) => { const s = actx.createBufferSource(); s.buffer = noiseBuf; const lp = actx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value = f; const g = actx.createGain(); g.gain.value = vol*SFXV; s.connect(lp).connect(g).connect(master); s.start(); };
   if (type === 'crash'){ noiseHit(600,.5); tone('sine',110,45,.22,.18); }
   if (type === 'glass'){ noiseHit(6000,.4); tone('sine',2400,1800,.3,.1); tone('sine',3100,2600,.25,.08,.05); }
   if (type === 'ding'){ tone('sine',660,660,.15,.25); tone('sine',990,990,.4,.25,.12); }
@@ -8092,6 +8856,12 @@ function sfx(type){
   if (type === 'hum') tone('sawtooth', 62, 66, .46, .035);
   if (type === 'clunk'){ noiseHit(420, .35); tone('square', 120, 70, .12, .06); }
   if (type === 'grind'){ const s = actx.createBufferSource(); s.buffer = noiseBuf; const bp = actx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 5200; bp.Q.value = 2.5; const g = actx.createGain(), t = actx.currentTime; g.gain.setValueAtTime(.14, t); g.gain.linearRampToValueAtTime(.001, t + .5); s.connect(bp).connect(g).connect(master); s.start(t); s.stop(t + .52); tone('sawtooth', 2900, 3100, .48, .035); }
+  // slopen: boutje dat valt, een kat die op beton klettert, een onderdeel dat neerploft, de boor in de tank, klokkende benzine
+  if (type === 'tink'){ tone('triangle', 3400, 2900, .06, .07); tone('sine', 5200, 4800, .04, .04, .05); }
+  if (type === 'clang'){ noiseHit(1800, .45); tone('square', 520, 380, .35, .07); tone('sine', 1250, 1100, .6, .06); tone('sine', 2650, 2500, .4, .03, .02); }
+  if (type === 'thunk'){ noiseHit(500, .4); tone('sine', 140, 70, .18, .2); }
+  if (type === 'drill'){ tone('sawtooth', 1400, 1550, .45, .03); tone('square', 700, 760, .45, .02); noiseHit(4200, .08); }
+  if (type === 'pour'){ for (let i = 0; i < 3; i++) tone('sine', 300 + Math.random()*260, 180, .09, .07, i*.13); noiseHit(900, .1); }
   if (type === 'wrench'){ for (let i = 0; i < 4; i++) tone('square', 1800 + i*90, 1500, .025, .05, i*.07); }
   if (type === 'loot'){ tone('triangle', 520, 520, .1, .14); tone('triangle', 780, 780, .12, .14, .1); tone('triangle', 1040, 1040, .25, .12, .2); }
   if (type === 'cash'){ for (let i = 0; i < 5; i++) tone('sine', 1500 + i*220, 1500 + i*220, .08, .1, i*.05); noiseHit(5000, .12); }
@@ -9161,6 +9931,7 @@ function drawNavMini(T, ctx = mctx, W0 = mini.width, H0 = mini.height){
   if (r && r.pts.length > 1){ ctx.strokeStyle = '#3da5ff'; ctx.lineWidth = 3.2/sc; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(r.pts[0].x, r.pts[0].z); for (const q of r.pts.slice(1)) ctx.lineTo(q.x, q.z); ctx.stroke(); }
   if (tg){ ctx.fillStyle = '#ff4d4d'; ctx.beginPath(); ctx.arc(tg.x, tg.z, 3, 0, 7); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = .8; ctx.stroke(); }
   for (const O of trucks) if (O !== T && O.pose){ ctx.save(); ctx.translate(O.pose.x, O.pose.z); ctx.rotate(-O.pose.yaw); ctx.fillStyle = '#cfe3ff'; ctx.fillRect(0, -1.2, O.pose.L, 2.4); ctx.restore(); }
+  polMini(ctx);
   ctx.setTransform(1,0,0,1,0,0); ctx.translate(W/2, H*.66);
   ctx.fillStyle = '#ffd84d'; ctx.strokeStyle = '#1b1b1b'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, -9); ctx.lineTo(7, 7); ctx.lineTo(0, 3); ctx.lineTo(-7, 7); ctx.closePath(); ctx.fill(); ctx.stroke();
   ctx.setTransform(1,0,0,1,0,0); ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(0, 0, W, 18); ctx.fillStyle = '#fff'; ctx.font = '800 12px system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
@@ -9191,6 +9962,7 @@ function drawMini(){
     mctx.beginPath(); mctx.moveTo(1.6,0); mctx.lineTo(-1.9,-1.1); mctx.lineTo(-1.9,1.1); mctx.closePath(); mctx.fill(); mctx.restore();
   }
   if (OC){ mctx.save(); mctx.translate(OC.m.x, OC.m.z); mctx.rotate(-OC.m.yaw); mctx.fillStyle = '#9dd7ff'; mctx.fillRect(-2.35, -.95, 4.7, 1.9); mctx.restore(); }
+  polMini(mctx);
   for (const P of players) if (P.drive === null && !P.car){ mctx.fillStyle = P.col; mctx.beginPath(); mctx.arc(P.walk.x,P.walk.z,P === ME ? 1 : .7,0,7); mctx.fill(); if (P === ME){ mctx.strokeStyle = '#fff'; mctx.lineWidth = .3; mctx.stroke(); } }
 }
 const ghostMat = new THREE.MeshBasicMaterial({color:0x7dff9a, transparent:true, opacity:.22, depthWrite:false});
@@ -9556,6 +10328,7 @@ window.__g = {get OBST(){return OBST;}, world, unitPrice, orderCost, expressCost
   enterTruck, exitTruck, parkAssistOk, navRoute, navTarget, truckNear, SHOPS, truckSide, RCN, renderer, scene, camera, physicsStep, syncVisuals, updateHUD,
   get OC(){return OC;}, OCAR, policeSpot, BUST, ocarIn, ocarOut, ocarStep, ocarMake, spawnOcar, ocarToggle, ocarTarget, inWalkArea, openCasino, closeCasino, CASINO, CAS3D, BACKROOM, CR, CRS, CR_CELLS, crPick, casAddBet, casTakeBet, casSpin, casBarAct, crBallPose, renderWorld, casinoKnocked, ocarNavTarget, casinoEventIn, renderCasino, get CUI(){return CUI;}, casinoTarget,
   SKEW, WASH, FXP, SPL, requestRespawn, skewerEnd, skewerStep, RAG, THREE, updateCamera, PLAYER_SPAWN, dayNightStep, gameMin, isNight, get CARS(){return CARS;}, LIFTS, CL, CAR_T, PARTS, makeCar, removeCar, spawnCars, liftToggle, garageStep, garageTarget, garageUse, hostSteal, hostHood, bust, payBail, jailEnd, carOnLift, carOnFork, clW, clBox, bmAction, carsNet, applyCars, casinoAction, get CASINO(){return CASINO;}, relPos, buildForkliftPhysics, humanDriven, placeClear, get camMode(){return camMode;}, snapshot, onClientData, hostCmd,
+  POL, polCall, polApproach, polWant, polBust, polNet, applyPol, polView, heatAdd, LOOSE, JERRY, stealPose, stealNote, get STEAL(){return STEAL;}, set STEAL(v){ STEAL = v; }, docksAll(o){ for (const d of docks) d.open = d.target = o; },
   setCam(n){ camMode = n; camYaw = 0; camPitchFP = -.24; }, liftRect, rectDepth, strapTime, upgCost, UPGRADES, runIn, approachFor, forkReach, slotDir,
   step(n){ ALPHA = 1; for (let i=0;i<n;i++){ physicsStep(PHYS_DT); NET.tick++; } syncVisuals(1/60); updateCamera(1/60); updateHUD(1/60); updateGhosts(); updateMarkers(); renderer.shadowMap.needsUpdate = true; renderWorld(); }};
 let last = performance.now(), ghostT = 0, coT = 0, frameN = 0;
