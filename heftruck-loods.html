@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Forklift Hero — Warehouse</title>
 <style>
   *{box-sizing:border-box}
@@ -427,8 +428,8 @@ const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-
 // resolutie: vast gekozen, of 'auto' = zakt vanzelf als de beeldsnelheid te laag wordt en gaat weer omhoog als het kan
 let DYN_SCALE = 1;
 const renderScale = () => SET.renderScale === 'auto' ? DYN_SCALE : (+SET.renderScale || 1);
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2)*renderScale());
-function applyRenderScale(){ renderer.setPixelRatio(Math.min(devicePixelRatio, 2)*renderScale()); renderer.setSize(innerWidth, innerHeight); }
+renderer.setPixelRatio(Math.min(devicePixelRatio, matchMedia("(pointer:coarse)").matches ? 1.25 : 2)*renderScale());
+function applyRenderScale(){ renderer.setPixelRatio(Math.min(devicePixelRatio, matchMedia("(pointer:coarse)").matches ? 1.25 : 2)*renderScale()); renderer.setSize(innerWidth, innerHeight); }
 const FPS = {t:0, n:0, fps:60, hist:[]};
 function fpsTick(dt){
   FPS.t += dt; FPS.n++;
@@ -6012,8 +6013,9 @@ const PARTS = {
   airbag:{name:'Airbag', icon:'🎈', t:3, v:150, how:'through the driver door (lift down)'},
   alt:{name:'Alternator', icon:'⚡', t:4.5, v:140, how:'under the hood, at the front of the engine by the belt (lift down)'},
   fuel:{name:'Fuel (jerrycan)', icon:'⛽', t:5, v:70, how:'from below: drill the fuel tank (lift up)'},
+  seat:{name:'Front seat', icon:'💺', t:5.5, v:160, how:'through the passenger door: unbolt the front seat (lift down)'},
 };
-const PART_IDS = ['cat', 'ecu', 'bat', 'radio', 'airbag', 'alt', 'fuel'], ALL_PARTS = 127, PARTS_V = 2, CHOP_BONUS = 250;
+const PART_IDS = ['cat', 'ecu', 'bat', 'radio', 'airbag', 'alt', 'fuel', 'seat'], ALL_PARTS = 255, PARTS_V = 3, CHOP_BONUS = 250;
 const CAR_MAX = 8, LOT = [9, 15, 21, 27].map(x => ({x, z:-11.3, free:0}));
 // de autolift (4 palen, twee oprijplaten): lengte, breedte, max hoogte, snelheid, prijs, paalposities
 const CL = {len:5.6, w:3.4, max:1.95, v:.3, price:2500, px:2.66, pz:1.55};
@@ -6105,7 +6107,7 @@ function carModel(type, col, opt = {}){
   if (open){ for (const sz of [-1, 1]){ const sp = ex(carShape(T, 2), .001, paint, tmp); sp.position.z = sz*(W/2 - .0625); } ex(carFront(T), dep, paint, tmp); }
   const A = [xa, by + .3], B = [xb, H], C = [xc, H], D = [xd, yrb], lp = (p, q, t) => [p[0] + (q[0] - p[0])*t, p[1] + (q[1] - p[1])*t];
   const xm = ((xb + xc)/2 + (xa + xd)/2)/2 + .08, ph = H - (by + .3);
-  const wheels = [], radio = new THREE.Group(), airbag = new THREE.Group(); g.add(radio, airbag);
+  const wheels = [], radio = new THREE.Group(), airbag = new THREE.Group(), seat = new THREE.Group(); g.add(radio, airbag, seat);
   if (open){
     // glazen kas: zijframes met een raamopening, B-stijlen, dak, voor- en achterruit (je ziet wie er in zit)
     // (loopt de achterruit door tot onder de raamlijn, zoals bij een hatchback: dan stopt het raamframe op de raamlijn)
@@ -6141,11 +6143,14 @@ function carModel(type, col, opt = {}){
     { const pad = mcyl(.078, .045, 16, cm.trim, airbag); pad.rotation.x = Math.PI/2; pad.position.z = -.03; mbox(.04, .014, .004, cm.chrome, 0, -.03, -.054, airbag); }
     // (achterbank: rugleuning en hoofdsteunen alleen zo hoog als het dak daar toelaat; kleine auto's lopen achter schuin af)
     const roofY = x => x >= xc ? H : x <= xd ? yrb : yrb + (H - yrb)*(x - xd)/(xc - xd);
+    // (de passagiersstoel voorin is een eigen groep: die kun je eruit schroeven; de rails blijven liggen)
     for (const [x, z, w] of [[fx, -.42, .5], [fx, .42, .5], [rx, 0, W - .3]]){
-      rbox(.52, .13, w, .05, cm.seat, x + .02, yb + CAB_FLOOR + .03, z, tmp);
+      const par = z > 0 ? seat : tmp, ox = z > 0 ? x : 0, oz = z > 0 ? z : 0, oy = z > 0 ? yb + CAB_FLOOR : 0;
+      if (z > 0){ seat.position.set(x, yb + CAB_FLOOR, z); for (const rz of [-.17, .17]) mbox(.5, .02, .03, cm.steel, x + .02, yb + CAB_FLOOR + .01, z + rz, tmp); }
+      rbox(.52, .13, w, .05, cm.seat, x + .02 - ox, yb + CAB_FLOOR + .03 + .035 - oy, z - oz, par);
       const top = Math.min(yb + 1.01, roofY(x - .36) - .06), bh = top - (yb + .39);
-      if (bh > .12){ const bk = rbox(.14, bh, w, .05, cm.seat, x - .28, yb + .39 + bh/2, z, tmp); bk.rotation.z = .12; }
-      if (roofY(x - .38) - .05 > yb + 1.16) for (const hz of w > 1 ? [-.5, 0, .5] : [0]) rbox(.1, .16, .26, .04, cm.seat, x - .33, yb + 1.08, z + hz, tmp);
+      if (bh > .12){ const bk = rbox(.14, bh, w, .05, cm.seat, x - .28 - ox, yb + .39 + bh/2 - oy, z - oz, par); bk.rotation.z = .12; }
+      if (roofY(x - .38) - .05 > yb + 1.16) for (const hz of w > 1 ? [-.5, 0, .5] : [0]) rbox(.1, .16, .26, .04, cm.seat, x - .33 - ox, yb + 1.08 - oy, z + hz - oz, par);
     }
   } else {
     // ramen: zelfde lijnen als de carrosserie (de voorruit valt precies samen; polygonOffset laat het glas winnen)
@@ -6377,7 +6382,7 @@ function carModel(type, col, opt = {}){
     rbox(.17, .05, .13, .015, cm.ecu, 0, 0, 0, ecu); for (let k = 0; k < 4; k++) mbox(.14, .012, .006, cm.ecu, .01, .03, -.045 + k*.03, ecu);
     mbox(.05, .004, .035, cm.label, .02, .027, .045, ecu);
   }
-  for (const G of [cat, bat, ecu, alt, fuel, fuelHole, tank, radio, airbag]) if (G.children.length) mergeMeshes(G, [...G.children], true);
+  for (const G of [cat, bat, ecu, alt, fuel, fuelHole, tank, radio, airbag, seat]) if (G.children.length) mergeMeshes(G, [...G.children], true);
   fuelHole.visible = false;
   // motorkap (scharniert bij de voorruit); bij een open auto een dunne kap met isolatiemat aan de binnenkant
   const hood = new THREE.Group(); hood.position.set(xa, by + .3, 0); g.add(hood);
@@ -6393,7 +6398,7 @@ function carModel(type, col, opt = {}){
     const hm = ex(hs, dep, paint, hood); hm.position.set(-xa, -(by + .3), 0);
   }
   cat.traverse(o => { o.castShadow = false; });
-  return {g, hoodG:hood, cat, bat, ecu, alt, fuel, fuelHole, tank, radio, airbag, paint, wheels};
+  return {g, hoodG:hood, cat, bat, ecu, alt, fuel, fuelHole, tank, radio, airbag, seat, paint, wheels};
 }
 // ---------- auto in de natuurkunde ----------
 function carBody(T, tr){
@@ -6431,7 +6436,7 @@ function spawnCars(fresh){
   for (const C of CARS.slice()) removeCar(C);
   if (NET.mode === 'client') return;
   const list = !fresh && Array.isArray(company.cars) ? company.cars : null;
-  if (list) for (const o of list){ if (o && o.tr && o.tr.length === 7 && o.tr[1] > -2) makeCar(o.pv === PARTS_V ? o : Object.assign({}, o, {parts:(o.parts ?? 31) | 96})); }
+  if (list) for (const o of list){ if (o && o.tr && o.tr.length === 7 && o.tr[1] > -2) makeCar(o.pv === PARTS_V ? o : Object.assign({}, o, {parts:o.pv === 2 ? (o.parts ?? 127) | 128 : (o.parts ?? 31) | 96 | 128})); }
   else LOT.forEach((s, i) => newLotCar(i));
   LOT.forEach(s => { s.free = 0; });
 }
@@ -6616,8 +6621,8 @@ const BUST_TXT = {red:'caught red-handed at the car', search:'found by the polic
 function bust(P, why = 'red', car = null){
   if (P.jail) return;
   const lost = lootVal(), bail = Math.round((BAIL_BASE + lost*.5 + heatOf()*5)/10)*10;
-  company.loot = {};
-  P.jail = {t0:elapsed, until:elapsed + JAIL_T, bail, lost, x:P.walk.x, z:P.walk.z, why, car};
+  const loot = Object.assign({}, company.loot); company.loot = {};
+  P.jail = {t0:elapsed, until:elapsed + JAIL_T, bail, lost, x:P.walk.x, z:P.walk.z, why, car, loot, brb:0};
   company.stats.busted = (company.stats.busted || 0) + 1;
   if (P === ME) stealAbort();
   notify(null, 'sfx', 'siren');
@@ -6628,12 +6633,31 @@ function payBail(P){
   if (company.cash < J.bail) return notify(P.id, 'toast', `Not enough money for the bail (${eur(J.bail)}) — sit it out`, '#ffcf5a');
   spend(J.bail); jailEnd(P, 'bail');
 }
+// omkopen: kost 60% van de borg, lukt vaker als je weinig hitte hebt (niet op heterdaad); mislukt = borg +50% en 30 s langer
+const bribeCost = J => Math.round(J.bail*.6/10)*10;
+const bribeOdds = J => clamp(.62 - heatOf()/250 - (J.why === 'red' ? .12 : 0), .15, .62);
+function bribe(P){
+  const J = P && P.jail; if (!J || J.brb) return;
+  const cost = bribeCost(J); if (company.cash < cost) return notify(P.id, 'toast', `Not enough money for a bribe (${eur(cost)})`, '#ffcf5a');
+  spend(cost); J.brb = 1; company.stats.bribes = (company.stats.bribes || 0) + 1;
+  if (Math.random() < bribeOdds(J)){
+    const lo = lootOf(); for (const k in J.loot || {}) lo[k] = (lo[k] || 0) + J.loot[k];
+    jailEnd(P, 'bribe');
+  } else {
+    J.bail = Math.round(J.bail*1.5/10)*10; J.until += 30; heatAdd(10);
+    notify(P.id, 'toast', `😠 "Are you trying to bribe me?" — ${eur(cost)} gone, bail is now ${eur(J.bail)} and you sit 30 s longer`, '#ff6b6b');
+  }
+}
+function requestBribe(){
+  if (!ME.jail || ME.jail.brb) return;
+  if (NET.mode === 'client') netSend({t:'cmd', c:'bribe'}); else bribe(ME);
+}
 function jailEnd(P, how){
   if (!P.jail) return;
   P.jail = null; P.spawnT = elapsed;
   P.walk.x = PLAYER_SPAWN.x; P.walk.z = PLAYER_SPAWN.z; P.walk.y = 0; P.walk.vy = 0; P.walk.spd = 0;
   if (P === ME){ teleportBody(P); camYaw = 0; } else if (P.body) P.body.setTranslation({x:P.walk.x, y:CAP_C, z:P.walk.z}, true);
-  notify(P.id, 'toast', how === 'bail' ? '💸 Bail paid — you are free. Only steal at night!' : '🔓 You served your time. Only steal at night!', '#9dd7ff');
+  notify(P.id, 'toast', how === 'bribe' ? '🤝 The officer pockets the money and looks the other way. You are free — and you keep your stash!' : how === 'bail' ? '💸 Bail paid — you are free. Only steal at night!' : '🔓 You served your time. Only steal at night!', '#9dd7ff');
 }
 function requestBail(){
   if (!ME.jail) return;
@@ -6643,11 +6667,23 @@ function requestBail(){
 // ---------- zwarte markt ----------
 const BM_WHO = ['Vinnie', 'Big Joe', 'The Dutchman', 'Mo the Mechanic', 'Slick Rick', 'Nora No-Questions', 'Garage Gerrit', 'Fast Eddie', 'Uncle Bram', 'The Twins'];
 const bmOf = () => (company.bm = company.bm || {orders:[], next:0});
+// de nachtklus: één opdracht per nacht ("breng 2 katalysatoren vóór 06:00"), betaalt veel meer dan losse kopers
+const JOB_PARTS = [['cat', 2], ['cat', 3], ['ecu', 3], ['airbag', 3], ['seat', 2], ['alt', 3], ['radio', 4]];
+const SCANNER = 1200;
 function bmStep(h){
   const B = bmOf();
-  if (!isNight()){ if (B.orders.length) B.orders = []; B.next = Math.min(B.next, elapsed + 20); return; }
+  if (!isNight()){
+    if (B.orders.length) B.orders = []; B.next = Math.min(B.next, elapsed + 20);
+    if (B.job){ notify(null, 'toast', `🕶 Sunrise — ${B.job.who} gave up on the night job`, '#ff8a8a'); company.stats.jobsFailed = (company.stats.jobsFailed || 0) + 1; B.job = null; }
+    B.jobN = 0; return;
+  }
+  if (!B.job && !B.jobN && elapsed >= B.next - 25){
+    const [part, n] = pick(JOB_PARTS);
+    B.job = {part, n, pay:Math.round(PARTS[part].v*n*1.6/10)*10 + 300, who:pick(BM_WHO)}; B.jobN = 1;
+    notify(null, 'toast', `🕶 Night job: ${B.job.who} wants ${n}× ${PARTS[part].icon} ${PARTS[part].name} before 06:00 — pays ${eur(B.job.pay)} (computer → black market)`, '#c9b8ff');
+  }
   if (B.orders.length < 4 && elapsed >= B.next){
-    const part = pick(['cat', 'cat', 'ecu', 'ecu', 'bat', 'radio', 'airbag', 'airbag', 'alt', 'alt', 'fuel', 'fuel']), n = 1 + Math.floor(Math.random()*(part === 'cat' ? 3 : 2));
+    const part = pick(['cat', 'cat', 'ecu', 'ecu', 'bat', 'radio', 'airbag', 'airbag', 'alt', 'alt', 'fuel', 'fuel', 'seat', 'seat']), n = 1 + Math.floor(Math.random()*(part === 'cat' ? 3 : 2));
     B.orders.push({id:nid(), part, n, price:Math.round(PARTS[part].v*(1.1 + Math.random()*.5)/5)*5, who:pick(BM_WHO)});
     B.next = elapsed + 35 + Math.random()*45;
   }
@@ -6662,6 +6698,19 @@ function bmAction(a, g, pid){
     lo[o.part] -= o.n; earn(o.n*o.price); B.orders = B.orders.filter(q => q !== o);
     company.stats.bmEarned = (company.stats.bmEarned || 0) + o.n*o.price;
     notify(null, 'toast', `🕶 ${o.who} paid ${eur(o.n*o.price)} for ${o.n}× ${PARTS[o.part].name}`, '#c9b8ff'); notify(null, 'sfx', 'cash'); return null;
+  }
+  if (a === 'bmJob'){
+    const J = B.job; if (!J) return 'No night job';
+    if ((lo[J.part] || 0) < J.n) return `You need ${J.n}× ${PARTS[J.part].name}`;
+    lo[J.part] -= J.n; earn(J.pay); B.job = null;
+    company.stats.bmEarned = (company.stats.bmEarned || 0) + J.pay; company.stats.jobsDone = (company.stats.jobsDone || 0) + 1;
+    notify(null, 'toast', `🕶 Job done! ${J.who} paid ${eur(J.pay)}`, '#9dff7a'); notify(null, 'sfx', 'cash'); return null;
+  }
+  if (a === 'bmScanner'){
+    if (company.scanner) return 'You already have a police scanner';
+    if (company.cash < SCANNER) return 'Not enough money';
+    spend(SCANNER); company.scanner = 1;
+    notify(null, 'toast', '📻 Police scanner bought — every patrol is now on your minimap', '#9dd7ff'); return null;
   }
   if (a === 'bmFence'){
     const p = g.part; if (!PARTS[p] || !(lo[p] > 0)) return 'Nothing to sell';
@@ -6678,7 +6727,13 @@ function bmHtml(){
   h += polBmLine();
   h += `<h3 style="margin-top:14px">Your stash</h3><div>${PART_IDS.map(p => `<span class="bchip" style="display:inline-flex;gap:6px;align-items:center;background:#1b2330;border-radius:8px;padding:5px 9px;margin:3px">${PARTS[p].icon} ${PARTS[p].name} <b style="color:${lo[p] ? '#c9b8ff' : '#6b7685'}">×${lo[p] || 0}</b>${night && lo[p] ? `<button class="btn sm" data-fence="${p}" style="margin:0;padding:1px 8px">Fence ${eur(PARTS[p].v*FENCE)}</button>` : ''}</span>`).join('')}</div>
     <div class="sub" style="margin-top:6px">Worth ${eur(lootVal())} · parts stolen ${s.stolen || 0} · cars stripped ${s.chopped || 0} · earned here ${eur(s.bmEarned || 0)} · police called ${s.alerts || 0}× · escaped ${s.escapes || 0}× · busted ${s.busted || 0}×${night ? ' · the fence always buys, but only pays ' + Math.round(FENCE*100) + '%' : ''}</div></div>`;
-  h += `<div class="pcbox"><h3>Buyers tonight</h3>`;
+  h += `<div class="pcbox"><h3>🌙 Night job</h3>`;
+  if (!night) h += `<div class="muted" style="text-align:left;margin:0">Every night one buyer has a big job: bring the parts before 06:00 and get paid much more than the normal price.</div>`;
+  else if (B.job){ const J = B.job, have = lo[J.part] || 0, ok = have >= J.n, left = minsUntil(NIGHT_TO);
+    h += `<div style="display:flex;align-items:center;gap:10px;margin:6px 0;padding:8px;background:#2a2140;border-radius:8px"><span style="flex:1"><b>${esc(J.who)}</b> wants <b>${J.n}× ${PARTS[J.part].icon} ${PARTS[J.part].name}</b> before 06:00 (${Math.floor(left/60)}h${String(Math.floor(left % 60)).padStart(2, '0')} left) — you have ${have}/${J.n}</span><button class="btn sm ${ok ? 'primary' : ''}" id="bmJob" ${ok ? '' : 'disabled'} style="margin:0;width:auto">Deliver ${eur(J.pay)}</button></div>`; }
+  else h += `<div class="muted" style="text-align:left;margin:0">${B.jobN ? 'Done for tonight — come back tomorrow night.' : 'A job will come in soon…'}</div>`;
+  h += `<h3 style="margin-top:14px">📻 Police scanner</h3><div class="muted" style="text-align:left;margin:0">${company.scanner ? 'You own a scanner: every patrol is on your minimap, with the distance to the nearest one.' : `Without one you only see patrols that are close by. ${eur(SCANNER)}.`}</div>${!company.scanner && night ? `<button class="btn sm" id="bmScan" style="margin-top:6px;width:auto;padding:6px 14px">Buy scanner ${eur(SCANNER)}</button>` : ''}`;
+  h += `</div><div class="pcbox"><h3>Buyers tonight</h3>`;
   if (!night) h += `<div class="muted" style="text-align:left;margin:0">Come back after dark.</div>`;
   else if (!B.orders.length) h += `<div class="muted" style="text-align:left;margin:0">Nobody yet… new buyers show up during the night.</div>`;
   else h += B.orders.map(o => { const ok = (lo[o.part] || 0) >= o.n; return `<div style="display:flex;align-items:center;gap:10px;margin:6px 0;padding:6px 8px;background:#1b2330;border-radius:8px"><span style="flex:1"><b>${esc(o.who)}</b> wants <b>${o.n}× ${PARTS[o.part].icon} ${PARTS[o.part].name}</b> — ${eur(o.price)} each</span><button class="btn sm ${ok ? 'primary' : ''}" data-bms="${o.id}" ${ok ? '' : 'disabled'} style="margin:0;width:auto">Sell ${eur(o.n*o.price)}</button></div>`; }).join('');
@@ -6686,13 +6741,15 @@ function bmHtml(){
     1. Buy a <b>🚗 car lift</b> in the <b>Warehouse plan</b> tab (${eur(CL.price)}) and place it in your hall.<br>
     2. Fetch a car from the <b>parking lot</b> north of the hall: drive your forks under it from the <b>long side, between the wheels</b>, and lift.<br>
     3. Set it down on the two <b>runways</b> of the lift and back out. The red/green box on a post raises and lowers the lift.<br>
-    4. <b>Lift down:</b> open the hood (battery, ECU, alternator) and go to the driver door (stereo, airbag). <b>Lift up:</b> walk under the car: cut out the <b>catalytic converter</b> or drill the <b>fuel tank</b>.<br>
+    4. <b>Lift down:</b> open the hood (battery, ECU, alternator), go to the driver door (stereo, airbag) or the passenger door (front seat). <b>Lift up:</b> walk under the car: cut out the <b>catalytic converter</b> or drill the <b>fuel tank</b>.<br>
     5. Hold ${keyName(SET.keys.gebruik[0])} to take a part. Strip a car completely and the chop shop pays ${eur(CHOP_BONUS)} extra for the shell.<br>
     6. 🚓 <b>Police:</b> patrols drive the main road and the town. Noise near a patrol (the grinder is loud!) or a witness = someone calls them. Then you have a few seconds: get away from the car and hide (office, outside the hall, far away). Caught = bail + stash gone. Got away = wanted for a while. Night, closed roller doors and low heat keep you safe.</div>${night ? `<div class="sub" style="margin-top:10px;color:#ffb0a0">🤫 ${casFound() ? 'See you in the back room later?' : 'Psst… feeling lucky? There is a back room somewhere in town. Look for a red lamp above a side door and knock.'}</div>` : ''}</div>`;
   return h;
 }
 function bmWire(B){
   if ($('bmSleep')) $('bmSleep').onclick = () => doPC('sleep', {});
+  if ($('bmJob')) $('bmJob').onclick = () => doPC('bmJob', {});
+  if ($('bmScan')) $('bmScan').onclick = () => doPC('bmScanner', {});
   B.querySelectorAll('[data-bms]').forEach(el => el.onclick = () => doPC('bmSell', {id:+el.dataset.bms}));
   B.querySelectorAll('[data-fence]').forEach(el => el.onclick = () => doPC('bmFence', {part:el.dataset.fence}));
 }
@@ -6728,6 +6785,9 @@ function carTarget(P){
       if (l.z < -(T.W/2 - .15) && l.z > -(T.W/2 + 1.5) && l.x > -1.2 && l.x < T.prof[0] + .3){
         return steal('radio', 'rip out the car stereo') || steal('airbag', 'take the airbag out of the steering wheel') || {kind:'info', label:'nothing left behind the driver door', x:W.x, y:1.2, z:W.z};
       }
+      if (l.z > T.W/2 - .15 && l.z < T.W/2 + 1.5 && l.x > -1.2 && l.x < T.prof[0] + .3){
+        return steal('seat', 'unbolt the front seat') || {kind:'info', label:'nothing left behind the passenger door', x:W.x, y:1.2, z:W.z};
+      }
     }
     return null;
   }
@@ -6748,6 +6808,7 @@ function garageCmd(P, d){
   if (d.c === 'steal'){ hostSteal(P, CARS.find(C => C.id === d.id), d.part); return true; }
   if (d.c === 'stealing'){ P.stealing = d.on && PARTS[d.part] ? {id:d.id, part:d.part, t0:elapsed} : null; return true; }
   if (d.c === 'bail'){ payBail(P); return true; }
+  if (d.c === 'bribe'){ bribe(P); return true; }
   return false;
 }
 
@@ -6794,6 +6855,7 @@ function stealPose(C, part, k){
   else if (part === 'alt'){ const u = up(.6, 1); o.rotation.x += k < .6 ? jit(.03, 18) : 0; o.position.y += u*.28; o.position.z += u*.1; o.rotation.y += u*.4; }
   else if (part === 'radio'){ const u = up(.4, 1); o.position.y += k < .4 ? jit(.003) : 0; o.position.x -= u*.24; }
   else if (part === 'airbag'){ const u = up(.7, 1); o.position.x -= u*.16; o.position.y += u*.07; o.rotation.z += jit(.02)*(1 - u); }
+  else if (part === 'seat'){ const u = up(.55, 1); o.rotation.y += k < .55 ? jit(.012, 22) : 0; o.position.y += u*.12 + (k < .55 ? Math.abs(jit(.006, 13)) : 0); o.position.z += u*.55; o.rotation.x += u*.12; }
 }
 function stealAbort(){ if (!STEAL) return; const C = CARS.find(c => c.id === STEAL.id); if (C){ stealPose(C, STEAL.part, 0); C.fuel.visible = hasPart(C, 'fuel'); C.fuelHole.visible = !C.fuel.visible; } stealNote(false); STEAL = null; }
 // de host moet weten dat je bezig bent (politie: lawaai en getuigen)
@@ -6813,7 +6875,7 @@ const JERRY = (() => {
 // ---------- losse onderdelen: vallen, stuiteren en vliegen dan naar wie ze gesloopt heeft (alleen beeld) ----------
 const LOOSE = [], _lb = new THREE.Box3();
 const BOLT_GEO = new THREE.CylinderGeometry(.009, .009, .04, 6), BOLT_MAT = M(0xa3a9b0, {metalness:.8, roughness:.35});
-const DROP_SND = {cat:'clang', bat:'thunk', alt:'thunk', fuel:'thunk', ecu:'tink', radio:'tink', airbag:'tink', bolt:'tink'};
+const DROP_SND = {cat:'clang', bat:'thunk', alt:'thunk', fuel:'thunk', seat:'thunk', ecu:'tink', radio:'tink', airbag:'tink', bolt:'tink'};
 function looseAdd(src, kind, o = {}){
   if (LOOSE.length > 40) looseKill(0);
   src.updateWorldMatrix(true, true);
@@ -7001,7 +7063,9 @@ function garageHud(){
   if (!J) return;
   const left = Math.max(0, Math.ceil((J.until ?? elapsed + (J.left || 0)) - elapsed)), bail = J.bail || 0;
   $('bustTxt').innerHTML = `You were ${BUST_TXT[J.why] || 'caught by the police'}.${J.lost ? ` The police took your stash (${eur(J.lost)}).` : ''}<br>Next time: steal at <b>night</b>, close your roller doors, wait for the patrol to pass — and run when they are called.`;
-  $('bustHint').innerHTML = `Press <b>${keyName(SET.keys.gebruik[0])}</b> to pay the bail: <b>${eur(bail)}</b>${company.cash < bail ? ' <span style="color:#ff8a8a">(not enough money)</span>' : ''} · or sit it out: <b>${left} s</b>`;
+  const bc = bribeCost(J);
+  $('bustHint').innerHTML = `Press <b>${keyName(SET.keys.gebruik[0])}</b> to pay the bail: <b>${eur(bail)}</b>${company.cash < bail ? ' <span style="color:#ff8a8a">(not enough money)</span>' : ''} · or sit it out: <b>${left} s</b>`
+    + `<br>${J.brb ? '<span style="color:#ff8a8a">The officer will not take a bribe from you again.</span>' : `Press <b>B</b> to bribe the officer: <b>${eur(bc)}</b> (about ${Math.round(bribeOdds(J)*100)}% chance — you keep your stash; fail = bail +50%)${company.cash < bc ? ' <span style="color:#ff8a8a">(not enough money)</span>' : ''}`}`;
 }
 function garageReset(){ for (const P of players){ P.jail = null; P.stealing = null; } STEAL = null; POSE_HOLD = null; for (let i = LOOSE.length - 1; i >= 0; i--) looseKill(i); JERRY.visible = false; polReset(); for (const [id, B] of BUST){ scene.remove(B.g, B.cop.g); BUST.delete(id); } }
 // =====================================================================
@@ -7853,7 +7917,8 @@ function renderWorld(){
 // =====================================================================
 const POL = {cars:[], nid:1, alert:null, wanted:new Map(), spawnT:0, net:null, vis:new Map(), sirT:0, cop:null, first:true};
 const POL_MAX = 5, POL_S = -300, POL_N = 650, POL_LANE = .95, POL_OV = 1.75;
-const POL_V = {road:9, town:7, resp:15};
+const POL_V = {road:9, town:7, resp:15, chase:17};
+const CHASE_SEE = 55, CHASE_LOSE = 140, SCAN_R = 70;
 const NOISE_R = {cat:55, fuel:30};          // de slijptol hoor je ver; de rest 20 m
 const SEARCH_T = 11, WANTED_T = 90, COP_V = 3.1;
 // de rondes door het dorp: de buitenste straten, met de klok mee vanaf de grote weg
@@ -7908,15 +7973,15 @@ function polBlock(c, lat){
 // in de zijstraten van het dorp staan auto's geparkeerd op ±2 m: daar rijdt de politie over het midden
 const polSide = c => (Math.abs(c.x - TOWN_W) < 3.5 || Math.abs(c.x - TOWN_E) < 3.5) && c.z > 196 && c.z < 470 && Math.abs(c.fz) > .7;
 function polDrive(c, h){
-  const P = c.path, resp = c.mode === 'resp';
+  const P = c.path, chase = c.mode === 'chase', resp = c.mode === 'resp' || chase;
   if (!resp){ const b = polSide(c) ? 0 : POL_LANE; if (b !== c.base0){ if (c.lt === c.base0) c.lt = b; c.base0 = b; } }
   // bocht in de buurt: afremmen
   const a0 = pathAt(P, c.u), a1 = pathAt(P, c.u + 4), a2 = pathAt(P, c.u + 10);
   const h1 = Math.atan2(a1.z - a0.z, a1.x - a0.x), h2 = Math.atan2(a2.z - a1.z, a2.x - a1.x);
   let dh = Math.abs(h2 - h1); if (dh > Math.PI) dh = 2*Math.PI - dh;
-  let vt = resp ? POL_V.resp : POL_V[c.kind];
+  let vt = chase ? POL_V.chase : resp ? POL_V.resp : POL_V[c.kind];
   if (dh > .45) vt = Math.min(vt, resp ? 7 : 5);
-  if (resp){ const left = P.len - c.u; vt = Math.min(vt, Math.max(1.2, left*.9)); }
+  if (resp){ const left = P.len - c.u; vt = Math.min(vt, chase ? Math.max(c.u < P.len - .1 ? 5 : 0, left*1.4) : Math.max(1.2, left*.9)); }
   // verkeer voor je: erachter blijven, of (staat het stil) over de andere strook erlangs
   // (met zwaailicht stopt hij alleen voor mensen te voet)
   c.ghost -= h;
@@ -7954,7 +8019,9 @@ function polStep(h){
   }
   for (const c of POL.cars.slice()){
     if (c.mode === 'park'){ c.v = 0; continue; }
+    if (c.mode === 'chase' && chaseStep(c, h)) continue;
     const end = polDrive(c, h);
+    if (c.mode === 'chase'){ if (end) c.v = 0; continue; }
     if (!end) continue;
     if (c.mode === 'resp'){ c.mode = 'park'; c.v = 0; polArrive(c); continue; }
     if (c.mode === 'pat' && c.kind === 'road' && !c.leave){ const back = c.path.pts[0]; c.path = mkPath([c.path.pts[c.path.pts.length - 1], back]); c.u = 0; continue; }
@@ -7968,8 +8035,37 @@ function polStep(h){
     if (!P || elapsed > until){ POL.wanted.delete(pid); if (P && !P.jail) notify(P.id, 'toast', '😮‍💨 The police stopped looking for you', '#9dff7a'); continue; }
     if (P.jail || P.skew) continue;
     const p = polWho(P);
+    // in een voertuig gezien door een patrouille: achtervolging (de tijd loopt dan niet af)
+    const ch = POL.cars.find(c => c.mode === 'chase' && c.pid === P.id);
+    if (ch) POL.wanted.set(pid, Math.max(until, elapsed + 12));
+    else if (p.veh && p.veh !== 'lift' && !inHall(p.x, p.z)){
+      const c = POL.cars.find(c => c.mode === 'pat' && Math.hypot(c.x - p.x, c.z - p.z) < CHASE_SEE);
+      if (c){ c.mode = 'chase'; c.pid = P.id; c.sir = 1; c.lo = c.lt = c.base0 = 0; c.rp = 0; c.lost = 0; c.leave = false;
+        company.stats.chases = (company.stats.chases || 0) + 1;
+        notify(P.id, 'toast', `🚓 A patrol spotted you — CHASE! Lose them: get ${CHASE_LOSE} m away (or hide inside the hall)`, '#ff6b6b'); notify(null, 'sfx', 'siren'); }
+    }
     for (const c of POL.cars){ if (Math.hypot(c.x - p.x, c.z - p.z) < (P.car || P.truck ? 11 : 9) && inHall(p.x, p.z) === inHall(c.x, c.z)){ polBust(P, c, 'wanted'); break; } }
   }
+}
+// achtervolgen: steeds opnieuw de weg naar de verdachte zoeken; ben je ver genoeg weg (of in de hal), dan ben je ze kwijt
+function chaseStep(c, h){
+  const P = players.find(q => q.id === c.pid);
+  if (!P || P.jail || !POL.wanted.has(P.id)){ polLeave(c); return true; }
+  const p = polWho(P), d = Math.hypot(p.x - c.x, p.z - c.z), hide = inHall(p.x, p.z);
+  c.lost = d > CHASE_LOSE || hide ? c.lost + h : Math.max(0, c.lost - h);
+  if (c.lost > (hide ? 8 : 4)){
+    heatAdd(5); company.stats.lostThem = (company.stats.lostThem || 0) + 1;
+    notify(P.id, 'toast', '😎 You lost them! Still wanted though — stay away from patrols', '#9dff7a');
+    polLeave(c); return true;
+  }
+  c.rp -= h;
+  if (c.rp <= 0 && !hide){
+    c.rp = .7;
+    const back = {x:c.x - c.fx*2.4, z:c.z - c.fz*2.4}, r = navRoute({x:c.x, z:c.z}, p);
+    const pts = [back, ...r.pts, {x:p.x, z:p.z}].filter((q, i, a) => !i || Math.hypot(q.x - a[i-1].x, q.z - a[i-1].z) > .6);
+    if (pts.length > 1){ c.path = mkPath(pts); c.u = 2.4; }
+  }
+  return false;
 }
 function polKill(c){ POL.cars = POL.cars.filter(o => o !== c); if (POL.alert && POL.alert.cid === c.id) POL.alert = null; }
 // waar is deze speler (te voet, in een heftruck, wagen of auto)
@@ -8145,7 +8241,7 @@ function polLeave(c){
   // eerst een stukje rechtdoor (niet ter plekke omdraaien), als dat vrij is
   const fwd = [8, 5, 3].map(d => ({x:c.x + c.fx*d, z:c.z + c.fz*d})).find(q => polSegFree(me, q, 1.1));
   const r = navRoute(fwd || me, end);
-  c.mode = 'pat'; c.sir = 0; c.leave = true; c.kind = 'road'; c.base0 = c.lt = POL_LANE; c.lo = 0; c.v = 0;
+  c.mode = 'pat'; c.pid = 0; c.sir = 0; c.leave = true; c.kind = 'road'; c.base0 = c.lt = POL_LANE; c.lo = 0; c.v = 0;
   c.path = mkPath([me, ...r.pts, end].filter((p, i, a) => !i || Math.hypot(p.x - a[i-1].x, p.z - a[i-1].z) > .4)); c.u = 0;
 }
 // opgepakt: de patrouillewagen wordt de wagen bij het arrestatiescherm
@@ -8221,7 +8317,11 @@ function polHud(){
       else if (A.ph === 'drive') h = `🚨 POLICE ON THE WAY — ${Math.ceil(A.eta)} s<br><span style="font-size:12.5px;color:#ffd7cc">get away from the car: hide in the office, leave the hall, or drive off</span>`;
       else h = `🔦 The police are searching${A.ph === 'search' ? ` (${Math.ceil(A.left)} s)` : ''} — stay out of sight!<br><span style="font-size:12.5px;color:#ffd7cc">they see ${isNight() ? '9' : '14'} m · walls, the office and vehicles hide you</span>`;
     } else if (A && A.ph !== 'back'){ h = '🚨 The police are coming to the car lift'; col = '#ffd27a'; }
-    else if (w > 0){ h = `⭐ WANTED — ${w} s · stay away from police cars`; col = '#ffe14d'; }
+    else if (w > 0){
+      const me = polWho(ME), ch = polCarsOn().filter(c => c[4]).map(c => Math.hypot(c[1] - me.x, c[2] - me.z)).sort((a, b) => a - b)[0];
+      if (ch !== undefined && !(A && A.ph !== 'back') && me.veh && ch < CHASE_LOSE + 60){ h = `🚓 POLICE CHASE — ${Math.round(ch)} m behind you<br><span style="font-size:12.5px;color:#ffd7cc">get ${CHASE_LOSE} m away, or drive into the hall and hide</span>`; col = '#ff8a8a'; }
+      else { h = `⭐ WANTED — ${w} s · stay away from police cars`; col = '#ffe14d'; }
+    }
   }
   if (!h){ if (polBarEl.style.display !== 'none') polBarEl.style.display = 'none'; return; }
   polBarEl.style.display = 'block'; polBarEl.style.color = col;
@@ -8229,8 +8329,11 @@ function polHud(){
 }
 // een regel in het onderdelenlijstje: patrouilles, de dichtstbijzijnde en je hitte
 function polHudLine(){
-  const list = polCarsOn(); if (!ME) return '';
+  const all = polCarsOn(); if (!ME) return '';
+  const scan = !!(company && company.scanner), list = scan ? all : all.filter(c => c[4] || Math.hypot(c[1] - ME.walk.x, c[2] - ME.walk.z) < SCAN_R);
   let nd = 1e9; for (const c of list) nd = Math.min(nd, Math.hypot(c[1] - ME.walk.x, c[2] - ME.walk.z));
+  if (!scan) return `<div class="sub" style="margin-top:6px;color:${list.length ? '#ff8a8a' : '#9aa4b2'}">🚓 ${list.length ? `Patrol close by (${Math.round(nd/10)*10} m) — wait until it has passed!` : 'No patrol in sight — a police scanner (black market) shows them all'}</div>`
+    + `<div class="sub" style="color:${heatOf() > 50 ? '#ff8a8a' : heatOf() > 20 ? '#ffcf5a' : '#9aa4b2'}">🔥 Heat ${Math.round(heatOf())}%${wantedLeft(ME) > 0 ? ` · ⭐ wanted ${wantedLeft(ME)} s` : ''}</div>`;
   const ht = Math.round(heatOf()), w = wantedLeft(ME);
   return `<div class="sub" style="margin-top:6px;color:${nd < 70 ? '#ff8a8a' : '#9aa4b2'}">🚓 ${list.length} patrol${list.length === 1 ? '' : 's'} out${list.length ? ` · nearest ${nd < 1e8 ? Math.round(nd/10)*10 + ' m' : '?'}` : ''}${nd < 70 ? ' — wait until it has passed!' : ''}</div>`
     + `<div class="sub" style="color:${ht > 50 ? '#ff8a8a' : ht > 20 ? '#ffcf5a' : '#9aa4b2'}">🔥 Heat ${ht}%${ht > 20 ? ' — more patrols, quicker calls' : ''}${w > 0 ? ` · ⭐ wanted ${w} s` : ''}</div>`
@@ -8242,7 +8345,9 @@ function polBmLine(){
 }
 // minikaart: patrouilles (rood/blauw als ze met zwaailicht rijden)
 function polMini(ctx){
-  for (const [, x, z, yaw, sir] of polCarsOn()){ ctx.save(); ctx.translate(x, z); ctx.rotate(-yaw); ctx.fillStyle = sir ? (Math.floor(performance.now()/200) % 2 ? '#ff3a3a' : '#3a6bff') : '#e8edf5'; ctx.fillRect(-2.4, -1, 4.8, 2); ctx.fillStyle = '#1e4fd6'; ctx.fillRect(-.6, -1, 1.2, 2); ctx.restore(); }
+  const scan = !!(company && company.scanner), mx = ME ? polWho(ME) : {x:0, z:0};
+  for (const [, x, z, yaw, sir] of polCarsOn()){
+    if (!scan && !sir && Math.hypot(x - mx.x, z - mx.z) > SCAN_R) continue; ctx.save(); ctx.translate(x, z); ctx.rotate(-yaw); ctx.fillStyle = sir ? (Math.floor(performance.now()/200) % 2 ? '#ff3a3a' : '#3a6bff') : '#e8edf5'; ctx.fillRect(-2.4, -1, 4.8, 2); ctx.fillStyle = '#1e4fd6'; ctx.fillRect(-.6, -1, 1.2, 2); ctx.restore(); }
   const A = polView(); if (A && A.cop){ ctx.fillStyle = '#3a6bff'; ctx.beginPath(); ctx.arc(A.cop.x, A.cop.z, .9, 0, 7); ctx.fill(); }
 }
 // =====================================================================
@@ -8327,7 +8432,7 @@ function fullState(){
 }
 function snapshot(full){
   const f = forklifts.filter(F => F.ch).map(F => { const n = F.net; return [F.id, F.driver ?? -1, ...trOf(F.ch), ...trOf(F.mast), ...trOf(F.car), ...trOf(F.fk), r3(n.speed), r3(n.steer), ...n.wr.map(r3), ...n.sl.map(r3), ...n.ws.map(r3), r3(n.liftRel), r3(n.tilt), r3(n.side), Math.round(n.bat*10)/10, r3(n.pedal), n.hyd?1:0, n.load, n.tipped?1:0, n.horn?1:0, n.charging?1:0, r3(n.strapT), n.overload?1:0, ...n.lev, r3(F.blood || 0), r3(F.washP || 0)]; });
-  const pl = players.map(P => [P.id, r3(P.walk.x), r3(P.walk.z), r3(P.walk.face), r3(P.walk.spd), P.walk.crouch?1:0, P.drive ?? -1, r3(P.walk.y || 0), P.truck || 0, P.skew ? 1 : 0, P.jail ? Math.max(1, Math.ceil(P.jail.until - elapsed)) : 0, P.jail ? P.jail.bail : 0, P.jail ? P.jail.lost : 0, P.car || 0, P.jail ? P.jail.why || '' : '', P.jail && P.jail.car ? P.jail.car.map(r3) : 0]);
+  const pl = players.map(P => [P.id, r3(P.walk.x), r3(P.walk.z), r3(P.walk.face), r3(P.walk.spd), P.walk.crouch?1:0, P.drive ?? -1, r3(P.walk.y || 0), P.truck || 0, P.skew ? 1 : 0, P.jail ? Math.max(1, Math.ceil(P.jail.until - elapsed)) : 0, P.jail ? P.jail.bail : 0, P.jail ? P.jail.lost : 0, P.car || 0, P.jail ? P.jail.why || '' : '', P.jail && P.jail.car ? P.jail.car.map(r3) : 0, P.jail ? P.jail.brb || 0 : 0]);
   const p = [];
   for (const P of pallets){
     const awake = !P.body.isSleeping() || P.boxes.some(b => !b.body.isSleeping());
@@ -8528,12 +8633,12 @@ function applySnap(d){
     F.blood = a[o++] || 0; F.washP = a[o++] || 0;
     F.battery = n.bat; F.tipped = n.tipped;
   }
-  for (const [id, x, z, face, spd, crouch, drv, wy, trk, skw, jl, bail, lost, car, why, pcar] of d.pl){
+  for (const [id, x, z, face, spd, crouch, drv, wy, trk, skw, jl, bail, lost, car, why, pcar, brb] of d.pl){
     const P = players.find(p => p.id === id); if (!P) continue;
     const drive = drv < 0 ? null : drv;
     if (P === ME){
       if (ME.jail && !jl){ ME.walk.x = x; ME.walk.z = z; ME.walk.y = wy || 0; ME.walk.yaw = ME.walk.face = face; ME.walk.vy = 0; camYaw = 0; teleportBody(ME); }
-      ME.jail = jl ? {left:jl, until:elapsed + jl, bail, lost, x, z, why, car:pcar || null} : null; if (ME.jail && STEAL) stealAbort();
+      ME.jail = jl ? {left:jl, until:elapsed + jl, bail, lost, x, z, why, car:pcar || null, brb:brb || 0} : null; if (ME.jail && STEAL) stealAbort();
       if (ME.skew && !skw){ ME.walk.x = x; ME.walk.z = z; ME.walk.y = wy || 0; ME.walk.yaw = ME.walk.face = face; ME.walk.vy = 0; camYaw = 0; teleportBody(ME); }
       if (ME.truck && !trk){ ME.walk.x = x; ME.walk.z = z; ME.walk.y = wy || 0; ME.walk.yaw = ME.walk.face = face; camYaw = 0; teleportBody(ME); }
       if (ME.car && !car){ ME.walk.x = x; ME.walk.z = z; ME.walk.y = wy || 0; ME.walk.yaw = ME.walk.face = face; ME.walk.vy = 0; camYaw = 0; teleportBody(ME); }
@@ -8543,7 +8648,7 @@ function applySnap(d){
       if (ME.drive !== null && drive === null){ ME.walk.x = x; ME.walk.z = z; ME.walk.y = wy || 0; ME.walk.yaw = ME.walk.face = face; camYaw = 0; teleportBody(ME); }
       if (ME.drive === null && drive !== null) camYaw = 0;
       ME.drive = drive;
-    } else { P.jail = jl ? {left:jl, until:elapsed + jl, bail, lost, x, z, why, car:pcar || null} : null; P.drive = drive; P.truck = trk || 0; P.car = car || 0; P.tgw = [x, z, face]; P.walk.y = wy || 0; P.walk.spd = spd; P.walk.crouch = !!crouch; }
+    } else { P.jail = jl ? {left:jl, until:elapsed + jl, bail, lost, x, z, why, car:pcar || null, brb:brb || 0} : null; P.drive = drive; P.truck = trk || 0; P.car = car || 0; P.tgw = [x, z, face]; P.walk.y = wy || 0; P.walk.spd = spd; P.walk.crouch = !!crouch; }
   }
   applySkew(d.sk);
   applyCars(d.ca); applyLifts(d.cl); applyOcar(d.oc); applyPol(d.po);
@@ -8895,7 +9000,7 @@ function pressAction(code){
     if (panelOpen()){ if (code === 'Escape'){ escAt = performance.now(); closePC(true); } return; }
     const walking = !MF;
     // aan een vork gespiesd: alleen nog terugkomen (of pauze, camera, geluid)
-    if (ME.jail && !(code === 'Escape' || is('pauze') || is('camWissel') || is('geluid'))){ if (is('gebruik') || is('springen')) requestBail(); return; }
+    if (ME.jail && !(code === 'Escape' || is('pauze') || is('camWissel') || is('geluid'))){ if (is('gebruik') || is('springen')) requestBail(); else if (code === 'KeyB') requestBribe(); return; }
     if (ME.skew && !(code === 'Escape' || is('pauze') || is('camWissel') || is('geluid'))){ if (is('gebruik') || is('springen') || is('uitstappen')) requestRespawn(); return; }
     if (code === 'Escape' || is('pauze')) setState('pause');
     else if (is('camWissel')) switchCam();
@@ -8988,6 +9093,83 @@ function pollPad(dt){
   }
   PAD.prev = gp.buttons.map(x => x.pressed);
 }
+// =====================================================================
+//  TELEFOON / TABLET: knoppen op het scherm (stuurknuppel links, knoppen rechts, slepen = rondkijken)
+//  Zet dezelfde acties als de controller (padAct), dus al het rijden/lopen werkt vanzelf.
+// =====================================================================
+const TOUCH = {on:false, held:new Set(), joy:null, jx:0, jy:0, look:null, el:null};
+function touchInit(){
+  if (TOUCH.el) return;
+  TOUCH.on = true; SET.mouseLock = false; document.body.classList.add('touch');
+  const st = document.createElement('style');
+  st.textContent = `#touch{position:fixed;inset:0;pointer-events:none;z-index:40;display:none}
+  #touch .tb{position:absolute;pointer-events:auto;width:64px;height:64px;border-radius:50%;background:rgba(20,26,36,.55);border:2px solid rgba(255,255,255,.35);color:#fff;font:800 15px system-ui;display:flex;align-items:center;justify-content:center;text-align:center;touch-action:none;-webkit-tap-highlight-color:transparent}
+  #touch .tb.on{background:rgba(255,198,26,.55);border-color:#ffc61a}
+  #touch .tb.sm{width:48px;height:48px;font-size:13px}
+  #tjoy{position:absolute;left:24px;bottom:24px;width:150px;height:150px;border-radius:50%;background:rgba(20,26,36,.35);border:2px solid rgba(255,255,255,.3);pointer-events:auto;touch-action:none}
+  #tknob{position:absolute;left:50%;top:50%;width:62px;height:62px;margin:-31px 0 0 -31px;border-radius:50%;background:rgba(255,255,255,.45)}
+  body.touch canvas#gl{touch-action:none}
+  body.touch #mini{top:136px;bottom:auto;transform:scale(.75);transform-origin:top right}
+  body.touch #camP{display:none!important}
+  body.touch #dash{left:50%;transform:translateX(-50%) scale(.72);transform-origin:bottom center;bottom:6px}`;
+  document.head.appendChild(st);
+  const el = TOUCH.el = document.createElement('div'); el.id = 'touch';
+  // [id, tekst, rechts, onder, klein?, actie(s): hold = vasthouden, tap = één keer drukken, fn = functie]
+  const B = [
+    ['tGas', '▲<br>Gas', 96, 170, 0, {hold:'vooruit'}], ['tRev', '▼<br>Back', 96, 100, 0, {hold:'achteruit'}],
+    ['tRem', 'Brake', 168, 24, 0, {hold:'rem'}],
+    ['tUp', 'Fork<br>▲', 24, 170, 0, {hold:'vorkOp'}], ['tDn', 'Fork<br>▼', 24, 100, 0, {hold:'vorkNeer'}],
+    ['tUse', 'E<br>Use', 24, 24, 0, {tap:'gebruik', hold:'gebruik'}], ['tJump', 'Jump', 96, 24, 0, {hold:'springen'}],
+    ['tIn', 'In /<br>out', 24, 246, 1, {tap:'uitstappen'}], ['tDoor', 'Door', 80, 246, 1, {tap:'deur'}],
+    ['tCam', '🎥', 136, 246, 1, {fn:() => switchCam()}], ['tBribe', 'Bribe', 168, 100, 0, {fn:() => requestBribe()}],
+    ['tPause', '⏸', 12, -1, 1, {fn:() => setState('pause')}],
+  ];
+  for (const [id, txt, r, b, sm, act] of B){
+    const d = document.createElement('div'); d.id = id; d.className = 'tb' + (sm ? ' sm' : ''); d.innerHTML = txt;
+    d.style.right = r + 'px'; if (b < 0) d.style.top = '12px'; else d.style.bottom = b + 'px';
+    if (id === 'tPause'){ d.style.right = '14px'; d.style.top = '76px'; }
+    const start = e => { e.preventDefault(); e.stopPropagation(); initAudio(); if (actx && actx.state === 'suspended') actx.resume(); d.classList.add('on');
+      if (act.hold) TOUCH.held.add(act.hold);
+      if (act.tap){ const c = (SET.keys[act.tap] || []).find(Boolean); if (c) pressAction(c); else if (act.tap === 'gebruik' && ME) useTarget(interactTarget(ME)); }
+      if (act.fn && state === 'play') act.fn(); };
+    const end = e => { e.preventDefault(); d.classList.remove('on'); if (act.hold) TOUCH.held.delete(act.hold); };
+    d.addEventListener('touchstart', start, {passive:false}); d.addEventListener('touchend', end, {passive:false}); d.addEventListener('touchcancel', end, {passive:false});
+    el.appendChild(d);
+  }
+  // stuurknuppel
+  const J = document.createElement('div'); J.id = 'tjoy'; J.innerHTML = '<div id="tknob"></div>'; el.appendChild(J);
+  const knob = () => $('tknob');
+  const jmove = t => { const r = J.getBoundingClientRect(), R = r.width/2; let x = (t.clientX - r.left - R)/R, y = (t.clientY - r.top - R)/R; const n = Math.hypot(x, y); if (n > 1){ x /= n; y /= n; } TOUCH.jx = x; TOUCH.jy = -y; knob().style.transform = `translate(${x*R*.6}px,${y*R*.6}px)`; };
+  J.addEventListener('touchstart', e => { e.preventDefault(); const t = e.changedTouches[0]; TOUCH.joy = t.identifier; jmove(t); }, {passive:false});
+  J.addEventListener('touchmove', e => { e.preventDefault(); for (const t of e.changedTouches) if (t.identifier === TOUCH.joy) jmove(t); }, {passive:false});
+  const jend = e => { for (const t of e.changedTouches) if (t.identifier === TOUCH.joy){ TOUCH.joy = null; TOUCH.jx = TOUCH.jy = 0; knob().style.transform = ''; } };
+  J.addEventListener('touchend', jend); J.addEventListener('touchcancel', jend);
+  document.body.appendChild(el);
+  // slepen over het beeld = rondkijken
+  const cv = renderer.domElement;
+  cv.addEventListener('touchstart', e => { e.preventDefault(); if (TOUCH.look === null){ const t = e.changedTouches[0]; TOUCH.look = {id:t.identifier, x:t.clientX, y:t.clientY}; } }, {passive:false});
+  cv.addEventListener('touchmove', e => { e.preventDefault(); const L = TOUCH.look; if (!L || state !== 'play' || panelOpen()) return; for (const t of e.changedTouches) if (t.identifier === L.id){ lookBy((t.clientX - L.x)*1.6, (t.clientY - L.y)*1.6); L.x = t.clientX; L.y = t.clientY; } }, {passive:false});
+  const lend = e => { for (const t of e.changedTouches) if (TOUCH.look && t.identifier === TOUCH.look.id) TOUCH.look = null; };
+  cv.addEventListener('touchend', lend); cv.addEventListener('touchcancel', lend);
+}
+// elk beeld (na de controller): wat je vasthoudt doorgeven, en alleen de knoppen tonen die nu zin hebben
+function touchStep(){
+  if (!TOUCH.el) return;
+  const show = state === 'play' && !panelOpen() && !!ME;
+  TOUCH.el.style.display = show ? 'block' : 'none';
+  if (!show){ TOUCH.held.clear(); return; }
+  const lift = !!MF, veh = lift || !!ME.truck || ME.car === 1, foot = !veh && !ME.car, jail = !!ME.jail;
+  const vis = {tGas:veh && !jail, tRev:veh && !jail, tRem:veh && !jail, tUp:lift, tDn:lift, tUse:!lift && !ME.truck && !ME.car || jail, tJump:foot && !jail, tIn:!jail, tDoor:!jail && !ME.car, tCam:true, tBribe:jail && !ME.jail.brb, tPause:true, tjoy:!jail && (foot || veh)};
+  for (const id in vis){ const d = $(id); if (d){ const v = vis[id] ? '' : 'none'; if (d.style.display !== v) d.style.display = v; } }
+  for (const a of TOUCH.held) padAct[a] = true;
+  const x = TOUCH.jx, y = TOUCH.jy;
+  if (!x && !y) return;
+  if (foot){ padAct.walkX = x; padAct.walkY = y; if (Math.hypot(x, y) > .92) padAct.rennen = true; }
+  else if (veh){ if (y > .3) padAct.vooruit = true; if (y < -.3) padAct.achteruit = true; if (x < -.3) padAct.links = true; if (x > .3) padAct.rechts = true; }
+}
+// eerste aanraking (of een telefoon/tablet): de knoppen aanzetten
+if (matchMedia('(pointer:coarse)').matches) touchInit();
+addEventListener('touchstart', () => touchInit(), {passive:true, once:true});
 // =====================================================================
 //  MENU'S, BEDRIJFSCOMPUTER, ONLINE, INSTELLINGEN
 // =====================================================================
@@ -9168,7 +9350,7 @@ function pcAction(a, g, pid){
     else earn(Math.round(K.price()*.5));
     rebuildHall(); if (kind === 'spot' && NET.mode === 'host') broadcastFleet(); return null;
   }
-  if (a === 'sleep' || a === 'bmSell' || a === 'bmFence') return bmAction(a, g, pid);
+  if (a === 'sleep' || a === 'bmSell' || a === 'bmFence' || a === 'bmJob' || a === 'bmScanner') return bmAction(a, g, pid);
   if (a.startsWith('cas')) return casinoAction(a, g, pid);
   if (a === 'order'){
     if (!PRODUCTS.some(p => p.id === g.prod)) return 'Invalid order';
@@ -10327,8 +10509,8 @@ window.__g = {get OBST(){return OBST;}, world, unitPrice, orderCost, expressCost
   get elapsed(){return elapsed;}, set elapsed(v){ elapsed = v; }, truckPose, truckWorld, TTYPES, ownVehicle, acceptOwn, staff, hireStaff, findTask, resetPallet, palletAim, STATIONS, stations, buildGround, bedSlotWorld, get TRACK(){return TRACK;}, truckLocal, bedPallets, makePlayer, teleportBody, buildForkliftPhysics, newCompanyNow, hostGame, joinGame,
   enterTruck, exitTruck, parkAssistOk, navRoute, navTarget, truckNear, SHOPS, truckSide, RCN, renderer, scene, camera, physicsStep, syncVisuals, updateHUD,
   get OC(){return OC;}, OCAR, policeSpot, BUST, ocarIn, ocarOut, ocarStep, ocarMake, spawnOcar, ocarToggle, ocarTarget, inWalkArea, openCasino, closeCasino, CASINO, CAS3D, BACKROOM, CR, CRS, CR_CELLS, crPick, casAddBet, casTakeBet, casSpin, casBarAct, crBallPose, renderWorld, casinoKnocked, ocarNavTarget, casinoEventIn, renderCasino, get CUI(){return CUI;}, casinoTarget,
-  SKEW, WASH, FXP, SPL, requestRespawn, skewerEnd, skewerStep, RAG, THREE, updateCamera, PLAYER_SPAWN, dayNightStep, gameMin, isNight, get CARS(){return CARS;}, LIFTS, CL, CAR_T, PARTS, makeCar, removeCar, spawnCars, liftToggle, garageStep, garageTarget, garageUse, hostSteal, hostHood, bust, payBail, jailEnd, carOnLift, carOnFork, clW, clBox, bmAction, carsNet, applyCars, casinoAction, get CASINO(){return CASINO;}, relPos, buildForkliftPhysics, humanDriven, placeClear, get camMode(){return camMode;}, snapshot, onClientData, hostCmd,
-  POL, polCall, polApproach, polWant, polBust, polNet, applyPol, polView, heatAdd, LOOSE, JERRY, stealPose, stealNote, get STEAL(){return STEAL;}, set STEAL(v){ STEAL = v; }, docksAll(o){ for (const d of docks) d.open = d.target = o; },
+  SKEW, WASH, FXP, SPL, TOUCH, touchInit, touchStep, requestRespawn, skewerEnd, skewerStep, RAG, THREE, updateCamera, PLAYER_SPAWN, dayNightStep, gameMin, isNight, get CARS(){return CARS;}, LIFTS, CL, CAR_T, PARTS, makeCar, removeCar, spawnCars, liftToggle, garageStep, garageTarget, garageUse, hostSteal, hostHood, bust, payBail, jailEnd, carOnLift, carOnFork, clW, clBox, bmAction, carsNet, applyCars, casinoAction, get CASINO(){return CASINO;}, relPos, buildForkliftPhysics, humanDriven, placeClear, get camMode(){return camMode;}, snapshot, onClientData, hostCmd,
+  POL, bribe, bribeOdds, polHudLine, mkPath, polPose, polCall, polApproach, polWant, polBust, polNet, applyPol, polView, heatAdd, LOOSE, JERRY, stealPose, stealNote, get STEAL(){return STEAL;}, set STEAL(v){ STEAL = v; }, docksAll(o){ for (const d of docks) d.open = d.target = o; },
   setCam(n){ camMode = n; camYaw = 0; camPitchFP = -.24; }, liftRect, rectDepth, strapTime, upgCost, UPGRADES, runIn, approachFor, forkReach, slotDir,
   step(n){ ALPHA = 1; for (let i=0;i<n;i++){ physicsStep(PHYS_DT); NET.tick++; } syncVisuals(1/60); updateCamera(1/60); updateHUD(1/60); updateGhosts(); updateMarkers(); renderer.shadowMap.needsUpdate = true; renderWorld(); }};
 let last = performance.now(), ghostT = 0, coT = 0, frameN = 0;
@@ -10338,7 +10520,7 @@ function loop(now){
   // eerst het volgende beeld al aanvragen: gaat er ergens iets mis in dit beeld, dan loopt het spel toch gewoon door (niet bevriezen)
   requestAnimationFrame(loop);
   const dt = Math.min(.1, (now-last)/1000); last = now; fpsTick(dt);
-  pollPad(dt);
+  pollPad(dt); touchStep();
   if (NET.mode === 'client'){
     clientTick(dt);
   } else if (state === 'play' || state === 'menu' || state === 'online' || (state === 'pause' && NET.mode === 'host')){
