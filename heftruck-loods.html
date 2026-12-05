@@ -77,7 +77,7 @@
   .tabs{display:flex;gap:6px;margin:14px 0}
   .tab{flex:1;padding:9px;border-radius:8px;background:#212937;text-align:center;font-weight:800;cursor:pointer}
   .tab.on{background:#ffc61a;color:#231a00}
-  #casino .card{width:min(1040px,96vw);max-height:94vh;overflow:auto;text-align:left;background:linear-gradient(180deg,#1a0f26,#0d1a14);border:2px solid #d9a520}
+  #casino .card{width:min(1040px,96vw);max-height:94vh;overflow:auto;text-align:left;background:linear-gradient(180deg,#1f1311,#0d1a14);border:2px solid #9a6a1c;box-shadow:0 0 40px #000 inset}
   #casino .tab.on{background:#d9a520;color:#1a0f26}
   .casfelt{background:radial-gradient(ellipse at center,#1f7a43,#0f4a28);border:3px solid #6b4a12;border-radius:16px;padding:14px}
   .cchips{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
@@ -266,7 +266,7 @@
 </div></div>
 
 <div id="casino" class="screen" style="z-index:9"><div class="card">
-  <div class="pchead"><div><div style="font-size:26px;font-weight:900;color:#ffd34d;text-shadow:0 0 12px #ff3df0">🎰 LUCKY FORKLIFT CASINO</div><div class="sub">You bet with the company's money</div></div><div style="display:flex;align-items:center;gap:16px"><div id="casCash" class="big" style="color:#9dff7a"></div><button class="btn" id="casClose" style="width:auto;margin:0;padding:8px 16px">🚪 Leave (Esc)</button></div></div>
+  <div class="pchead"><div><div style="font-size:26px;font-weight:900;color:#ffd34d;text-shadow:0 0 12px #ff3a2a">🃏 THE BACK ROOM</div><div class="sub">Shh… nobody saw you come in. You bet with the company's money</div></div><div style="display:flex;align-items:center;gap:16px"><div id="casCash" class="big" style="color:#9dff7a"></div><button class="btn" id="casClose" style="width:auto;margin:0;padding:8px 16px">🚪 Leave (Esc)</button></div></div>
   <div class="tabs"><div class="tab" data-c="roul">🎡 Roulette</div><div class="tab" data-c="bj">🃏 Blackjack</div></div>
   <div id="casBody" class="casfelt"></div>
 </div></div>
@@ -1133,6 +1133,8 @@ const fbm = (x, z) => vnoise(x/46, z/46)*.55 + vnoise(x/19, z/19)*.3 + vnoise(x/
 const POND = {x:96, z:34, r:15};
 // het dorp: dwarsstraten, twee zijstraten, winkels van je klanten op vaste kavels
 const TOWN_Z = [230, 290, 350, 410], TOWN_W = -72, TOWN_E = 6;
+// de geheime achterkamer (het casino, src/16f): een gewoon huis tussen de andere, met een stalen zijdeur aan de zuidkant
+const BACKROOM = {x:-3, z:380, ry:Math.PI/2, w:8.6, d:7.2};
 const SHOP_SLOTS = []; for (const zs of TOWN_Z){ for (const x of [-21, -9, 15]) SHOP_SLOTS.push({x, zs, east:true}); for (const x of [-51, -62, -84]) SHOP_SLOTS.push({x, zs, east:false}); }
 const SHOPS = {}; CUSTOMERS.forEach((c, i) => { const s = SHOP_SLOTS[i % SHOP_SLOTS.length]; SHOPS[c.id] = {x:s.x, zs:s.zs, east:s.east, lotZ:s.east ? s.zs + 9.5 : s.zs - 9.5, stopZ:s.east ? s.zs + 1.6 : s.zs - 1.6}; });
 // bouwplaats (zand, graafmachine) en tankstation aan de weg naar het dorp
@@ -1328,7 +1330,11 @@ fence(-.6,-4,49,-4); fence(-.6,62,49,62); fence(49,-4,49,62); fence(-44,-4,-44,3
       const z = zs + side*9.5; if (shopAt.has(x + ',' + z)) continue;
       niceHouse(TOWN, x, z, side > 0 ? Math.PI : 0, randHouse());
     }
-    for (const zm of [201, 260, 320, 380, 441]) for (const [x, ry] of [[-84, Math.PI/2], [-61, -Math.PI/2], [-51, Math.PI/2], [-19, -Math.PI/2], [-3, Math.PI/2], [15, -Math.PI/2]]) niceHouse(TOWN, x, zm, ry, randHouse());
+    for (const zm of [201, 260, 320, 380, 441]) for (const [x, ry] of [[-84, Math.PI/2], [-61, -Math.PI/2], [-51, Math.PI/2], [-19, -Math.PI/2], [-3, Math.PI/2], [15, -Math.PI/2]]){
+      const o = randHouse();   // (altijd trekken, zodat de rest van het dorp hetzelfde blijft)
+      if (x === BACKROOM.x && zm === BACKROOM.z) Object.assign(o, {style:'gable', w:BACKROOM.w, d:BACKROOM.d, fl:2, doorX:0, wall:0xcdbfa8, shutters:true});
+      niceHouse(TOWN, x, zm, ry, o);
+    }
     scene.add(bakeGroup(TOWN));
     // winkels
     const SHOPX = new THREE.Group();
@@ -1459,7 +1465,9 @@ fence(-.6,-4,49,-4); fence(-.6,62,49,62); fence(49,-4,49,62); fence(-44,-4,-44,3
     }
     // geparkeerde auto's langs de zijstraten (niet bij de kruisingen)
     const carCols = [0xd23b3b, 0x2f6fb8, 0xf2f2f2, 0x26a048, 0xf5c542, 0x333333, 0x8a5bd6, 0xe07b39, 0x5fb3c9];
-    const car = (x, z, ry) => { const g = new THREE.Group(), y = terrainH(x, z); g.position.set(x, y + .05, z); g.rotation.y = ry; G.add(g); const cc = hm(pick(carCols), {roughness:.35, metalness:.3});
+    const car = (x, z, ry) => { const col = pick(carCols);
+      if (Math.abs(x - TOWN_E) < 3 && Math.abs(z - (BACKROOM.z - 8)) < 8) return;   // stopplek voor de steeg naar de achterkamer vrij houden
+      const g = new THREE.Group(), y = terrainH(x, z); g.position.set(x, y + .05, z); g.rotation.y = ry; G.add(g); const cc = hm(col, {roughness:.35, metalness:.3});
       rbox(4, .75, 1.75, .25, cc, 0, .65, 0, g); rbox(2.2, .6, 1.55, .25, cc, -.25, 1.3, 0, g); mbox(2.0, .45, 1.6, hm(0x1b2a38, {roughness:.1}), -.25, 1.32, 0, g, false);
       for (const [wx, wz] of [[1.3, .8], [1.3, -.8], [-1.3, .8], [-1.3, -.8]]){ const w = mcyl(.33, .25, 10, hm(0x151515), g); w.rotation.x = Math.PI/2; w.position.set(wx, .33, wz); }
       fixedBox(2.05, .75, .95, x, y + .8, z, .6, ry); };
@@ -2869,7 +2877,7 @@ function navGraph(){
   const N = [], E = [];
   const node = (x, z) => { let i = N.findIndex(n => Math.abs(n.x - x) < .6 && Math.abs(n.z - z) < .6); if (i < 0){ N.push({x, z}); i = N.length - 1; } return i; };
   const link = (a, b) => E.push([a, b, Math.hypot(N[a].x - N[b].x, N[a].z - N[b].z)]);
-  const zs = [...new Set([-80, -30, 74, 91, 150, 196, 462, 470, ...TOWN_Z, ...STATIONS.filter(s => s.at).map(s => s.at.z)])].sort((a, b) => a - b);
+  const zs = [...new Set([-80, -30, 74, 91, 150, 196, 470, ...TOWN_Z, ...STATIONS.filter(s => s.at).map(s => s.at.z)])].sort((a, b) => a - b);
   for (let i = 0; i < zs.length; i++){ node(-33, zs[i]); if (i) link(node(-33, zs[i-1]), node(-33, zs[i])); }
   for (const st of STATIONS) if (st.at) link(node(-33, st.at.z), node(st.at.x - 10, st.at.z));
   for (const z of TOWN_Z){ link(node(-33, z), node(TOWN_W, z)); link(node(-33, z), node(TOWN_E, z)); }
@@ -2884,8 +2892,12 @@ function navRoute(a, b){
   dist[t] = 0;
   for (;;){ let u = -1; for (let i = 0; i < n; i++) if (!done[i] && dist[i] < Infinity && (u < 0 || dist[i] < dist[u])) u = i; if (u < 0) break; done[u] = true;
     for (const [p, q, w] of E){ const v = p === u ? q : q === u ? p : -1; if (v >= 0 && dist[u] + w < dist[v]){ dist[v] = dist[u] + w; prev[v] = u; } } }
-  let s = 0, sb = Infinity; for (let i = 0; i < n; i++){ const c = Math.hypot(N[i].x - a.x, N[i].z - a.z)*1.3 + dist[i]; if (c < sb){ sb = c; s = i; } }
-  const pts = [{x:a.x, z:a.z}]; if (Math.hypot(a.x - b.x, a.z - b.z) < Math.hypot(N[s].x - a.x, N[s].z - a.z) + dist[s]*.5){ pts.push({x:b.x, z:b.z}); }
+  // geen rechte stukken dwars door het land (buiten waar je mag rijden) naar het eerste knooppunt of het doel
+  const offRoad = (p, q) => { const k = Math.ceil(Math.hypot(q.x - p.x, q.z - p.z)/6); for (let j = 1; j < k; j++){ const t = j/k; if (!inDriveArea(p.x + (q.x - p.x)*t, p.z + (q.z - p.z)*t)) return true; } return false; };
+  let s = -1, sb = Infinity, s2 = 0, sb2 = Infinity;
+  for (let i = 0; i < n; i++){ const c = Math.hypot(N[i].x - a.x, N[i].z - a.z)*1.3 + dist[i]; if (c < sb2){ sb2 = c; s2 = i; } if (c < sb && !offRoad(a, N[i])){ sb = c; s = i; } }
+  if (s < 0) s = s2;   // (staat je wagen zelf buiten de wegen, dan toch de oude keus)
+  const pts = [{x:a.x, z:a.z}]; if (Math.hypot(a.x - b.x, a.z - b.z) < Math.hypot(N[s].x - a.x, N[s].z - a.z) + dist[s]*.5 && !offRoad(a, b)){ pts.push({x:b.x, z:b.z}); }
   else { for (let k = s; k >= 0; k = prev[k]){ pts.push({x:N[k].x, z:N[k].z}); if (k === t) break; } pts.push({x:b.x, z:b.z}); }
   let len = 0; for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i].x - pts[i-1].x, pts[i].z - pts[i-1].z);
   return {pts, len};
@@ -6367,7 +6379,7 @@ function bmHtml(){
     2. Fetch a car from the <b>parking lot</b> north of the hall: drive your forks under it from the <b>long side, between the wheels</b>, and lift.<br>
     3. Set it down on the two <b>runways</b> of the lift and back out. The red/green box on a post raises and lowers the lift.<br>
     4. <b>Lift down:</b> open the hood (battery, ECU) and go to the driver door (stereo, airbag). <b>Lift up:</b> walk under the car and cut out the <b>catalytic converter</b>.<br>
-    5. Hold ${keyName(SET.keys.gebruik[0])} to take a part. ⚠ <b>Only at night</b> — by day the police arrest you: pay bail or sit it out, and they take your stash.</div></div>`;
+    5. Hold ${keyName(SET.keys.gebruik[0])} to take a part. ⚠ <b>Only at night</b> — by day the police arrest you: pay bail or sit it out, and they take your stash.</div>${night ? `<div class="sub" style="margin-top:10px;color:#ffb0a0">🤫 ${casFound() ? 'See you in the back room later?' : 'Psst… feeling lucky? There is a back room somewhere in town. Look for a red lamp above a side door and knock.'}</div>` : ''}</div>`;
   return h;
 }
 function bmWire(B){
@@ -6513,79 +6525,90 @@ function garageHud(){
 }
 function garageReset(){ for (const P of players) P.jail = null; STEAL = null; for (const [id, B] of BUST){ scene.remove(B.g, B.cop.g); BUST.delete(id); } }
 // =====================================================================
-//  CASINO IN HET DORP: roulette en blackjack met het geld van het bedrijf.
-//  Je komt er met je eigen gezinsauto (5 zitplaatsen, src/16g) of met de bedrijfswagen; parkeren naast het casino.
+//  DE ACHTERKAMER: een geheim casino (roulette en blackjack) met het geld van het bedrijf.
+//  Gewoon een huis in het dorp (BACKROOM, src/06); de ingang is een stalen zijdeur met een rood lampje erboven.
+//  Geen bord, geen pijl op de kaart: pas als je er een keer hebt aangeklopt weet jij (SET.casFound) waar het is.
 //  De host beslist (dobbelt, deelt de kaarten, betaalt uit); het scherm speelt de animatie af.
 // =====================================================================
-const CASINO = {x:-12, z:475, x0:-22, x1:-2, z0:468, z1:482, door:{x:-22.9, z:475}, park:{x:-11, z:461.6}};
+const CASINO = (() => {
+  const B = BACKROOM, c = Math.cos(B.ry), s = Math.sin(B.ry), lx = B.w/2, lz = -B.d/2 + 1.25;
+  const door = {x:B.x + lx*c + lz*s, z:B.z - lx*s + lz*c}, nx = c, nz = -s;   // de deur in de zijmuur en de richting naar buiten
+  return {door, nx, nz, front:{x:door.x + nx*1.1, z:door.z + nz*1.1}, street:{x:TOWN_E, z:door.z + nz*3.5}};
+})();
 const CAS_CHIPS = [10, 50, 100, 500, 1000], CAS_MAX = 10000;
 const ROUL = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26];
 const ROUL_RED = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
-// ---------- het gebouw: neonletters, knipperende lampjes, rode loper, een draaiend roulettewiel op de gevel ----------
-const CAS3D = {bulbs:null, wheel:null, t:0};
+const casFound = () => !!SET.casFound;
+// ---------- de ingang: stalen deur met kijkluikje, een krijtje-schoppen erop, rood lampje, stoepje, kliko's en een krat lege flessen ----------
+const CAS3D = {lampM:null, glow:null, door:null, hatch:null, t:0, knock:0, open:0, hk:0, mus:0};
 {
-  const G = new THREE.Group(), C = CASINO, y0 = terrainH(C.x, C.z) - .05, W = C.x1 - C.x0, D = C.z1 - C.z0, fx = C.x0;
-  const wall = M(0x2a1440, {roughness:.6}), gold = M(0xd9a520, {metalness:.8, roughness:.3}), dark = M(0x120a1c, {roughness:.7}), carpet = M(0xb01030, {roughness:.9}), white = M(0xf2efe6, {roughness:.6});
-  mbox(W + .6, .3, D + .6, M(0x8e8a84), C.x, y0 + .15, C.z, G);
-  mbox(W, 7, D, wall, C.x, y0 + 3.8, C.z, G);
-  mbox(W + .4, .5, D + .4, gold, C.x, y0 + 7.4, C.z, G);
-  // voorkant (westkant, naar de grote weg): gouden lijsten, deuren, luifel, trap en rode loper
-  for (const dz of [-6.6, 6.6]) mbox(.3, 7, .5, gold, fx - .15, y0 + 3.8, C.z + dz, G);
-  mbox(.12, 2.8, 3.2, M(0x3b2a10, {metalness:.6, roughness:.35}), fx - .07, y0 + 1.7, C.z, G);
-  for (const dz of [-.8, .8]) mbox(.06, 2.4, 1.3, M(0x1b2a38, {roughness:.1, metalness:.4}), fx - .14, y0 + 1.6, C.z + dz, G);
-  mbox(2.6, .2, 6, gold, fx - 1.3, y0 + 3.6, C.z, G); mbox(2.4, .08, 5.8, M(0x7a1030), fx - 1.3, y0 + 3.48, C.z, G);
-  for (const dz of [-2.8, 2.8]) mbox(.14, 3.4, .14, gold, fx - 2.45, y0 + 1.9, C.z + dz, G);
-  for (let k = 0; k < 3; k++) mbox(.5, .12, 4, white, fx - .25 - k*.5, y0 + .06 + (2 - k)*.12, C.z, G);
-  mbox(5, .02, 2, carpet, fx - 2.6, y0 + .02, C.z, G);
-  // ramen met warm licht
-  for (const dz of [-4.2, 4.2]) mbox(.06, 2, 2.4, new THREE.MeshStandardMaterial({color:0xffc070, emissive:0xff9a30, emissiveIntensity:.8}), fx - .04, y0 + 3.2, C.z + dz, G, false);
-  // palmen bij de ingang
-  for (const dz of [-4.6, 4.6]){ const px = fx - 2.6, pz = C.z + dz; for (let k = 0; k < 6; k++){ const s = mcyl(.16 - k*.012, .9, 7, M(0x8a6a45, {flatShading:true}), G); s.position.set(px + k*.05, y0 + .45 + k*.88, pz); }
-    for (let k = 0; k < 7; k++){ const lf = new THREE.Mesh(new THREE.ConeGeometry(.35, 2.4, 4), M(0x2f8f3a, {flatShading:true})); lf.position.set(px + .3, y0 + 5.4, pz); lf.rotation.set(Math.PI/2 - .5, k*Math.PI*2/7, 0, 'YXZ'); lf.translateY(1); G.add(lf); }
-    fixedCyl(.25, 2.5, px, y0 + 2.5, pz); }
-  scene.add(G);
-  // neonbord op het dak (brandt altijd, ook overdag)
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(14, 3), new THREE.MeshBasicMaterial({map:ctex(1024, 220, (g, w, h) => {
-    g.fillStyle = '#12061c'; g.fillRect(0, 0, w, h); g.strokeStyle = '#ffd34d'; g.lineWidth = 10; g.strokeRect(8, 8, w - 16, h - 16);
-    g.shadowColor = '#ff3df0'; g.shadowBlur = 28; textOn(g, 'LUCKY FORKLIFT', w/2, 88, 96, '#ff6ff5', 900); g.shadowColor = '#ffd34d'; textOn(g, '★ CASINO ★', w/2, 178, 64, '#ffe27a', 900);
-  })}));
-  sign.position.set(fx - .4, y0 + 9.3, C.z); sign.rotation.y = -Math.PI/2; scene.add(sign);
-  mbox(.3, 3.4, 14.4, dark, fx - .2, y0 + 9.3, C.z);
-  for (const dz of [-6, 6]) mbox(.2, 1.8, .2, gold, fx - .1, y0 + 8.3, C.z + dz);
-  // roulettewiel op de gevel (draait)
-  const wh = new THREE.Group(); wh.position.set(fx - .25, y0 + 5.4, C.z); wh.rotation.y = -Math.PI/2; scene.add(wh);
-  const disc = new THREE.Mesh(new THREE.CircleGeometry(1.6, 37), new THREE.MeshBasicMaterial({map:ctex(512, 512, (g, w, h) => {
-    const cx = w/2, r = w/2 - 4; ROUL.forEach((n, i) => { const a0 = i/37*Math.PI*2, a1 = (i + 1)/37*Math.PI*2; g.beginPath(); g.moveTo(cx, cx); g.arc(cx, cx, r, a0, a1); g.closePath(); g.fillStyle = n === 0 ? '#169a3a' : ROUL_RED.has(n) ? '#c8102e' : '#141414'; g.fill(); });
-    g.beginPath(); g.arc(cx, cx, r*.55, 0, 7); g.fillStyle = '#d9a520'; g.fill(); g.beginPath(); g.arc(cx, cx, r*.2, 0, 7); g.fillStyle = '#7a5a10'; g.fill();
-  })})); wh.add(disc); CAS3D.wheel = disc;
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.65, .1, 8, 40), gold); wh.add(ring);
-  // lampjes rond de luifel en het bord (looplicht)
-  const pts = []; for (let k = 0; k < 24; k++) pts.push([fx - 2.6, y0 + 3.75, C.z - 2.9 + k*5.8/23]); for (let k = 0; k < 30; k++){ pts.push([fx - .45, y0 + 7.85, C.z - 7.2 + k*14.4/29]); pts.push([fx - .45, y0 + 10.85, C.z - 7.2 + k*14.4/29]); }
-  const bl = new THREE.InstancedMesh(new THREE.SphereGeometry(.07, 6, 4), new THREE.MeshBasicMaterial({color:0xffffff}), pts.length), d3 = new THREE.Object3D();
-  pts.forEach((p, i) => { d3.position.set(...p); d3.updateMatrix(); bl.setMatrixAt(i, d3.matrix); bl.setColorAt(i, new THREE.Color(0xffe27a)); }); scene.add(bl); CAS3D.bulbs = bl;
-  // botsing: het gebouw, de luifelpalen
-  fixedBox(W/2, 3.8, D/2, C.x, y0 + 3.8, C.z, .6, 0);
-  for (const dz of [-2.8, 2.8]) fixedCyl(.1, 1.7, fx - 2.45, y0 + 1.7, C.z + dz);
-  // parkeerplaats naast het casino (5 vakken, neus naar de muur) met een bord
-  { const P = CASINO.park, y = terrainH(P.x, P.z) + .012, lm = new THREE.MeshBasicMaterial({color:0xf2f2f2}), asph = M(0x3d4046, {roughness:.95});
-    const pad = new THREE.Mesh(new THREE.PlaneGeometry(19, 9.6), asph); pad.rotation.x = -Math.PI/2; pad.position.set(P.x, y - .006, P.z); pad.receiveShadow = true; scene.add(pad);
-    for (let k = 0; k <= 5; k++){ const l = new THREE.Mesh(new THREE.PlaneGeometry(.12, 5.4), lm); l.rotation.x = -Math.PI/2; l.position.set(P.x - 8.75 + k*3.5, y, P.z + 1.6); scene.add(l); }
-    const l2 = new THREE.Mesh(new THREE.PlaneGeometry(17.6, .12), lm); l2.rotation.x = -Math.PI/2; l2.position.set(P.x, y, P.z + 4.3); scene.add(l2);
-    const pt = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 2.4), new THREE.MeshBasicMaterial({map:ctex(128, 128, (g, w, h) => { g.clearRect(0, 0, w, h); textOn(g, 'P', w/2, h/2 + 6, 110, '#f2f2f2', 900); }), transparent:true}));
-    pt.rotation.x = -Math.PI/2; pt.rotation.z = Math.PI; pt.position.set(P.x, y + .002, P.z - 2.6); scene.add(pt);
-    const pm = M(0x3a3f47, {metalness:.6, roughness:.4}); mbox(.12, 3, .12, pm, P.x + 9.8, y + 1.5, P.z - 4);
-    const b = sign2(2.2, 1, signTex('P CASINO', '#1f6fb8', '#fff', 512, 232, 70)); b.position.set(P.x + 9.8, y + 2.7, P.z - 3.9); b.rotation.y = -Math.PI/2; scene.add(b);
-    fixedCyl(.08, 1.5, P.x + 9.8, y + 1.5, P.z - 4); }
+  const C = CASINO, y0 = terrainH(C.door.x, C.door.z) - .05, G = new THREE.Group(), S = new THREE.Group();
+  G.position.set(C.door.x, y0, C.door.z); G.rotation.y = Math.atan2(C.nx, C.nz); G.add(S); scene.add(G);   // lokaal +z = naar buiten
+  const steel = M(0x3b4740, {metalness:.55, roughness:.5}), frameM = M(0x2a2d30, {metalness:.5, roughness:.55}), conc = M(0xa9a59c, {roughness:.95}), metal = M(0x8d949c, {metalness:.7, roughness:.35});
+  mbox(1.6, .2, .75, conc, 0, .1, .5, S);
+  mbox(1.3, 2.42, .1, frameM, 0, 1.31, .2, S);
+  mbox(1.02, 2.16, .02, new THREE.MeshStandardMaterial({color:0x1a0505, emissive:0x3a0808, emissiveIntensity:.8}), 0, 1.29, .255, S, false);   // donker gat met rood schijnsel als de deur opengaat
+  const piv = new THREE.Group(); piv.position.set(-.5, .2, .29); G.add(piv); CAS3D.door = piv;
+  mbox(1.0, 2.15, .07, steel, .5, 1.08, 0, piv);
+  for (const yy of [.35, 1.8]) mbox(.94, .04, .02, frameM, .5, yy, .045, piv, false);
+  mbox(.34, .13, .02, M(0x0d0d0d), .5, 1.62, .04, piv, false);
+  const hm2 = mbox(.32, .11, .025, M(0x55625a, {metalness:.6, roughness:.4}), .5, 1.62, .058, piv, false); CAS3D.hatch = hm2;
+  mbox(.16, .04, .05, metal, .86, 1.0, .06, piv, false); mbox(.05, .1, .02, metal, .86, 1.13, .045, piv, false);
+  const spade = new THREE.Mesh(new THREE.PlaneGeometry(.26, .26), new THREE.MeshBasicMaterial({transparent:true, opacity:.55, depthWrite:false, map:ctex(128, 128, (g, w, h) => { g.clearRect(0, 0, w, h); textOn(g, '♠', w/2, h/2 + 6, 104, '#f2efe6', 900); })}));
+  spade.position.set(.5, 1.28, .037); piv.add(spade);
+  // bel en rood lampje met kapje op een beugel
+  mbox(.07, .12, .03, M(0xd9d4c8), .78, 1.35, .26, S); mbox(.03, .03, .02, M(0xb02020), .78, 1.37, .28, S, false);
+  mbox(.05, .05, .32, metal, 0, 2.78, .36, S, false); mbox(.28, .05, .24, frameM, 0, 2.84, .5, S, false);
+  CAS3D.lampM = new THREE.MeshStandardMaterial({color:0xff2a1a, emissive:0xff1a0a, emissiveIntensity:.6});
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(.085, 10, 8), CAS3D.lampM); bulb.position.set(0, 2.74, .5); G.add(bulb);
+  // rode gloed: een vlak voor de muur rond het lampje en een rode lichtvlek op de grond (alleen in het donker)
+  // (zonder textuur: kleurverloop van rood in het midden naar zwart aan de rand, opgeteld bij wat erachter zit)
+  const glowGeo = (() => { const ge = new THREE.RingGeometry(.002, .5, 28, 8), n = ge.attributes.position.count, c = new Float32Array(n*3);
+    for (let i = 0; i < n; i++){ const p = ge.attributes.position, r = Math.min(1, Math.hypot(p.getX(i), p.getY(i))/.5), k = Math.pow(1 - r, 2.2); c[i*3] = k; c[i*3 + 1] = k*.12; c[i*3 + 2] = k*.07; }
+    ge.setAttribute('color', new THREE.BufferAttribute(c, 3)); return ge; })();
+  const glowM = new THREE.MeshBasicMaterial({vertexColors:true, blending:THREE.AdditiveBlending, depthWrite:false, transparent:true, opacity:0, fog:false});
+  const glow = new THREE.Mesh(glowGeo, glowM); glow.scale.setScalar(2.2); glow.position.set(0, 2.7, .53); G.add(glow);
+  const pool = new THREE.Mesh(glowGeo, glowM); pool.rotation.x = -Math.PI/2; pool.scale.set(3.6, 2.8, 1); pool.position.set(0, .09, 1.1); G.add(pool);
+  CAS3D.glow = glow;
+  // kliko's naast de deur en een krat lege flessen, een deurmat
+  for (const [bx, col] of [[1.45, 0x2f6b3a], [2.3, 0x5a5f66]]){ rbox(.66, 1.0, .72, .05, M(col, {roughness:.7}), bx, .54, .55, S); rbox(.7, .06, .78, .03, M(col, {roughness:.6}), bx, 1.07, .53, S); mbox(.5, .04, .04, M(0x222222), bx, .98, .93, S, false);
+    for (const wx of [-.28, .28]){ const wh = mcyl(.09, .05, 10, M(0x1b1b1b), S); wh.rotation.x = Math.PI/2; wh.position.set(bx + wx, .09, .2); } }
+  mbox(.52, .26, .36, M(0xc8a020, {roughness:.8}), -1.25, .13, .55, S);
+  for (let k = 0; k < 6; k++){ const b = mcyl(.035, .3, 8, M(0x2e6b2e, {roughness:.2, metalness:.1}), S); b.position.set(-1.43 + (k % 3)*.18, .33, .47 + Math.floor(k/3)*.16); }
+  mbox(.9, .02, .5, M(0x4a3a2a, {roughness:1}), 0, .21, .55, S, false);
+  mergeMeshes(S, [...S.children], true);
+  G.updateMatrixWorld(true);
+  for (const [bx, hx] of [[1.875, .9]]){ const p = new THREE.Vector3(bx, 0, .55).applyMatrix4(G.matrixWorld); fixedBox(hx, .55, .42, p.x, y0 + .55, p.z, .6, G.rotation.y); }
+  { const p = new THREE.Vector3(-1.25, 0, .55).applyMatrix4(G.matrixWorld); fixedBox(.28, .15, .2, p.x, y0 + .15, p.z, .6, G.rotation.y); }
 }
 // ---------- wat kan ik hier doen? ----------
 function casinoTarget(P){
-  const W = P.walk;
-  if (Math.hypot(W.x - CASINO.door.x, W.z - CASINO.door.z) < 2.6) return {kind:'casino', label:'enter the Lucky Forklift Casino 🎰', x:CASINO.door.x, y:2, z:CASINO.door.z};
+  const W = P.walk, F = CASINO.front;
+  if (Math.hypot(W.x - F.x, W.z - F.z) < 2.2) return {kind:'casino', label:casFound() ? 'knock on the door of the back room 🃏' : 'knock on the steel door', x:CASINO.door.x + CASINO.nx*.3, y:1.9, z:CASINO.door.z + CASINO.nz*.3};
   return null;
 }
+// aankloppen: even wachten, het luikje gaat open, dan de deur (en het scherm)
 function casinoUse(tg){
-  if (tg.kind === 'casino'){ openCasino(); return true; }
-  return false;
+  if (tg.kind !== 'casino') return false;
+  if (CAS3D.knock <= 0 && $('casino').style.display !== 'flex'){ CAS3D.knock = 1.5; sfx('knock'); }
+  return true;
+}
+const CAS_HELLO = ["'Ah, you again. Come in, quick.'", "'Wipe your feet. Tables are open.'", "'Nobody followed you? Good. In.'", "'Evening. The cards are warm.'"];
+function casinoKnocked(){
+  if (state !== 'play' || !ME || ME.car || ME.jail || Math.hypot(ME.walk.x - CASINO.front.x, ME.walk.z - CASINO.front.z) > 3.5) return;   // weggelopen
+  if (!casFound()){ SET.casFound = 1; saveSet(); toast('🤫 A hatch slides open. Two eyes look you over… "You\'re no cop. Get in." — you found the back room', '#ffb0a0'); }
+  else toast('🤫 ' + CAS_HELLO[Math.floor(Math.random()*CAS_HELLO.length)], '#ffb0a0');
+  openCasino();
+}
+// gedempte muziek en fiches achter de deur als je dichtbij staat (een hint voor wie zoekt)
+const CAS_BASS = [55, 55, 65.4, 49, 55, 73.4, 65.4, 49];
+function casinoAmbience(dt){
+  if (!actx || muted || state !== 'play' || $('casino').style.display === 'flex') return;
+  const d = Math.hypot(camera.position.x - CASINO.door.x, camera.position.z - CASINO.door.z); if (d > 14) return;
+  CAS3D.mus -= dt; if (CAS3D.mus > 0) return; CAS3D.mus = .42;
+  const k = (1 - d/14)*(isNight() ? 1 : .6), i = Math.floor(CAS3D.t/.42) % CAS_BASS.length;
+  tone('triangle', CAS_BASS[i], CAS_BASS[i]*.99, .3, .05*k);
+  if (Math.random() < .07*k) tone('triangle', 2400 + Math.random()*700, 2000, .03, .02*k);
 }
 // ---------- spelregels (host) ----------
 const CAS_BJ = new Map(), CAS_PEND = [];
@@ -6723,12 +6746,19 @@ function drawWheel(){
   g.beginPath(); g.arc(cx + Math.cos(ba)*br, cx + Math.sin(ba)*br, 6, 0, 7); g.fillStyle = '#fff'; g.fill(); g.strokeStyle = '#999'; g.stroke();
   g.beginPath(); g.moveTo(cx - 9, 2); g.lineTo(cx + 9, 2); g.lineTo(cx, 18); g.closePath(); g.fillStyle = '#ffe27a'; g.fill();
 }
-let casTickT = 0;
 function casinoFx(dt){
-  // looplicht en draaiend wiel op het gebouw
+  // de deur: aankloppen, luikje, open zolang het scherm open is; rood lampje gloeit 's nachts
   CAS3D.t += dt;
-  if (CAS3D.wheel) CAS3D.wheel.rotation.z += dt*.6;
-  if (CAS3D.bulbs){ casTickT -= dt; if (casTickT <= 0){ casTickT = .12; const n = CAS3D.bulbs.count, ph = Math.floor(CAS3D.t*8); for (let i = 0; i < n; i++) CAS3D.bulbs.setColorAt(i, _casCol.setHex((i + ph) % 3 === 0 ? 0xffffff : (i + ph) % 3 === 1 ? 0xffc93a : 0xff4fd8)); CAS3D.bulbs.instanceColor.needsUpdate = true; } }
+  const ui = $('casino').style.display === 'flex';
+  if (CAS3D.knock > 0){ const k0 = CAS3D.knock; CAS3D.knock -= dt; if (k0 > .8 && CAS3D.knock <= .8) sfx('hatch'); if (CAS3D.knock <= 0) casinoKnocked(); }
+  const hk = CAS3D.knock > 0 && CAS3D.knock < .8 || ui ? 1 : 0; CAS3D.hk += (hk - CAS3D.hk)*Math.min(1, dt*6);
+  if (CAS3D.hatch) CAS3D.hatch.position.x = .5 + .3*CAS3D.hk;
+  CAS3D.open += ((ui ? 1 : 0) - CAS3D.open)*Math.min(1, dt*(ui ? 2.5 : 4));
+  if (CAS3D.door) CAS3D.door.rotation.y = -1.25*CAS3D.open;
+  const nt = 1 - daylight(gameMin()), fl = .85 + .15*Math.sin(CAS3D.t*7.3)*Math.sin(CAS3D.t*2.1);
+  if (CAS3D.lampM) CAS3D.lampM.emissiveIntensity = .5 + 3*nt*fl;
+  if (CAS3D.glow) CAS3D.glow.material.opacity = .7*nt*fl;
+  casinoAmbience(dt);
   // roulette-animatie
   const sp = CUI.spin;
   if (sp && sp.t < sp.T){
@@ -6739,11 +6769,10 @@ function casinoFx(dt){
   }
   if ($('casino').style.display === 'flex') $('casCash').textContent = eur(company.cash);
 }
-const _casCol = new THREE.Color();
 // =====================================================================
 //  EIGEN AUTO: een gezinsauto met 5 zitplaatsen (kopen in de computer, tab Fleet).
 //  Eén speler rijdt, tot vier vrienden rijden mee (online). Je rijdt over het terrein, de grote weg en door het dorp,
-//  bijvoorbeeld naar het Lucky Forklift Casino. De host rijdt de auto met de invoer van de bestuurder; de rest kijkt mee.
+//  bijvoorbeeld naar de geheime achterkamer in het dorp (src/16f). De host rijdt de auto met de invoer van de bestuurder; de rest kijkt mee.
 //  P.car = stoel (1 = bestuurder, 2 = voorin naast, 3-5 = achterbank), 0 = niet in de auto.
 // =====================================================================
 const OCAR = {price:3500, home:{x:-26, z:91.2, yaw:-Math.PI/2}, vmax:19.5, scale:.88, rootY:.14,
@@ -6934,14 +6963,15 @@ function ocarCam(dt){
   camera.position.copy(camPos); camera.lookAt(camLook); sky.position.copy(camera.position);
   return true;
 }
-// ---------- HUD: snelheid en route naar het casino (of terug naar huis) ----------
+// ---------- HUD: snelheid en route naar het dorp of de achterkamer (en terug naar huis) ----------
+const inTownArea = (x, z) => x > TOWN_FLAT.x0 && x < TOWN_FLAT.x1 && z > TOWN_FLAT.z0 && z < TOWN_FLAT.z1;
 function ocarNavTarget(){
   if (!OC) return null;
-  // heen naar het casino, terug naar huis: omdraaien zodra je bij het casino bent geweest (en weer thuis)
-  const m = OC.m; if (Math.hypot(m.x - CASINO.park.x, m.z - CASINO.park.z) < 30) OC.trip = 'home'; else if (onSite(m.x, m.z)) OC.trip = 'casino';
-  const inT = OC.trip === 'home';
-  // het casino: de inrit van de parkeerplaats aan de grote weg (dan volgt de route de weg, niet een binnendoorweg over de heuvels)
-  return inT ? {x:OCAR.home.x, z:OCAR.home.z, name:'your parking spot at the warehouse', home:true} : {x:CASINO.park.x - 9, z:CASINO.park.z, name:'the Lucky Forklift Casino', home:false};
+  // heen: naar het dorp (of, als jij de achterkamer al kent, naar de straat ervoor); terug naar huis zodra je er bent geweest
+  const m = OC.m, found = casFound(), S = CASINO.street;
+  if (found ? Math.hypot(m.x - S.x, m.z - S.z) < 25 : inTownArea(m.x, m.z)) OC.trip = 'home'; else if (onSite(m.x, m.z)) OC.trip = 'out';
+  if (OC.trip === 'home') return {x:OCAR.home.x, z:OCAR.home.z, name:'your parking spot at the warehouse', home:true};
+  return found ? {x:S.x, z:S.z, name:'the back room 🤫', home:false, br:true} : {x:-33, z:TOWN_Z[1], name:'the town', home:false};
 }
 // een nep-'wagen' voor de kaart van de bedrijfswagen (drawNavMini wil een achterkant en een lengte)
 function ocarNavT(){ const m = OC.m, L = OC.T.L; return {ocar:true, id:'ocar', L, v:m.v, pose:{x:m.x - Math.cos(m.yaw)*L/2, z:m.z + Math.sin(m.yaw)*L/2, yaw:m.yaw, L}}; }
@@ -6951,7 +6981,7 @@ function ocarHud(el){
   const d = navCache.r ? navCache.r.len : Math.hypot(tg.x - m.x, tg.z - m.z), pas = players.filter(q => q.car && q !== D).map(q => esc(q.name));
   el.style.display = 'block';
   el.innerHTML = `🚙 ${drv ? 'Family car' : `Passenger${D ? ` · ${esc(D.name)} drives` : ' · no driver yet'}`} · ${kmh} km/h · 🧭 <span style="color:#ffd84d">${esc(tg.name)}</span> ${d < 1000 ? Math.round(d) + ' m' : (d/1000).toFixed(1) + ' km'}` +
-    `<div style="font:600 12px system-ui;color:#9fb6d0;margin-top:2px">${pas.length ? `With you: ${pas.join(', ')} · ` : ''}${keyName(SET.keys.uitstappen[0])} = get out · ${keyName(SET.keys.camWissel[0])} = camera${drv && !tg.home && d < 30 ? ' · park and walk to the casino door' : ''}</div>`;
+    `<div style="font:600 12px system-ui;color:#9fb6d0;margin-top:2px">${pas.length ? `With you: ${pas.join(', ')} · ` : ''}${keyName(SET.keys.uitstappen[0])} = get out · ${keyName(SET.keys.camWissel[0])} = camera${drv && tg.br && d < 30 ? ' · park and knock on the steel side door' : ''}${!casFound() && inTownArea(m.x, m.z) ? ' · 🤫 rumour: a red lamp above a side door, somewhere in town…' : ''}</div>`;
 }
 // =====================================================================
 //  PHYSICS STAP (solo of host) — het spel loopt gewoon door, geen werkdagen
@@ -7569,7 +7599,9 @@ function sfx(type){
   if (type === 'tick') tone('square', 1900, 1700, .02, .04);
   if (type === 'win'){ [523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, f, .22, .14, i*.11)); }
   if (type === 'lose'){ tone('triangle', 330, 220, .35, .12); tone('triangle', 247, 165, .5, .1, .25); }
-  if (type === 'bus'){ tone('sawtooth', 90, 110, 1.2, .05); tone('sine', 880, 880, .15, .1, .1); tone('sine', 660, 660, .2, .1, .3); }
+  // de achterkamer: drie keer kloppen op een stalen deur, een luikje dat opengaat
+  if (type === 'knock'){ for (let i = 0; i < 3; i++){ tone('sine', 150, 70, .09, .3, i*.2); tone('square', 420, 180, .03, .05, i*.2); } }
+  if (type === 'hatch'){ tone('sawtooth', 900, 500, .14, .04); tone('square', 240, 200, .05, .05, .13); }
   // hogedrukspuit: ruisen (2,5 s)
   if (type === 'wash'){ const s = actx.createBufferSource(); s.buffer = noiseBuf; s.loop = true; const hp = actx.createBiquadFilter(); hp.type = 'bandpass'; hp.frequency.value = 3200; hp.Q.value = .6; const g = actx.createGain(), t = actx.currentTime; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.22, t + .15); g.gain.setValueAtTime(.22, t + 2.3); g.gain.exponentialRampToValueAtTime(.0001, t + 2.7); s.connect(hp).connect(g).connect(master); s.start(t); s.stop(t + 2.8); }
 }
@@ -7934,7 +7966,7 @@ function pcAction(a, g, pid){
     if (company.ocar) return 'You already have a family car';
     if (cash() < OCAR.price) return 'Not enough money';
     spend(OCAR.price); company.ocar = {col:OC_COLS.includes(g.col) ? g.col : OC_COLS[0], x:OCAR.home.x, z:OCAR.home.z, yaw:OCAR.home.yaw}; spawnOcar();
-    notify(null, 'toast', '🚙 Your family car is parked by the main road, at the south gate of the yard. 5 seats: take your friends to the casino in town!', '#9dff7a'); notify(null, 'sfx', 'buy'); return null;
+    notify(null, 'toast', '🚙 Your family car is parked by the main road, at the south gate of the yard. 5 seats: take your friends into town. Rumour has it there is a secret back room somewhere in town…', '#9dff7a'); notify(null, 'sfx', 'buy'); return null;
   }
   if (a === 'sellCar' || a === 'towCar' || a === 'paintCar'){
     if (!company.ocar || !OC) return null;
@@ -8113,7 +8145,7 @@ function renderPC(){
       if (vs.length < OWN_MAX) h += `<div style="margin-top:8px">` + Object.entries(OWN_TYPES).map(([k, t]) => `<button class="btn sm primary" data-veh="${k}" ${company.cash < t.price ? 'disabled' : ''}>Buy ${t.name.toLowerCase()} — ${TTYPES[k].slots} pallets — ${eur(t.price)}</button>`).join('') + `</div>`;
       h += `</div>`; }
     { const c = company.ocar, inC = players.filter(P => P.car).length, where = OC ? (onSite(OC.m.x, OC.m.z) ? (Math.hypot(OC.m.x - OCAR.home.x, OC.m.z - OCAR.home.z) < 3 ? 'parked at its spot' : 'somewhere on the yard') : OC.m.z > 180 ? 'in town' : 'on the road') : '';
-      h += `<div class="pcbox" style="margin:10px 0"><h3>🚙 Family car</h3><div class="sub">A car with 5 seats for you and your friends: drive to the <b>Lucky Forklift Casino</b> in town (roulette and blackjack). Walk up to it and press ${keyName(SET.keys.gebruik[0])} or ${keyName(SET.keys.uitstappen[0])}: the door you stand at decides your seat (driver door = you drive).</div>`;
+      h += `<div class="pcbox" style="margin:10px 0"><h3>🚙 Family car</h3><div class="sub">A car with 5 seats for you and your friends: drive into town. Rumour has it there is a secret back room with cards and roulette somewhere in town… look for a red lamp above a side door. Walk up to it and press ${keyName(SET.keys.gebruik[0])} or ${keyName(SET.keys.uitstappen[0])}: the door you stand at decides your seat (driver door = you drive).</div>`;
       if (c) h += `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap"><div><b><span style="color:#${c.col.toString(16).padStart(6, '0')}">■</span> Family car</b> · ${where}${inC ? ` · ${inC} inside` : ''}</div><div style="display:flex;gap:6px"><button class="btn sm" id="carPaint" ${inC ? 'disabled' : ''}>🎨 Repaint (${eur(150)})</button><button class="btn sm" id="carTow" ${inC ? 'disabled' : ''}>🛻 Tow home (${eur(60)})</button><button class="btn sm" id="carSell" ${inC ? 'disabled' : ''}>Sell (${eur(OCAR.price*.5)})</button></div></div>`;
       else h += `<div style="margin-top:8px"><button class="btn sm primary" id="carBuy" ${company.cash < OCAR.price ? 'disabled' : ''}>Buy a family car — 5 seats — ${eur(OCAR.price)}</button></div>`;
       h += `</div>`; }
@@ -8622,7 +8654,7 @@ function drawNavMini(T, ctx = mctx, W0 = mini.width, H0 = mini.height){
   for (const pl of PLOTS){ ctx.fillStyle = OWNED.includes(pl) ? '#777c84' : '#3b5a37'; ctx.fillRect(pl.x0, pl.z0, pl.x1 - pl.x0, pl.z1 - pl.z0); }
   for (const st of stations()) if (st.at){ const D = stationGeom(st).D; ctx.fillStyle = st.col; ctx.globalAlpha = .6; ctx.fillRect(D.x - 19.5, D.z - 1.3, 19.5, 2.6); ctx.globalAlpha = 1; }
   for (const c of CUSTOMERS){ const s = SHOPS[c.id]; ctx.fillStyle = c.col; ctx.fillRect(s.x - 5.5, s.lotZ - 4, 11, 8); }
-  ctx.fillStyle = '#7a3bb8'; ctx.fillRect(CASINO.x0, CASINO.z0, CASINO.x1 - CASINO.x0, CASINO.z1 - CASINO.z0); ctx.fillStyle = '#5b5f66'; ctx.fillRect(CASINO.park.x - 9.5, CASINO.park.z - 4.8, 19, 9.6);
+  if (casFound()){ ctx.fillStyle = '#ff3a2a'; ctx.beginPath(); ctx.arc(CASINO.door.x, CASINO.door.z, 1.6, 0, 7); ctx.fill(); }   // de achterkamer: alleen als jij hem kent
   if (OC && !T.ocar){ ctx.save(); ctx.translate(OC.m.x, OC.m.z); ctx.rotate(-OC.m.yaw); ctx.fillStyle = '#9dd7ff'; ctx.fillRect(-2.35, -.95, 4.7, 1.9); ctx.restore(); }
   if (r && r.pts.length > 1){ ctx.strokeStyle = '#3da5ff'; ctx.lineWidth = 3.2/sc; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(r.pts[0].x, r.pts[0].z); for (const q of r.pts.slice(1)) ctx.lineTo(q.x, q.z); ctx.stroke(); }
   if (tg){ ctx.fillStyle = '#ff4d4d'; ctx.beginPath(); ctx.arc(tg.x, tg.z, 3, 0, 7); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = .8; ctx.stroke(); }
@@ -9020,7 +9052,7 @@ window.__g = {get OBST(){return OBST;}, world, unitPrice, orderCost, expressCost
   pcAction, doPC, openComputer, closePC, renderPC, setPcTab(t){ pcTab = t; renderPC(); }, toggleWalk, enterForklift, exitForklift, interactTarget, useTarget, toggleDoor, resetForklift, placeOrder, acceptOffer, genOffer, economyStep,
   get elapsed(){return elapsed;}, set elapsed(v){ elapsed = v; }, truckPose, truckWorld, TTYPES, ownVehicle, acceptOwn, staff, hireStaff, findTask, resetPallet, palletAim, STATIONS, stations, buildGround, bedSlotWorld, get TRACK(){return TRACK;}, truckLocal, bedPallets, makePlayer, teleportBody, buildForkliftPhysics, newCompanyNow, hostGame, joinGame,
   enterTruck, exitTruck, parkAssistOk, navRoute, navTarget, truckNear, SHOPS, truckSide, RCN, renderer, scene, camera, physicsStep, syncVisuals, updateHUD,
-  get OC(){return OC;}, OCAR, policeSpot, BUST, ocarIn, ocarOut, ocarStep, ocarMake, spawnOcar, ocarToggle, ocarTarget, inWalkArea, openCasino, closeCasino, casinoEventIn, renderCasino, get CUI(){return CUI;}, casinoTarget,
+  get OC(){return OC;}, OCAR, policeSpot, BUST, ocarIn, ocarOut, ocarStep, ocarMake, spawnOcar, ocarToggle, ocarTarget, inWalkArea, openCasino, closeCasino, CASINO, CAS3D, BACKROOM, casinoKnocked, ocarNavTarget, casinoEventIn, renderCasino, get CUI(){return CUI;}, casinoTarget,
   SKEW, WASH, FXP, SPL, requestRespawn, skewerEnd, skewerStep, RAG, THREE, updateCamera, PLAYER_SPAWN, dayNightStep, gameMin, isNight, get CARS(){return CARS;}, LIFTS, CL, CAR_T, PARTS, makeCar, removeCar, spawnCars, liftToggle, garageStep, garageTarget, garageUse, hostSteal, hostHood, bust, payBail, jailEnd, carOnLift, carOnFork, clW, clBox, bmAction, carsNet, applyCars, casinoAction, get CASINO(){return CASINO;}, relPos, buildForkliftPhysics, humanDriven, placeClear, get camMode(){return camMode;}, snapshot, onClientData, hostCmd,
   setCam(n){ camMode = n; camYaw = 0; camPitchFP = -.24; }, liftRect, rectDepth, strapTime, upgCost, UPGRADES, runIn, approachFor, forkReach, slotDir,
   step(n){ ALPHA = 1; for (let i=0;i<n;i++){ physicsStep(PHYS_DT); NET.tick++; } syncVisuals(1/60); updateCamera(1/60); updateHUD(1/60); updateGhosts(); updateMarkers(); renderer.shadowMap.needsUpdate = true; renderer.render(scene,camera); }};
