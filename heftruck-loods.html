@@ -6013,9 +6013,10 @@ const PARTS = {
   airbag:{name:'Airbag', icon:'🎈', t:3, v:150, how:'through the driver door (lift down)'},
   alt:{name:'Alternator', icon:'⚡', t:4.5, v:140, how:'under the hood, at the front of the engine by the belt (lift down)'},
   fuel:{name:'Fuel (jerrycan)', icon:'⛽', t:5, v:70, how:'from below: drill the fuel tank (lift up)'},
+  rims:{name:'Wheels & rims', icon:'⚙️', t:7, v:300, how:'raise the lift a bit, stand next to a wheel: unbolt all four (impact wrench — loud)'},
   seat:{name:'Front seat', icon:'💺', t:5.5, v:160, how:'through the passenger door: unbolt the front seat (lift down)'},
 };
-const PART_IDS = ['cat', 'ecu', 'bat', 'radio', 'airbag', 'alt', 'fuel', 'seat'], ALL_PARTS = 255, PARTS_V = 3, CHOP_BONUS = 250;
+const PART_IDS = ['cat', 'ecu', 'bat', 'radio', 'airbag', 'alt', 'fuel', 'seat', 'rims'], ALL_PARTS = 511, PARTS_V = 4, CHOP_BONUS = 250;
 const CAR_MAX = 8, LOT = [9, 15, 21, 27].map(x => ({x, z:-11.3, free:0}));
 // de autolift (4 palen, twee oprijplaten): lengte, breedte, max hoogte, snelheid, prijs, paalposities
 const CL = {len:5.6, w:3.4, max:1.95, v:.3, price:2500, px:2.66, pz:1.55};
@@ -6107,7 +6108,7 @@ function carModel(type, col, opt = {}){
   if (open){ for (const sz of [-1, 1]){ const sp = ex(carShape(T, 2), .001, paint, tmp); sp.position.z = sz*(W/2 - .0625); } ex(carFront(T), dep, paint, tmp); }
   const A = [xa, by + .3], B = [xb, H], C = [xc, H], D = [xd, yrb], lp = (p, q, t) => [p[0] + (q[0] - p[0])*t, p[1] + (q[1] - p[1])*t];
   const xm = ((xb + xc)/2 + (xa + xd)/2)/2 + .08, ph = H - (by + .3);
-  const wheels = [], radio = new THREE.Group(), airbag = new THREE.Group(), seat = new THREE.Group(); g.add(radio, airbag, seat);
+  const wheels = [], radio = new THREE.Group(), airbag = new THREE.Group(), seat = new THREE.Group(), rims = new THREE.Group(); g.add(radio, airbag, seat, rims);
   if (open){
     // glazen kas: zijframes met een raamopening, B-stijlen, dak, voor- en achterruit (je ziet wie er in zit)
     // (loopt de achterruit door tot onder de raamlijn, zoals bij een hatchback: dan stopt het raamframe op de raamlijn)
@@ -6175,7 +6176,7 @@ function carModel(type, col, opt = {}){
   mbox(.02, .11, .46, cm.plate, L/2 + .035, yb + .14, 0, tmp); mbox(.02, .11, .46, cm.plate, -L/2 - .035, yb + .26, 0, tmp);
   // wielen: band, velg met spaken, naaf (bij de eigen auto los, zodat ze draaien en sturen)
   for (const sx of [-1, 1]) for (const sz of [-1, 1]){
-    const wg = new THREE.Group(); wg.position.set(sx*wx, wr, sz*(W/2 - .14)); (spin ? g : tmp).add(wg);
+    const wg = new THREE.Group(); wg.position.set(sx*wx, wr, sz*(W/2 - .14)); (spin ? g : open ? rims : tmp).add(wg);
     const t = mcyl(wr, .22, 18, cm.tyre, wg); t.rotation.x = Math.PI/2;
     const r = mcyl(wr*.6, .226, 14, cm.rim, wg); r.rotation.x = Math.PI/2;
     const h = mcyl(wr*.18, .232, 8, cm.hub, wg); h.rotation.x = Math.PI/2;
@@ -6382,7 +6383,7 @@ function carModel(type, col, opt = {}){
     rbox(.17, .05, .13, .015, cm.ecu, 0, 0, 0, ecu); for (let k = 0; k < 4; k++) mbox(.14, .012, .006, cm.ecu, .01, .03, -.045 + k*.03, ecu);
     mbox(.05, .004, .035, cm.label, .02, .027, .045, ecu);
   }
-  for (const G of [cat, bat, ecu, alt, fuel, fuelHole, tank, radio, airbag, seat]) if (G.children.length) mergeMeshes(G, [...G.children], true);
+  for (const G of [cat, bat, ecu, alt, fuel, fuelHole, tank, radio, airbag, seat, rims]) if (G.children.length) mergeMeshes(G, [...G.children], true);
   fuelHole.visible = false;
   // motorkap (scharniert bij de voorruit); bij een open auto een dunne kap met isolatiemat aan de binnenkant
   const hood = new THREE.Group(); hood.position.set(xa, by + .3, 0); g.add(hood);
@@ -6398,7 +6399,7 @@ function carModel(type, col, opt = {}){
     const hm = ex(hs, dep, paint, hood); hm.position.set(-xa, -(by + .3), 0);
   }
   cat.traverse(o => { o.castShadow = false; });
-  return {g, hoodG:hood, cat, bat, ecu, alt, fuel, fuelHole, tank, radio, airbag, seat, paint, wheels};
+  return {g, hoodG:hood, cat, bat, ecu, alt, fuel, fuelHole, tank, radio, airbag, seat, rims, paint, wheels};
 }
 // ---------- auto in de natuurkunde ----------
 function carBody(T, tr){
@@ -6420,6 +6421,8 @@ function carParts(C){
   const was = C._pm ?? C.parts;
   for (const p of PART_IDS){ C[p].visible = hasPart(C, p); if ((was & (1 << PART_IDS.indexOf(p))) && !hasPart(C, p)) partDrop(C, p); }
   if (C.fuelHole) C.fuelHole.visible = !hasPart(C, 'fuel');
+  // zonder wielen ligt de auto op zijn buik (de vier wielbollen uit)
+  const wOn = hasPart(C, 'rims'); if (C._wOn !== wOn){ C._wOn = wOn; for (let i = 2; i < 6 && i < C.body.numColliders(); i++) C.body.collider(i).setEnabled(wOn); C.body.wakeUp(); }
   C._pm = C.parts;
 }
 function removeCar(C){
@@ -6436,7 +6439,7 @@ function spawnCars(fresh){
   for (const C of CARS.slice()) removeCar(C);
   if (NET.mode === 'client') return;
   const list = !fresh && Array.isArray(company.cars) ? company.cars : null;
-  if (list) for (const o of list){ if (o && o.tr && o.tr.length === 7 && o.tr[1] > -2) makeCar(o.pv === PARTS_V ? o : Object.assign({}, o, {parts:o.pv === 2 ? (o.parts ?? 127) | 128 : (o.parts ?? 31) | 96 | 128})); }
+  if (list) for (const o of list){ if (o && o.tr && o.tr.length === 7 && o.tr[1] > -2) makeCar(o.pv === PARTS_V ? o : Object.assign({}, o, {parts:o.pv === 3 ? (o.parts ?? 255) | 256 : o.pv === 2 ? (o.parts ?? 127) | 384 : (o.parts ?? 31) | 96 | 384})); }
   else LOT.forEach((s, i) => newLotCar(i));
   LOT.forEach(s => { s.free = 0; });
 }
@@ -6507,7 +6510,7 @@ function syncLifts(){
 // staat deze auto op een lift? (midden binnen de oprijplaten, net boven het plaatniveau, rechtop)
 function carOnLift(C){
   const t = C.body.translation();
-  for (const L of LIFTS.values()){ const l = clL(L.o, t.x, t.z); if (Math.abs(l.u) < CL.len/2 - .25 && Math.abs(l.v) < .9 && t.y > L.h - .05 && t.y < L.h + .5 && carUp(C) > .9) return L; }
+  for (const L of LIFTS.values()){ const l = clL(L.o, t.x, t.z); if (Math.abs(l.u) < CL.len/2 - .25 && Math.abs(l.v) < .9 && t.y > L.h - (C.parts & 256 ? .05 : .4) && t.y < L.h + .5 && carUp(C) > .9) return L; }
   return null;
 }
 function underLift(L, x, z, m = 0){ const l = clL(L.o, x, z); return Math.abs(l.u) < CL.px - .1 + m && Math.abs(l.v) < 1.1 + m; }
@@ -6582,8 +6585,10 @@ function garageStep(h){
     if (F && humanDriven(F) && t.y > .04 && carUp(C) > .5 && !carOnLift(C)) carGrip(C, F, h); else C.grip = null;
     // helemaal gesloopte auto die nergens op staat: de sloper sleept hem weg
     const gone = PART_IDS.filter(p => !hasPart(C, p)).length;
-    if (gone >= 5 && !carOnLift(C) && !C.grip) C.junkT += h; else C.junkT = 0;
-    if (C.junkT > 150){ notify(null, 'toast', '🚛 The scrapyard towed away a stripped car', '#9dd7ff'); removeCar(C); }
+    // zonder wielen kan hij niet meer op een vork: op een lift die beneden staat haalt de sloper hem op
+    const OL = carOnLift(C), lim = OL ? 90 : 150;
+    if (gone >= 5 && !C.grip && (!OL || (!hasPart(C, 'rims') && OL.h < .05 && !players.some(P => P.stealing && P.stealing.id === C.id)))) C.junkT += h; else C.junkT = 0;
+    if (C.junkT > lim){ notify(null, 'toast', '🚛 The scrapyard towed away a stripped car', '#9dd7ff'); removeCar(C); }
   }
   // nieuwe auto's op lege plekken van het parkeerterrein (een paar speluren later)
   LOT.forEach((s, i) => {
@@ -6668,7 +6673,7 @@ function requestBail(){
 const BM_WHO = ['Vinnie', 'Big Joe', 'The Dutchman', 'Mo the Mechanic', 'Slick Rick', 'Nora No-Questions', 'Garage Gerrit', 'Fast Eddie', 'Uncle Bram', 'The Twins'];
 const bmOf = () => (company.bm = company.bm || {orders:[], next:0});
 // de nachtklus: één opdracht per nacht ("breng 2 katalysatoren vóór 06:00"), betaalt veel meer dan losse kopers
-const JOB_PARTS = [['cat', 2], ['cat', 3], ['ecu', 3], ['airbag', 3], ['seat', 2], ['alt', 3], ['radio', 4]];
+const JOB_PARTS = [['cat', 2], ['cat', 3], ['ecu', 3], ['airbag', 3], ['seat', 2], ['alt', 3], ['radio', 4], ['rims', 1], ['rims', 2]];
 const SCANNER = 1200;
 function bmStep(h){
   const B = bmOf();
@@ -6683,7 +6688,7 @@ function bmStep(h){
     notify(null, 'toast', `🕶 Night job: ${B.job.who} wants ${n}× ${PARTS[part].icon} ${PARTS[part].name} before 06:00 — pays ${eur(B.job.pay)} (computer → black market)`, '#c9b8ff');
   }
   if (B.orders.length < 4 && elapsed >= B.next){
-    const part = pick(['cat', 'cat', 'ecu', 'ecu', 'bat', 'radio', 'airbag', 'airbag', 'alt', 'alt', 'fuel', 'fuel', 'seat', 'seat']), n = 1 + Math.floor(Math.random()*(part === 'cat' ? 3 : 2));
+    const part = pick(['cat', 'cat', 'ecu', 'ecu', 'bat', 'radio', 'airbag', 'airbag', 'alt', 'alt', 'fuel', 'fuel', 'seat', 'seat', 'rims']), n = 1 + Math.floor(Math.random()*(part === 'cat' ? 3 : 2));
     B.orders.push({id:nid(), part, n, price:Math.round(PARTS[part].v*(1.1 + Math.random()*.5)/5)*5, who:pick(BM_WHO)});
     B.next = elapsed + 35 + Math.random()*45;
   }
@@ -6741,7 +6746,7 @@ function bmHtml(){
     1. Buy a <b>🚗 car lift</b> in the <b>Warehouse plan</b> tab (${eur(CL.price)}) and place it in your hall.<br>
     2. Fetch a car from the <b>parking lot</b> north of the hall: drive your forks under it from the <b>long side, between the wheels</b>, and lift.<br>
     3. Set it down on the two <b>runways</b> of the lift and back out. The red/green box on a post raises and lowers the lift.<br>
-    4. <b>Lift down:</b> open the hood (battery, ECU, alternator), go to the driver door (stereo, airbag) or the passenger door (front seat). <b>Lift up:</b> walk under the car: cut out the <b>catalytic converter</b> or drill the <b>fuel tank</b>.<br>
+    4. <b>Lift a bit up:</b> stand next to a wheel and take all four wheels (the car ends up on its belly). <b>Lift down:</b> open the hood (battery, ECU, alternator), go to the driver door (stereo, airbag) or the passenger door (front seat). <b>Lift up:</b> walk under the car: cut out the <b>catalytic converter</b> or drill the <b>fuel tank</b>.<br>
     5. Hold ${keyName(SET.keys.gebruik[0])} to take a part. Strip a car completely and the chop shop pays ${eur(CHOP_BONUS)} extra for the shell.<br>
     6. 🚓 <b>Police:</b> patrols drive the main road and the town. Noise near a patrol (the grinder is loud!) or a witness = someone calls them. Then you have a few seconds: get away from the car and hide (office, outside the hall, far away). Caught = bail + stash gone. Got away = wanted for a while. Night, closed roller doors and low heat keep you safe.</div>${night ? `<div class="sub" style="margin-top:10px;color:#ffb0a0">🤫 ${casFound() ? 'See you in the back room later?' : 'Psst… feeling lucky? There is a back room somewhere in town. Look for a red lamp above a side door and knock.'}</div>` : ''}</div>`;
   return h;
@@ -6774,6 +6779,8 @@ function carTarget(P){
   const WHY = {cat:'cut out the catalytic converter', fuel:'drill the tank and drain the fuel', ecu:'unplug the engine computer (ECU)', bat:'take the battery', alt:'unbolt the alternator'};
   const near = list => { let b = null, bd = 1e9; for (const p of list){ if (!hasPart(C, p)) continue; const o = p === 'fuel' ? C.tank : C[p], d = Math.hypot(l.x - o.position.x, l.z - o.position.z); if (d < bd){ bd = d; b = p; } } return b ? steal(b, WHY[b]) : null; };
   if (L){
+    // naast een wiel (lift een stukje of helemaal omhoog): de wielen eraf
+    if (L.h > .5 && Math.abs(l.z) > T.W/2 - .1 && Math.abs(l.z) < T.W/2 + 1.3 && Math.abs(Math.abs(l.x) - T.wx) < .9) return steal('rims', 'unbolt the wheels') || {kind:'info', label:'the wheels are gone', x:W.x, y:1.2, z:W.z};
     if (L.h > 1.4 && Math.abs(l.x) < T.L/2 - .2 && Math.abs(l.z) < T.W/2){
       return near(['cat', 'fuel']) || {kind:'info', label:'nothing left to take from below', x:W.x, y:1.2, z:W.z};
     }
@@ -6855,6 +6862,7 @@ function stealPose(C, part, k){
   else if (part === 'alt'){ const u = up(.6, 1); o.rotation.x += k < .6 ? jit(.03, 18) : 0; o.position.y += u*.28; o.position.z += u*.1; o.rotation.y += u*.4; }
   else if (part === 'radio'){ const u = up(.4, 1); o.position.y += k < .4 ? jit(.003) : 0; o.position.x -= u*.24; }
   else if (part === 'airbag'){ const u = up(.7, 1); o.position.x -= u*.16; o.position.y += u*.07; o.rotation.z += jit(.02)*(1 - u); }
+  else if (part === 'rims'){ o.position.y += jit(.004, 41); const u = up(.85, 1); o.position.y -= u*.06; }
   else if (part === 'seat'){ const u = up(.55, 1); o.rotation.y += k < .55 ? jit(.012, 22) : 0; o.position.y += u*.12 + (k < .55 ? Math.abs(jit(.006, 13)) : 0); o.position.z += u*.55; o.rotation.x += u*.12; }
 }
 function stealAbort(){ if (!STEAL) return; const C = CARS.find(c => c.id === STEAL.id); if (C){ stealPose(C, STEAL.part, 0); C.fuel.visible = hasPart(C, 'fuel'); C.fuelHole.visible = !C.fuel.visible; } stealNote(false); STEAL = null; }
@@ -6875,7 +6883,7 @@ const JERRY = (() => {
 // ---------- losse onderdelen: vallen, stuiteren en vliegen dan naar wie ze gesloopt heeft (alleen beeld) ----------
 const LOOSE = [], _lb = new THREE.Box3();
 const BOLT_GEO = new THREE.CylinderGeometry(.009, .009, .04, 6), BOLT_MAT = M(0xa3a9b0, {metalness:.8, roughness:.35});
-const DROP_SND = {cat:'clang', bat:'thunk', alt:'thunk', fuel:'thunk', seat:'thunk', ecu:'tink', radio:'tink', airbag:'tink', bolt:'tink'};
+const DROP_SND = {cat:'clang', bat:'thunk', alt:'thunk', fuel:'thunk', seat:'thunk', rims:'thunk', ecu:'tink', radio:'tink', airbag:'tink', bolt:'tink'};
 function looseAdd(src, kind, o = {}){
   if (LOOSE.length > 40) looseKill(0);
   src.updateWorldMatrix(true, true);
@@ -6963,6 +6971,10 @@ function garageFx(dt){
           for (let n = 0; n < 2; n++) dropAdd(p.x + (Math.random() - .5)*.02, p.y, p.z + (Math.random() - .5)*.02);
           JERRY.children[0].scale.y = .2 + .8*(k - .35)/.65;
         }
+      } else if (pt === 'rims'){
+        // slagmoersleutel: wiel voor wiel
+        if (STEAL.sfx <= 0){ STEAL.sfx = .3; sfx('drill'); }
+        for (const th of [.25, .5, .75]) if (k0 < th && k >= th) sfx('clang');
       } else {
         if (STEAL.sfx <= 0){ STEAL.sfx = .55; sfx('wrench'); }
         for (const th of [.3, .6]) if (k0 < th && k >= th) sfx('tink');
@@ -7016,6 +7028,7 @@ function partsHud(){
   if (el.dataset.k === key) return; el.dataset.k = key;
   el.innerHTML = `<b>🚗 ${C.T.name} — parts inside</b>` + PART_IDS.map(p => { const has = hasPart(C, p);
       return `<div class="pt ${has ? '' : 'gone'} ${cur === p ? 'cur' : ''}">${PARTS[p].icon} ${PARTS[p].name}${has ? ` <i>${eur(PARTS[p].v)}</i>` : ' — taken'}${has ? `<span>${PARTS[p].how}</span>` : ''}</div>`; }).join('')
+    + (L && !hasPart(C, 'rims') && PART_IDS.filter(p => !hasPart(C, p)).length >= 5 ? '<div class="sub" style="margin-top:4px">No wheels: with the lift down, the scrapyard tows it away in 90 s</div>' : '')
     + (L ? (night ? '<div class="ok">🌙 Night — strip it before sunrise</div>' : '<div class="warn">☀ Daylight — witnesses will call the police</div>') + pl : '<div class="sub" style="margin-top:6px">Lift it onto your car lift with a forklift to strip it</div>');
 }
 // ---------- politie bij een opgepakte speler (alleen beeld) ----------
@@ -7919,7 +7932,7 @@ const POL = {cars:[], nid:1, alert:null, wanted:new Map(), spawnT:0, net:null, v
 const POL_MAX = 5, POL_S = -300, POL_N = 650, POL_LANE = .95, POL_OV = 1.75;
 const POL_V = {road:9, town:7, resp:15, chase:17};
 const CHASE_SEE = 55, CHASE_LOSE = 140, SCAN_R = 70;
-const NOISE_R = {cat:55, fuel:30};          // de slijptol hoor je ver; de rest 20 m
+const NOISE_R = {cat:55, fuel:30, rims:40};          // de slijptol hoor je ver; de rest 20 m
 const SEARCH_T = 11, WANTED_T = 90, COP_V = 3.1;
 // de rondes door het dorp: de buitenste straten, met de klok mee vanaf de grote weg
 const TOWN_LOOP = [[-33, 410], [TOWN_W, 410], [TOWN_W, 230], [-33, 230], [TOWN_E, 230], [TOWN_E, 410], [-33, 410]];
