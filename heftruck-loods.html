@@ -39,6 +39,11 @@
   .tag{position:absolute;transform:translate(-50%,-100%);font-weight:800;font-size:13px;padding:2px 8px;border-radius:6px;background:rgba(0,0,0,.55);white-space:nowrap;pointer-events:none}
   #warn{left:50%;bottom:160px;transform:translateX(-50%);padding:8px 16px;color:#ffcf5a;font-weight:900;display:none}
   #prompt{left:50%;top:58%;transform:translateX(-50%);padding:8px 16px;font-weight:900;display:none;color:#ffe14d}
+  #dead{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:flex-start;padding-top:13vh;pointer-events:none;background:radial-gradient(ellipse at center,rgba(120,0,0,0) 35%,rgba(120,0,0,.55) 80%,rgba(70,0,0,.85));text-shadow:0 3px 0 #000,0 0 18px rgba(0,0,0,.8)}
+  #dead .big{font-size:64px;font-weight:900;color:#ff4a4a;letter-spacing:2px}
+  #deadBy{font-size:22px;font-weight:800;margin-top:6px}
+  #deadHint{font-size:17px;font-weight:800;color:#ffe14d;margin-top:18px}
+  #washTag{position:absolute;transform:translate(-50%,-100%);font-weight:900;font-size:14px;padding:4px 10px;border-radius:7px;background:rgba(31,111,184,.85);white-space:nowrap;pointer-events:none;display:none}
   #cross{left:50%;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:rgba(255,255,255,.8);display:none}
   #strapBar{left:50%;bottom:200px;transform:translateX(-50%);width:260px;padding:8px 12px;display:none;text-align:center;font-weight:800;font-size:14px}
   #strapBar div{height:8px;border-radius:4px;background:#ff8a1f;margin-top:6px;width:0}
@@ -173,6 +178,8 @@
   <div id="cross" class="hud"></div>
   <div id="strapBar" class="hud panel">Strapping load...<div></div></div>
   <div id="forkCam"><div class="fl" style="left:44%"></div><div class="fl" style="left:56%"></div><div class="hz"></div><div class="lbl" id="fcLbl">FORK CAMERA</div></div>
+  <div id="dead" class="hud"><div class="big">🍢 SKEWERED!</div><div id="deadBy"></div><div id="deadHint"></div></div>
+  <div id="washTag" class="hud"></div>
   <div id="toasts" class="hud"></div>
   <div id="texts" class="hud" style="inset:0"></div>
 </div>
@@ -2511,7 +2518,7 @@ function truckDoors(T){
 const _te = new THREE.Euler(0, 0, 0, 'YXZ'), _tq = new THREE.Quaternion();
 function placeTruck(T){
   if (!T.mp && T.pathKey !== T.state + ':' + (T.dock ? T.dock.id : '')) setTruckPath(T);
-  truckDoors(T); if (T.drv) T.drv.g.visible = T.state === 'parked' && !T.own;
+  truckDoors(T); if (T.drv) T.drv.g.visible = T.state === 'parked' && !T.own && !T.drvDead;
   if (T.cabSpin) T.cabSpin.rotation.z = T.mp ? -(T.mp.steer || 0)*7 : 0;
   const p = truckPose(T); T.pose = p;
   T.g.position.set(p.x, p.y, p.z); T.g.rotation.set(0, p.yaw, p.pitch, 'YXZ');
@@ -3271,7 +3278,7 @@ function forkliftNear(P, max=3.2){
   for (const F of forklifts){ if (!F.ch || (F.driver !== null && !staffById(F.driver))) continue; const t = F.ch.translation(); const d = Math.hypot(t.x - P.walk.x, t.z - P.walk.z); if (d < bd){ bd = d; best = F; } }
   return best;
 }
-function canEnter(P, F){ return F && F.ch && (F.driver === null || !!staffById(F.driver)) && Math.hypot(F.ch.translation().x - P.walk.x, F.ch.translation().z - P.walk.z) < 3.4; }
+function canEnter(P, F){ return F && F.ch && !P.skew && (F.driver === null || !!staffById(F.driver)) && Math.hypot(F.ch.translation().x - P.walk.x, F.ch.translation().z - P.walk.z) < 3.4; }
 function enterForklift(P, F){ if (!canEnter(P, F)) return false;
   const n = staffById(F.driver); if (n){ if (n.task && n.task.P) n.task.P.onFork = null; n.F = null; n.task = null; n.input = {}; n.status = `${P.name} took over the forklift`; } F.driver = P.id; P.drive = F.id; ensureBody(P); P.col.setEnabled(false); return true; }
 function exitForklift(P){
@@ -3361,7 +3368,7 @@ function ensureBody(P){
   P.col = world.createCollider(RAPIER.ColliderDesc.capsule(CAP_HH, CAP_R).setCollisionGroups((PLAYER_GROUP << 16) | 0xFFFF).setSolverGroups((PLAYER_GROUP << 16) | 0), P.body);
 }
 function removeBody(P){ if (P.body){ world.removeRigidBody(P.body); P.body = null; P.col = null; } }
-function syncBodyEnabled(P){ ensureBody(P); const on = P.drive === null && !P.truck; if (P.col.isEnabled() !== on) P.col.setEnabled(on); }
+function syncBodyEnabled(P){ ensureBody(P); const on = P.drive === null && !P.truck && !P.skew; if (P.col.isEnabled() !== on) P.col.setEnabled(on); }
 // waar sta ik op? (om mee te bewegen met een vork, pallet of vrachtwagen)
 const _down = {x:0, y:-1, z:0};
 function groundUnder(P){
@@ -3384,7 +3391,7 @@ function truckClimb(W, dx, dz){
 }
 function walkStep(P, h){
   syncBodyEnabled(P);
-  if (P.drive !== null || P.truck) return;
+  if (P.drive !== null || P.truck || P.skew) return;
   if (NET.mode === 'client' && world.updateSceneQueries) world.updateSceneQueries();
   const W = P.walk;
   const yaw = W.yaw + camYaw;
@@ -3441,7 +3448,7 @@ function placeBody(P){ ensureBody(P); syncBodyEnabled(P); const W = P.walk; cons
 function teleportBody(P){ ensureBody(P); const W = P.walk; P.body.setTranslation({x:W.x, y:(W.y||0) + CAP_C, z:W.z}, true); W.vy = 0; }
 // wat kan ik hier gebruiken? (computer, roldeurknop, opruimen, heftruck)
 function interactTarget(P){
-  if (P.drive !== null) return null;
+  if (P.drive !== null || P.skew) return null;
   const W = P.walk, yaw = W.yaw + camYaw, fx = Math.cos(yaw), fz = -Math.sin(yaw);
   if (inHall(W.x, W.z) && Math.hypot(W.x - COMPUTER.x, W.z - COMPUTER.z) < 1.7) return {kind:'computer', label:'use the company computer', x:COMPUTER.x, y:1.1, z:COMPUTER.z};
   for (const d of docks) for (const b of d.btns) if (Math.hypot(W.x - b.x, W.z - b.z) < 1.4) return {kind:'door', d, label:(d.target > .5 ? 'close' : 'open') + ` the ${d.name.toLowerCase()}`, x:b.x, y:1.35, z:b.z};
@@ -3453,7 +3460,7 @@ function interactTarget(P){
     return {kind:'truckside', T, sd, label:`${isOpen ? 'close' : 'open'} this side of the ${T.tt.name.toLowerCase()}`, x:W.x, y:1.2, z:W.z};
   }
   for (const T of trucks){
-    if (T.state !== 'parked' || !T.pose || !T.job || T.own || !T.drv) continue;
+    if (T.state !== 'parked' || !T.pose || !T.job || T.own || !T.drv || T.drvDead) continue;
     const p = truckWorld(T, T.drv.g.position.x, 0, T.drv.g.position.z);
     if (Math.hypot(W.x - p.x, W.z - p.z) < 1.8) return {kind:'truck', T, label:`talk to the driver of ${T.label} (wait longer / send away)`, x:p.x, y:1.9 + (p.y || 0), z:p.z};
   }
@@ -3939,6 +3946,7 @@ function spawnStock(){
 
 // ---------- zelf rijden ----------
 function enterTruck(P, T){
+  if (P.skew) return 'You are stuck on a fork';
   if (!T || !T.own || players.some(q => q !== P && q.truck === T.id)) return 'Someone else is driving it';
   if (T.state === 'parked'){
     const job = T.job;
@@ -4425,6 +4433,7 @@ function safeCmd(npc, F, ci, v, w){
   // stilstaan is geen uitweg (anders 'rijdt' hij eeuwig met snelheid 0 en merkt niemand dat hij vast staat)
   for (const c of cands) if ((Math.abs(c[0]) > .01 || Math.abs(c[1]) > .01) && ok(c[0], c[1])){ if (c[0] < -.01 && v > -.01 && !(npc.revHold > 0)) npc.revHold = .7; npc.blockG = null; return [c[0], c[1], 1]; }
   depth(ci.t.x + ci.fwd.x*v*.5, ci.t.z + ci.fwd.z*v*.5, ci.yaw + w*.5); npc.blockG = depth.G || (ok.o && ok.o.G) || null; npc.blockWho = depth.who + '@' + Math.round(ci.t.x) + ',' + Math.round(ci.t.z) + ':' + (T ? T.phase : 'park') + (depth.wo ? ' obst' + depth.wo : '');
+  npc.blkAt = elapsed;
   return [0, 0, 2];
 }
 function railDrive(npc, F, target, speed, h){
@@ -4490,7 +4499,7 @@ const personBlock = npc => npc.blockedT > 0 && /^person/.test(npc.blockWho || ''
 // wacht op een collega die gewoon aan het werk is (die wacht zelf niet op hem): dat telt niet als 'vast'
 // (maar nooit eindeloos: na 25 s tellen de waakhonden toch weer mee)
 const staffWait = npc => { const G = npc.blockedT > 0 && npc.blockedT < 25 && npc.blockG, gn = G && G.ch ? staffById(G.driver) : null; return !!gn && gn.blockG !== npc.F; };
-const waitBlock = npc => personBlock(npc) || staffWait(npc);
+const waitBlock = npc => personBlock(npc) || staffWait(npc) || !!npc.hold;
 // voorrang tussen collega's: één vaste volgorde (dan kunnen ze nooit in een kringetje op elkaar wachten):
 // eerst wie midden in vork-werk zit (in/uit een vak), dan wie een pallet draagt, dan wie het langst met zijn klus bezig is; wie niets te doen heeft (parkeren) als laatste
 const loadedNpc = n => !!(n.task && n.task.P && n.F && n.task.P.onFork === n.F.id);
@@ -4503,7 +4512,7 @@ function prioOver(a, b){
   return false; }
 // ruimte maken voor collega G: van hem af (staat hij voor je, dan achteruit; anders vooruit)
 function startGiveWay(n, G){ const F = n.F, ci = chassisInfo(F), g = G.ch.translation(), c = ci.t;
-  n.giveWay = {G, t:0, dir:(g.x - c.x)*ci.fwd.x + (g.z - c.z)*ci.fwd.z > 0 ? -1 : 1}; n.kturn = null; n.turnPg = null; n.blockedT = 0; n.blockG = null; }
+  n.giveWay = {G, t:0, dir:(g.x - c.x)*ci.fwd.x + (g.z - c.z)*ci.fwd.z > 0 ? -1 : 1}; n.hold = null; n.kturn = null; n.turnPg = null; n.blockedT = 0; n.blockG = null; }
 // wachten ze in een kring op elkaar (A op B, B op C, C op A)? dan de rij collega's in die kring, anders null
 function blockRing(npc){
   const ring = [npc]; let n = npc;
@@ -4791,6 +4800,8 @@ function staffStep(h){
       const far = Math.hypot(c.x - G.x, c.z - G.z) > 5;
       if (far || (T0 && (T0.phase === 'lift' || T0.phase === 'lower'))){ G.x = c.x; G.z = c.z; G.t = 0; if (far || T0.phase === 'lower') G.n = 0; }
       else if (!personBlock(npc) && !(npc.parked && !T0)) G.t += h;
+      // muurvast (geen enkele beweging mag, en het is geen collega of persoon die in de weg staat)? dan niet 45 s wachten
+      if (npc.blockedT > 12 && !npc.blockG && elapsed - (npc.blkAt ?? -9) < .3 && !personBlock(npc) && G.t > 12) G.t = 45.01;
       if (G.t > 45){ G.t = 0; G.n++;
         if (G.n === 1){ npc.free = 2.5; npc.ghostT = 4; npc.kturn = null; npc.turnPg = null; npc.unpark = null; npc.revHold = 0; passParked(F, 7);
           if (T0){ T0.path = null; T0.backT = 0; T0.pg = null; T0.wd = null; } else { npc.park = null; npc.pp = null; }
@@ -4813,7 +4824,12 @@ function staffStep(h){
         if (Y.t < 6 && d < 6 && (waits || comes || Y.t < 1.5) && !(npc.blockedT > 1.2 && Y.t > .8 && !zMoves)){
           if (Y.dir < 0) railBack(npc, F, .9); else { const ci = chassisInfo(F); npc.safeNav = true; railDrive(npc, F, {x:c.x + ci.fwd.x*3, z:c.z + ci.fwd.z*3}, .8, h); npc.safeNav = false; }
           npc.status = (T1 ? T1.label.split(' · ')[0] : 'driving') + ' · making room for ' + (gn ? gn.name : 'a colleague'); continue; }
-        npc.giveWay = null; npc.blockedT = 0; npc.blockG = null; npc.rcGoal = null; if (T1){ T1.path = null; T1.pg = null; } else { npc.park = null; npc.pp = null; } }
+        npc.giveWay = null; npc.blockedT = 0; npc.blockG = null; npc.rcGoal = null; if (T1){ T1.path = null; T1.pg = null; } else { npc.park = null; npc.pp = null; }
+        // de ander is nog vlakbij met zijn vork bezig (vak in/uit)? dan even blijven staan in plaats van meteen weer in zijn weg te rijden (geen heen-en-weer gependel)
+        if (gn && gn.task && forkWork(gn) && d < 6.5) npc.hold = {G, t:0}; }
+      if (npc.hold){ const H = npc.hold, hn = H.G.ch ? staffById(H.G.driver) : null, c = F.ch.translation(), g = H.G.ch ? H.G.ch.translation() : null; H.t += h;
+        if (!hn || !g || hn.F !== H.G || H.t > 8 || Math.hypot(g.x - c.x, g.z - c.z) > 7 || !(hn.task && forkWork(hn)) || carrying(npc) && H.t > 4) npc.hold = null;
+        else { railSet(F, chassisInfo(F), 0, 0, 'W'); npc.status = (T1 ? T1.label.split(' · ')[0] : 'driving') + ' · waiting for ' + hn.name + ' to finish'; continue; } }
       else if (npc.blockG && npc.blockedT > .8 && !npc.unpark){ const G = npc.blockG, gn = G.ch ? staffById(G.driver) : null;
         if (gn && gn.F === G){
           if (prioOver(npc, gn)){ if (canYield(gn)) startGiveWay(gn, F); }
@@ -5177,6 +5193,307 @@ function rcFollow(npc, F, h, maxV){
   return 'go';
 }
 // =====================================================================
+//  SPIESEN: rij je met je vork vlot op iemand in, dan zit hij als een bbq-spiesje op je vork.
+//  Hij is 'dood' en komt terug bij het kantoor (E / spatie, of vanzelf). Bloed spuit eruit, druppelt mee
+//  en blijft op de vork tot je hem afspoelt bij de heftruck-wasplaats ten noorden van de loods.
+//  Slachtoffers: spelers te voet (online) en de vrachtwagenchauffeurs die naast hun wagen staan (ook solo).
+//  De host beslist (SKEW gaat mee in de snapshot); bloed, druppels en het waswater zijn alleen beeld.
+// =====================================================================
+const SKEW = [];   // {k:'p' speler | 't' chauffeur, id, F (heftruck-id), t0, by (id van de bestuurder)}
+const SKEW_V = 1.1, SKEW_AUTO = {p:25, t:14}, SKEW_MAX = 3;
+const WASH = {x0:.2, x1:4.6, z0:-9.9, z1:-5.9, sx:5.0, sz:-7.9};   // wasplaats: betonplaat + spoelbak aan de oostkant
+const _sq = new THREE.Quaternion(), _sv = new THREE.Vector3();
+// het slachtoffer ligt dwars over de tanden, buik omhoog (zijn voorkant = omhoog, zijn hoofd = opzij): de tanden gaan er dwars doorheen
+const SKEW_ROT = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V3(0, 1, 0), V3(0, 0, 1), V3(1, 0, 0)));
+// punt in het assenstelsel van de vork (x langs de tanden, y omhoog, z opzij) naar de wereld: natuurkunde, of het beeld (vloeiend)
+function forkPt(F, lx, ly, lz, vis){
+  const t = vis ? F.vis.fkG.position : F.fk.translation(), r = vis ? F.vis.fkG.quaternion : F.fk.rotation();
+  _sq.set(r.x, r.y, r.z, r.w); const v = V3(lx, ly, lz).applyQuaternion(_sq); return v.set(v.x + t.x, v.y + t.y, v.z + t.z);
+}
+function forkLocal(F, x, y, z){ const t = F.fk.translation(), r = F.fk.rotation(); _sq.set(r.x, r.y, r.z, r.w).invert(); return V3(x - t.x, y - t.y, z - t.z).applyQuaternion(_sq); }
+// waar op de tanden (1, 2 of 3 man: een dubbele kebab)
+function skewSlot(e){ const on = SKEW.filter(s => s.F === e.F).sort((a, b) => a.t0 - b.t0), i = Math.max(0, on.indexOf(e)), n = Math.max(1, on.length); return [[.6], [.86, .3], [.98, .56, .14]][Math.min(n, 3) - 1][Math.min(i, 2)]; }
+const whoName = id => { const P = players.find(p => p.id === id); return P ? P.name : 'Someone'; };
+function skewName(e){ if (e.k === 'p') return whoName(e.id); const T = trucks.find(t => t.id === e.id); return T ? `the driver of ${T.label}` : 'a truck driver'; }
+function truckerSpot(T){ const p = T.drv.g.position; return truckWorld(T, p.x, 0, p.z); }
+// wie staat er te voet in de buurt (en kan dus aan de vork)
+function skewCands(){
+  const c = [];
+  for (const P of players){ if (P.drive !== null || P.truck || P.skew || elapsed - (P.spawnT ?? -99) < 3) continue; c.push({k:'p', id:P.id, x:P.walk.x, y:P.walk.y || 0, z:P.walk.z, P}); }
+  for (const T of trucks){ if (T.state !== 'parked' || T.own || !T.drv || !T.pose || T.drvDead || elapsed - (T.drvBack ?? -99) < 3) continue; const s = truckerSpot(T); c.push({k:'t', id:T.id, x:s.x, y:s.y, z:s.z, T}); }
+  return c;
+}
+// host: elke natuurkundestap
+function skewerStep(h){
+  for (const e of SKEW.slice()){
+    const F = forklifts.find(f => f.id === e.F && f.ch);
+    if (!F || (e.k === 'p' && !players.some(p => p.id === e.id)) || (e.k === 't' && !trucks.some(t => t.id === e.id)) || elapsed - e.t0 > SKEW_AUTO[e.k]){ skewerEnd(e, 'time'); continue; }
+    if (e.k === 'p'){ const P = players.find(p => p.id === e.id), c = forkPt(F, skewSlot(e), .04, 0), W = P.walk; W.x = c.x; W.z = c.z; W.y = Math.max(0, c.y - CAP_C); W.spd = 0; W.vy = 0; }
+    F.blood = 1;
+  }
+  const cands = skewCands();
+  if (cands.length) for (const F of forklifts){
+    if (!F.ch || !F.fk || !humanDriven(F) || loadOnFork(F) || SKEW.filter(e => e.F === F.id).length >= SKEW_MAX) continue;
+    const r = F.fk.rotation(); _sq.set(r.x, r.y, r.z, r.w); const fw = V3(1, 0, 0).applyQuaternion(_sq), lv = F.fk.linvel();
+    if (lv.x*fw.x + lv.y*fw.y + lv.z*fw.z < SKEW_V) continue;
+    const ty = F.fk.translation().y + .03;
+    for (const c of cands){
+      if (c.done || (c.k === 'p' && c.id === F.driver)) continue;
+      if (ty < c.y - .12 || ty > c.y + 1.75) continue;            // vork onder zijn voeten of boven zijn hoofd
+      if (c.y > .03 && c.y > ty - .1 && c.y < ty + .3) continue;  // hij staat zelf op de vork
+      const l = forkLocal(F, c.x, ty, c.z); if (l.x < .25 || l.x > 1.45 || Math.abs(l.z) > .55) continue;
+      c.done = 1; skewerAdd(c, F); break;
+    }
+  }
+  washStep(h);
+}
+function skewerAdd(c, F){
+  const e = {k:c.k, id:c.id, F:F.id, t0:elapsed, by:F.driver}; SKEW.push(e);
+  const fresh = !(F.blood > .02); F.blood = 1;
+  if (c.P){ c.P.skew = e; c.P.walk.spd = 0; c.P.walk.vy = 0; } else c.T.drvDead = true;
+  company.stats.skewers = (company.stats.skewers || 0) + 1;
+  const vic = skewName(e), drv = whoName(F.driver);
+  notify(null, 'toast', c.P ? `🍢 ${drv} skewered ${vic}!` : `🍢 ${drv} skewered ${vic}! Back in a moment...`, '#ff7b7b');
+  notify(null, 'sfx', 'splat');
+  if (c.P) notify(c.id, 'shake', .8);
+  if (fresh) notify(F.driver, 'toast', '🩸 Your fork is covered in blood — rinse it off at the FORKLIFT WASH, just north of the hall', '#ff9b9b');
+  const p = forkPt(F, skewSlot(e), .12, 0), r = F.fk.rotation(); _sq.set(r.x, r.y, r.z, r.w);
+  bloodBurstAll(p, V3(1, 0, 0).applyQuaternion(_sq), 70);
+}
+function skewerEnd(e, how){
+  const i = SKEW.indexOf(e); if (i < 0) return; SKEW.splice(i, 1);
+  if (e.k === 'p'){
+    const P = players.find(p => p.id === e.id); if (!P) return;
+    P.skew = null; const W = P.walk, a = Math.random()*Math.PI*2;
+    W.x = PLAYER_SPAWN.x + Math.cos(a)*.5; W.z = PLAYER_SPAWN.z + Math.sin(a)*.5; W.y = 0; W.vy = 0; W.spd = 0; P.spawnT = elapsed;
+    if (P === ME){ W.yaw = W.face = Math.PI; camYaw = 0; }
+    teleportBody(P);
+    notify(P.id, 'toast', how === 'wash' ? '🚿 You got hosed off the fork — back at the office' : '😵 You respawned at the office. Watch out for forks!', '#9dd7ff');
+  } else {
+    const T = trucks.find(t => t.id === e.id);
+    if (T){ T.drvDead = false; T.drvBack = elapsed; if (T.state === 'parked' && T.pose && T.drv){ const s = truckerSpot(T); ftextAll(V3(s.x, s.y + 1.2, s.z), '😵 The driver is back (a bit pale)', '#ffd0d0'); } }
+  }
+}
+// zelf terugkomen (E of spatie): pas na een tel, anders mis je het hele spektakel
+function requestRespawn(){
+  const e = ME && ME.skew; if (!e || elapsed - e.t0 < 1.5) return;
+  if (NET.mode === 'client') netSend({t:'cmd', c:'respawn'}); else skewerEnd(e, 'respawn');
+}
+// ---------- wasplaats: met de vork op de plaat stilstaan = afspoelen ----------
+const onWash = F => { const t = F.fk.translation(); return t.x > WASH.x0 - .3 && t.x < WASH.x1 + .4 && t.z > WASH.z0 - .1 && t.z < WASH.z1 + .1; };
+function washStep(h){
+  for (const F of forklifts){
+    if (!F.ch || !F.fk) continue;
+    const dirty = F.blood > .01 || SKEW.some(e => e.F === F.id);
+    if (dirty && onWash(F) && Math.abs(fwdSpeed(F)) < .6){
+      if (!(F.washP > 0) && humanDriven(F)) notify(F.driver, 'sfx', 'wash');
+      F.washP = (F.washP || 0) + h/2.6;
+      if (F.washP >= 1){
+        F.washP = 0; F.blood = 0;
+        for (const e of SKEW.filter(e => e.F === F.id)) skewerEnd(e, 'wash');
+        if (humanDriven(F)){ notify(F.driver, 'toast', '🧽 Squeaky clean — the blood is gone!', '#9dff7a'); notify(F.driver, 'sfx', 'ding'); }
+      }
+    } else F.washP = 0;
+  }
+}
+// ---------- netwerk: de host stuurt de lijst mee in elke snapshot ----------
+const skewNet = () => SKEW.map(e => [e.k, e.id, e.F, Math.round(e.t0*10)/10, e.by ?? -1]);
+function applySkew(list){
+  const keep = new Set();
+  for (const [k, id, F, t0, by] of list || []){
+    let e = SKEW.find(s => s.k === k && s.id === id);
+    if (!e){ e = {k, id, F, t0, by}; SKEW.push(e); } else { e.F = F; e.t0 = t0; e.by = by; }
+    keep.add(e);
+  }
+  for (let i = SKEW.length - 1; i >= 0; i--) if (!keep.has(SKEW[i])) SKEW.splice(i, 1);
+  for (const P of players) P.skew = SKEW.find(e => e.k === 'p' && e.id === P.id) || null;
+  for (const T of trucks) T.drvDead = SKEW.some(e => e.k === 't' && e.id === T.id);
+}
+function skewReset(){ SKEW.length = 0; for (const P of players) P.skew = null; for (const T of trucks) T.drvDead = false; }
+function bloodBurstAll(p, dir, n){ bloodBurst(p, dir, n); if (NET.mode === 'host') netSend({t:'bl', p:[r3(p.x), r3(p.y), r3(p.z)], d:[r3(dir.x), r3(dir.z)], n}); }
+
+// =====================================================================
+//  BEELD: bloeddruppels, vlekken op de vloer, bloed op de vork, het slachtoffer op de vork, waswater
+// =====================================================================
+const splTex = ctex(128, 128, (g, w, h) => {
+  g.clearRect(0, 0, w, h);
+  const blob = (x, y, r, a) => { g.fillStyle = `rgba(${110 + Math.random()*30|0},0,${4 + Math.random()*8|0},${a})`; g.beginPath(); g.arc(x, y, r, 0, Math.PI*2); g.fill(); };
+  for (let i = 0; i < 9; i++) blob(64 + (Math.random() - .5)*34, 64 + (Math.random() - .5)*34, 12 + Math.random()*16, .9);
+  for (let i = 0; i < 16; i++){ const a = Math.random()*Math.PI*2, d = 30 + Math.random()*28; blob(64 + Math.cos(a)*d, 64 + Math.sin(a)*d, 1.5 + Math.random()*4.5, .9); }
+  for (let i = 0; i < 6; i++){ const a = Math.random()*Math.PI*2; g.strokeStyle = 'rgba(115,0,6,.85)'; g.lineWidth = 2 + Math.random()*3; g.beginPath(); g.moveTo(64 + Math.cos(a)*18, 64 + Math.sin(a)*18); g.lineTo(64 + Math.cos(a)*(34 + Math.random()*20), 64 + Math.sin(a)*(34 + Math.random()*20)); g.stroke(); }
+  g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(255,60,60,.18)'; g.beginPath(); g.arc(54, 54, 14, 0, Math.PI*2); g.fill(); g.globalCompositeOperation = 'source-over';
+});
+// druppels (bloed en water) in één tekenopdracht
+const FXN = 700, FXP = [], _fxd = new THREE.Object3D(), FX_BLOOD = new THREE.Color(0x8c0008), FX_WATER = new THREE.Color(0xcfeeff);
+const fxMesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.032, 0), new THREE.MeshStandardMaterial({roughness:.2, metalness:.05}), FXN);
+fxMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); fxMesh.setColorAt(0, FX_BLOOD); fxMesh.count = 0; fxMesh.frustumCulled = false; scene.add(fxMesh);
+function fxAdd(x, y, z, vx, vy, vz, s, water){ if (FXP.length >= FXN) FXP.shift(); FXP.push({x, y, z, vx, vy, vz, s, w:!!water, t:0}); }
+function bloodBurst(p, dir, n){
+  const dl = Math.hypot(dir.x, dir.z) || 1, dx = dir.x/dl, dz = dir.z/dl;
+  for (let i = 0; i < n; i++){
+    const sp = 1.5 + Math.random()*3.5, side = (Math.random() - .5)*2.6, back = Math.random() < .35 ? -1 : 1;
+    fxAdd(p.x + (Math.random() - .5)*.3, p.y + Math.random()*.2, p.z + (Math.random() - .5)*.3, (dx*back + -dz*side*.6)*sp, 1.5 + Math.random()*3.8, (dz*back + dx*side*.6)*sp, .6 + Math.random()*1.3);
+  }
+  for (let i = 0; i < 5; i++) splatAdd(p.x + (Math.random() - .5)*1.6, p.z + (Math.random() - .5)*1.6, .3 + Math.random()*.4);
+}
+// vlekken op de vloer: verdwijnen na een paar minuten vanzelf
+const SPN = 320, SPL = [], SPL_LIFE = 180;
+const splMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI/2), new THREE.MeshStandardMaterial({map:splTex, transparent:true, depthWrite:false, roughness:.6, metalness:0, envMapIntensity:.25, polygonOffset:true, polygonOffsetFactor:-4, polygonOffsetUnits:-4}), SPN);
+splMesh.count = 0; splMesh.frustumCulled = false; splMesh.receiveShadow = true; splMesh.renderOrder = 1; scene.add(splMesh);
+let splT = 0, splDirty = false;
+function splatAdd(x, z, r){ if (SPL.length >= SPN) SPL.shift(); SPL.push({x, z, r, a:Math.random()*Math.PI*2, t:performance.now()/1000}); splDirty = true; }
+function splatUpdate(dt){
+  splT -= dt; if (splT > 0 && !splDirty) return; splT = .5; splDirty = false;
+  const now = performance.now()/1000; while (SPL.length && now - SPL[0].t > SPL_LIFE) SPL.shift();
+  SPL.forEach((s, i) => { const k = Math.min(1, (SPL_LIFE - (now - s.t))/25); _fxd.position.set(s.x, .012 + (i % 7)*.0004, s.z); _fxd.rotation.set(0, s.a, 0); _fxd.scale.set(s.r*k, 1, s.r*k); _fxd.updateMatrix(); splMesh.setMatrixAt(i, _fxd.matrix); });
+  splMesh.count = SPL.length; splMesh.instanceMatrix.needsUpdate = true;
+}
+// bloed op de vork: een paar vlekken op de tanden (één mesh per heftruck, pas gemaakt als hij voor het eerst bloedt)
+function forkBloodMesh(F){
+  if (F.vis.bloodM) return F.vis.bloodM;
+  const pos = [], uv = [], idx = [];
+  const quad = (cx, cy, cz, ax, ay, az, bx, by, bz) => { const i = pos.length/3; pos.push(cx-ax-bx, cy-ay-by, cz-az-bz, cx+ax-bx, cy+ay-by, cz+az-bz, cx+ax+bx, cy+ay+by, cz+az+bz, cx-ax+bx, cy-ay+by, cz-az+bz); uv.push(0,0, 1,0, 1,1, 0,1); idx.push(i, i+1, i+2, i, i+2, i+3); };
+  for (const z of [-.25, .25]){
+    for (const [x, l] of [[.3, .13], [.58, .19], [.9, .15], [1.08, .08]]) quad(x + (Math.random() - .5)*.06, .043, z + (Math.random() - .5)*.012, l, 0, 0, 0, 0, .06);
+    quad(1.19, .02, z, 0, 0, 0, 0, .035, 0, 0, 0, .065);                                                  // punt
+    for (const s of [-1, 1]) quad(.75 + (Math.random() - .5)*.3, .02, z + s*.047, .16, 0, 0, 0, .03, 0);   // zijkanten
+  }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({map:splTex, transparent:true, depthWrite:false, side:THREE.DoubleSide, roughness:.25, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-2}));
+  m.renderOrder = 2; m.visible = false; F.vis.fkG.add(m); F.vis.bloodM = m; return m;
+}
+// het slachtoffer: spelers gebruiken hun eigen poppetje, een chauffeur krijgt een eigen (slap) poppetje
+const SKM = new Map(), stainMat = M(0x6e0006, {roughness:.22});
+function skewModel(e){
+  if (e.k === 'p'){ const P = players.find(p => p.id === e.id); return P ? P.person : null; }
+  let m = SKM.get(e.id); if (!m){ m = truckerModel(scene); SKM.set(e.id, m); } return m;
+}
+function addStain(p){
+  if (p.stain) return p.stain;
+  const g = new THREE.Group();
+  for (const [x, y, sx] of [[.2, .26, 1], [-.21, .3, .8], [.17, .05, .7]]){ const b = new THREE.Mesh(new THREE.SphereGeometry(.13, 8, 6), stainMat); b.scale.set(.25, 1.1*sx, 1.2*sx); b.position.set(x, y, (Math.random() - .5)*.1); g.add(b); }
+  p.torso.add(g); p.stain = g; return g;
+}
+function poseSkew(p, F, e){
+  const G = F.vis.fkG, age = elapsed - e.t0, tw = age < 2.6 ? (2.6 - age)/2.6 : 0, s = Math.sin(age*23), c = Math.cos(age*17);
+  p.g.visible = true;
+  _sv.set(skewSlot(e), .04, -1.0).applyQuaternion(G.quaternion).add(G.position);
+  p.g.position.copy(_sv); p.g.quaternion.copy(G.quaternion).multiply(SKEW_ROT);
+  p.hips.position.y = p.hipY || .84; p.torso.rotation.z = .12*tw*s; p.head.rotation.z = .8 + .35*tw*c;
+  p.legs[0].hip.rotation.z = -.95 + .6*tw*s; p.legs[1].hip.rotation.z = -.75 - .6*tw*c;
+  for (const L of p.legs) L.knee.rotation.z = -.75 + .3*tw*c;
+  p.arms[0].sh.rotation.z = -1.35 + .7*tw*c; p.arms[1].sh.rotation.z = -1.15 - .7*tw*s;
+  for (const A of p.arms) A.el.rotation.z = .4 + .3*tw*s;
+  addStain(p).visible = true;
+}
+// elk beeld (ook bij een client): poppetjes op de vork, druppels, vlekken, bloed op de vork, waswater
+let washFxT = 0;
+function fxStep(dt){
+  const live = new Set();
+  for (const e of SKEW){
+    const F = forklifts.find(f => f.id === e.F); if (!F || !F.vis || !F.ch) continue;
+    const p = skewModel(e); if (!p) continue; live.add(p);
+    poseSkew(p, F, e);
+    const age = elapsed - e.t0, rate = age < 10 ? 14 : age < 25 ? 3 : 1;
+    if (Math.random() < rate*dt){ const c = forkPt(F, skewSlot(e) + (Math.random() - .5)*.4, -.05, (Math.random() - .5)*1.1, true); fxAdd(c.x, c.y, c.z, (Math.random() - .5)*.3, -.3, (Math.random() - .5)*.3, .7 + Math.random()*.6); }
+    if (e.k === 'p' && players.find(q => q.id === e.id) === ME){ const c = forkPt(F, skewSlot(e), .04, 0, true), W = ME.walk; W.x = c.x; W.z = c.z; W.y = Math.max(0, c.y - CAP_C); }
+  }
+  for (const [id, m] of SKM) if (!live.has(m)){ m.g.visible = false; if (!trucks.some(t => t.id === id)){ scene.remove(m.g); SKM.delete(id); } }
+  for (const P of players) if (P.person.stain && !P.skew) P.person.stain.visible = false;
+  for (const T of trucks) if (T.drv && T.drvDead) T.drv.g.visible = false;
+  // bloed op de vork (vervaagt tijdens het afspoelen), en een vers bebloede vork druppelt nog een tijdje na
+  for (const F of forklifts){
+    if (!F.vis || !F.ch) continue;
+    const b = F.blood || 0;
+    if (b > .01 || F.vis.bloodM){ const m = forkBloodMesh(F); m.visible = b > .01; m.material.opacity = clamp(b*(1 - (F.washP || 0)), 0, 1); }
+    if (b > .01){ F._bt = (F._bt || 0) + dt; if (F._bt < 40 && Math.random() < dt*(F._bt < 12 ? 3 : 1)){ const c = forkPt(F, .4 + Math.random()*.8, 0, Math.random() < .5 ? -.25 : .25, true); fxAdd(c.x, c.y, c.z, 0, -.2, 0, .5 + Math.random()*.4); } } else F._bt = 0;
+    if (F.washP > 0){
+      washFxT += dt;
+      const tgt = forkPt(F, .6, .15, 0, true);
+      const sw = Math.sin(washFxT*2.2)*.5;   // de spuitlans zwaait heen en weer over de tanden
+      for (let k = 0; k < 7; k++){
+        const o = {x:WASH.sx - .4, y:1.18, z:WASH.sz + .55}, T = .28 + Math.random()*.1;
+        const tx = tgt.x + (Math.random() - .5)*.5, ty = tgt.y + (Math.random() - .5)*.25, tz = tgt.z + sw + (Math.random() - .5)*.5;
+        fxAdd(o.x, o.y, o.z, (tx - o.x)/T, (ty - o.y)/T + 4.9*T, (tz - o.z)/T, 1.1 + Math.random()*.9, 1);
+        if (Math.random() < .35) fxAdd(tgt.x + (Math.random() - .5)*.8, tgt.y, tgt.z + (Math.random() - .5)*.8, (Math.random() - .5)*1.5, Math.random()*1.5, (Math.random() - .5)*1.5, .5, Math.random() < b*(1 - F.washP) ? 0 : 1);
+      }
+    }
+  }
+  // druppels bewegen; een bloeddruppel op de vloer wordt een vlek
+  for (let i = FXP.length - 1; i >= 0; i--){
+    const q = FXP[i]; q.t += dt; q.vy -= 9.8*dt; const d = Math.exp(-dt*.5); q.vx *= d; q.vz *= d;
+    q.x += q.vx*dt; q.y += q.vy*dt; q.z += q.vz*dt;
+    if (q.y <= .02 || q.t > 4){ if (!q.w && q.y <= .02 && Math.random() < .55) splatAdd(q.x, q.z, .07 + q.s*.12 + Math.random()*.08); FXP.splice(i, 1); }
+  }
+  FXP.forEach((q, i) => { const sp = Math.hypot(q.vx, q.vy, q.vz); _fxd.position.set(q.x, q.y, q.z); _fxd.rotation.set(0, 0, 0); _fxd.scale.set(q.s, q.s*(1 + Math.min(2, sp*.15)), q.s); _fxd.updateMatrix(); fxMesh.setMatrixAt(i, _fxd.matrix); fxMesh.setColorAt(i, q.w ? FX_WATER : FX_BLOOD); });
+  fxMesh.count = FXP.length; fxMesh.instanceMatrix.needsUpdate = true; if (fxMesh.instanceColor) fxMesh.instanceColor.needsUpdate = true;
+  splatUpdate(dt);
+}
+function skewCam(dt){
+  const F = forklifts.find(f => f.id === ME.skew.F); if (!F || !F.vis || !F.ch) return false;
+  const c = forkPt(F, skewSlot(ME.skew), .1, 0, true), a = performance.now()/7000 + camYaw;
+  const want = camCollide(c, V3(c.x + Math.cos(a)*4.6, c.y + 2.3, c.z - Math.sin(a)*4.6));
+  camPos.lerp(want, 1 - Math.exp(-dt*3)); camLook.lerp(c, 1 - Math.exp(-dt*6)); return true;
+}
+// ---------- HUD: 'je bent gespiesd' en een wijzer naar de wasplaats als je vork bebloed is ----------
+function skewHud(){
+  const e = ME && ME.skew, el = $('dead');
+  if (!e || state !== 'play'){ if (el.style.display !== 'none') el.style.display = 'none'; }
+  else {
+    el.style.display = 'flex';
+    $('deadBy').textContent = `${whoName(e.by)} put you on the fork like a BBQ skewer`;
+    const age = elapsed - e.t0, left = Math.max(0, Math.ceil(SKEW_AUTO.p - age));
+    $('deadHint').textContent = age < 1.5 ? '' : `Press ${keyName(SET.keys.gebruik[0])} to respawn at the office (automatic in ${left} s)`;
+  }
+  const tg = $('washTag'), show = state === 'play' && MF && (MF.blood || 0) > .01;
+  if (!show){ if (tg.style.display !== 'none') tg.style.display = 'none'; return; }
+  const sp = V3((WASH.x0 + WASH.x1)/2, 3.2, (WASH.z0 + WASH.z1)/2).project(camera);
+  const d = Math.hypot(MF.ch.translation().x - (WASH.x0 + WASH.x1)/2, MF.ch.translation().z - (WASH.z0 + WASH.z1)/2);
+  if (sp.z > 1){ tg.style.display = 'none'; return; }
+  tg.style.display = 'block'; tg.style.left = ((sp.x + 1)/2*innerWidth) + 'px'; tg.style.top = ((1 - sp.y)/2*innerHeight) + 'px';
+  tg.textContent = MF.washP > 0 ? `🚿 Washing... ${Math.round(MF.washP*100)}%` : `🧽 FORKLIFT WASH · ${Math.round(d)} m${d < 8 ? ' — drive the forks onto the pad and stop' : ''}`;
+}
+
+// =====================================================================
+//  DE WASPLAATS ZELF: betonplaat met afvoerputje, roestvrijstalen spoelbak met hogedrukspuit en een bord
+// =====================================================================
+{
+  const W = WASH, cx = (W.x0 + W.x1)/2, cz = (W.z0 + W.z1)/2, w = W.x1 - W.x0, d = W.z1 - W.z0;
+  const padTex = ctex(512, 464, (g, tw, th) => {
+    g.fillStyle = '#b9bcbf'; g.fillRect(0, 0, tw, th); noise(g, tw, th, 4000, ['#b2b5b8', '#c1c4c6', '#aeb1b4'], 1, 3, .6);
+    g.fillStyle = 'rgba(70,90,110,.16)'; for (let i = 0; i < 7; i++){ g.beginPath(); g.ellipse(256 + (Math.random() - .5)*300, 232 + (Math.random() - .5)*260, 40 + Math.random()*70, 25 + Math.random()*40, Math.random()*3, 0, Math.PI*2); g.fill(); }
+    g.fillStyle = '#1f6fb8'; for (const [x, y, ww, hh] of [[0, 0, tw, 16], [0, th - 16, tw, 16], [0, 0, 16, th], [tw - 16, 0, 16, th]]) g.fillRect(x, y, ww, hh);
+    g.fillStyle = '#e9eef2'; for (let i = 16; i < tw - 16; i += 48){ g.fillRect(i, 0, 22, 16); g.fillRect(i, th - 16, 22, 16); }
+    g.fillStyle = '#3c4148'; g.fillRect(226, 202, 60, 60); g.fillStyle = '#23262b'; for (let i = 0; i < 6; i++) g.fillRect(232 + i*9, 208, 5, 48);
+    g.fillStyle = 'rgba(255,255,255,.85)'; g.font = '900 44px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.save(); g.translate(256, 232); g.rotate(Math.PI/2); g.fillText('WASH', 0, -140); g.fillText('WASH', 0, 140); g.restore();
+  });
+  mbox(w, .04, d, M(0xa9adb1, {roughness:.9}), cx, .02, cz, scene, false);
+  const top = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({map:padTex, roughness:.55, metalness:.05}));
+  top.rotation.x = -Math.PI/2; top.position.set(cx, .041, cz); top.receiveShadow = true; scene.add(top);
+  // spoelbak op een kastje, kraan, hogedrukspuit aan een haak met opgerolde slang
+  const steel = M(0xc9ced3, {metalness:.85, roughness:.28}), dark = M(0x2b3036, {roughness:.6}), blue = M(0x1f6fb8, {roughness:.5}), hose = M(0x202326, {roughness:.7});
+  const x = W.sx, z = W.sz;
+  mbox(.62, .82, 1.6, M(0x8e969e, {metalness:.5, roughness:.45}), x, .41, z, scene);
+  mbox(.74, .08, 1.74, steel, x, .86, z, scene); mbox(.5, .03, 1.44, dark, x - .02, .885, z, scene);
+  for (const s of [-1, 1]) mbox(.04, .14, 1.74, steel, x + s*.35, .95, z, scene);
+  const tap = mcyl(.03, .5, 8, steel, scene); tap.position.set(x + .26, 1.1, z);
+  const sp = mcyl(.025, .3, 8, steel, scene); sp.rotation.z = Math.PI/2; sp.position.set(x + .13, 1.34, z);
+  // de spuitkop zelf (waar het water uit komt)
+  const gun = mbox(.34, .07, .07, blue, x - .2, 1.15, z + .55, scene); gun.rotation.z = -.25;
+  const reel = new THREE.Mesh(new THREE.TorusGeometry(.22, .045, 6, 16), hose); reel.position.set(x, .55, z - .83); scene.add(reel);
+  const pump = mbox(.4, .45, .5, blue, x, 1.15, z - .55, scene);
+  fixedBox(.37, .5, .87, x, .5, z, .6, 0);
+  // bord op twee palen erachter
+  const sTex = ctex(1024, 380, (g, tw, th) => {
+    g.fillStyle = '#1f6fb8'; g.fillRect(0, 0, tw, th); g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 12; g.strokeRect(10, 10, tw - 20, th - 20);
+    g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 112px system-ui'; g.fillText('FORKLIFT WASH', tw/2, 140);
+    g.font = '700 44px system-ui'; g.fillStyle = '#d8ecff'; g.fillText('Stop on the pad — rinses the blood off your forks', tw/2, 272, tw - 60);
+  });
+  const sg = sign2(3.0, 1.12, sTex); sg.position.set(x + .5, 2.5, z); sg.rotation.y = Math.PI/2; scene.add(sg);
+  for (const dz of [-1.35, 1.35]){ mbox(.1, 3.1, .1, dark, x + .5, 1.55, z + dz, scene); fixedBox(.05, 1.55, .05, x + .5, 1.55, z + dz, .6, 0); }
+}
+// =====================================================================
 //  PHYSICS STAP (solo of host) — het spel loopt gewoon door, geen werkdagen
 // =====================================================================
 let acc = 0, shake = 0;
@@ -5195,6 +5512,7 @@ function physicsStep(h){
     applyDev(); economyStep(h); trucksStep(h); doorsStep(h);
     // een fout in de medewerkers mag de natuurkunde niet stilzetten (dan bevriest alles)
     try { staffStep(h); } catch(e){ if (!physicsStep.err){ physicsStep.err = 1; console.error('staff', e); } }
+    try { skewerStep(h); } catch(e){ if (!physicsStep.err2){ physicsStep.err2 = 1; console.error('skewer', e); } }
     elapsed += h;
     autosaveT -= h; if (autosaveT <= 0){ autosaveT = 20; saveCompany(); }
   }
@@ -5255,14 +5573,14 @@ function fullState(){
     drivers:forklifts.map(F => [F.id, F.driver ?? -1]), trucks:trucks.map(truckInfo), doors:docks.map(d => [r3(d.open), d.target]), pallets:pallets.map(palletFull)};
 }
 function snapshot(full){
-  const f = forklifts.filter(F => F.ch).map(F => { const n = F.net; return [F.id, F.driver ?? -1, ...trOf(F.ch), ...trOf(F.mast), ...trOf(F.car), ...trOf(F.fk), r3(n.speed), r3(n.steer), ...n.wr.map(r3), ...n.sl.map(r3), ...n.ws.map(r3), r3(n.liftRel), r3(n.tilt), r3(n.side), Math.round(n.bat*10)/10, r3(n.pedal), n.hyd?1:0, n.load, n.tipped?1:0, n.horn?1:0, n.charging?1:0, r3(n.strapT), n.overload?1:0, ...n.lev]; });
-  const pl = players.map(P => [P.id, r3(P.walk.x), r3(P.walk.z), r3(P.walk.face), r3(P.walk.spd), P.walk.crouch?1:0, P.drive ?? -1, r3(P.walk.y || 0), P.truck || 0]);
+  const f = forklifts.filter(F => F.ch).map(F => { const n = F.net; return [F.id, F.driver ?? -1, ...trOf(F.ch), ...trOf(F.mast), ...trOf(F.car), ...trOf(F.fk), r3(n.speed), r3(n.steer), ...n.wr.map(r3), ...n.sl.map(r3), ...n.ws.map(r3), r3(n.liftRel), r3(n.tilt), r3(n.side), Math.round(n.bat*10)/10, r3(n.pedal), n.hyd?1:0, n.load, n.tipped?1:0, n.horn?1:0, n.charging?1:0, r3(n.strapT), n.overload?1:0, ...n.lev, r3(F.blood || 0), r3(F.washP || 0)]; });
+  const pl = players.map(P => [P.id, r3(P.walk.x), r3(P.walk.z), r3(P.walk.face), r3(P.walk.spd), P.walk.crouch?1:0, P.drive ?? -1, r3(P.walk.y || 0), P.truck || 0, P.skew ? 1 : 0]);
   const p = [];
   for (const P of pallets){
     const awake = !P.body.isSleeping() || P.boxes.some(b => !b.body.isSleeping());
     if (full || awake) p.push([P.id, ...trOf(P.body), P.boxes.map(b => trOf(b.body)), P.stored?1:0, P.tipped?1:0, P.boxes.map(b => b.fallen?1:0)]);
   }
-  return {t:'s', c:[Math.round(company.cash), Math.round(elapsed*10)/10], f, pl, p, tk:trucks.map(truckInfo), dr:docks.map(d => [r3(d.open), d.target])};
+  return {t:'s', c:[Math.round(company.cash), Math.round(elapsed*10)/10], f, pl, p, tk:trucks.map(truckInfo), dr:docks.map(d => [r3(d.open), d.target]), sk:skewNet()};
 }
 // ---------- host ----------
 async function hostGame(){
@@ -5301,7 +5619,7 @@ function onHostData(conn, d){
   } else if (d.t === 'in'){
     const P = players.find(p => p.id === NET.conns.get(conn)); if (!P) return;
     P.input = d.k || {};
-    if (d.w && P.drive === null){ const W = P.walk; [W.x, W.z, W.face, W.spd] = d.w; W.crouch = !!d.w[4]; W.run = !!d.w[5]; W.y = d.w[6] || 0; }
+    if (d.w && P.drive === null && !P.skew && elapsed - (P.spawnT ?? -99) > .8){ const W = P.walk; [W.x, W.z, W.face, W.spd] = d.w; W.crouch = !!d.w[4]; W.run = !!d.w[5]; W.y = d.w[6] || 0; }
   } else if (d.t === 'cmd'){
     const P = players.find(p => p.id === NET.conns.get(conn)); if (P) hostCmd(P, d);
   }
@@ -5309,6 +5627,7 @@ function onHostData(conn, d){
 function hostCmd(P, d){
   if (d.c === 'enter'){ const F = forklifts.find(f => f.id === d.id); if (!enterForklift(P, F)) notify(P.id,'toast','That forklift is not free','#ffcf5a'); }
   else if (d.c === 'exit') exitForklift(P);
+  else if (d.c === 'respawn'){ const e = P.skew; if (e && elapsed - e.t0 >= 1.5) skewerEnd(e, 'respawn'); }
   else if (d.c === 'door'){ const dk = docks[d.d]; if (dk) toggleDoor(dk); }
   else if (d.c === 'clean'){ const Q = pallets.find(p => p.id === d.id); if (Q) doClean(Q, d.bi); }
   else if (d.c === 'enterTruck'){ const T = trucks.find(t => t.id === d.id); const e = enterTruck(P, T); if (e) notify(P.id, 'toast', e, '#ffcf5a'); }
@@ -5395,6 +5714,7 @@ function applyFull(full){
   for (const T of trucks.slice()) removeTruck(T);
   buildHall(full.plots, full.bays, full.spots); buildGround();
   for (const F of forklifts.slice()) removeForklift(F);
+  skewReset();
   syncFleet(full.fleet);
   for (const P of players.slice()) removePlayer(P);
   syncPlayers(full.players);
@@ -5431,6 +5751,7 @@ function onClientData(d){
   else if (d.t === 'brk'){ const P = pallets.find(p => p.id === d.id); if (P) breakBox(P, d.bi); }
   else if (d.t === 'ship'){ const T = trucks.find(t => t.id === d.tid); if (T) shipPallets(T, d.ids); }
   else if (d.t === 'ev'){ if (d.to === null || d.to === NET.myId) handleEvent(d.k, d.a, d.b); }
+  else if (d.t === 'bl') bloodBurst({x:d.p[0], y:d.p[1], z:d.p[2]}, {x:d.d[0], z:d.d[1]}, d.n || 40);
   else if (d.t === 'ft') ftext({x:d.p[0], y:d.p[1], z:d.p[2]}, d.s, d.c);
   else if (d.t === 's') applySnap(d);
 }
@@ -5448,12 +5769,14 @@ function applySnap(d){
     for (let i=0;i<4;i++) n.wr[i] = a[o++]; for (let i=0;i<4;i++) n.sl[i] = a[o++]; for (let i=0;i<4;i++) n.ws[i] = a[o++];
     n.liftRel = a[o++]; n.tilt = a[o++]; n.side = a[o++]; n.bat = a[o++]; n.pedal = a[o++]; n.hyd = !!a[o++]; n.load = a[o++]; n.tipped = !!a[o++]; n.horn = !!a[o++]; n.charging = !!a[o++]; n.strapT = a[o++]; n.overload = !!a[o++];
     n.lev = [a[o++], a[o++], a[o++]];
+    F.blood = a[o++] || 0; F.washP = a[o++] || 0;
     F.battery = n.bat; F.tipped = n.tipped;
   }
-  for (const [id, x, z, face, spd, crouch, drv, wy, trk] of d.pl){
+  for (const [id, x, z, face, spd, crouch, drv, wy, trk, skw] of d.pl){
     const P = players.find(p => p.id === id); if (!P) continue;
     const drive = drv < 0 ? null : drv;
     if (P === ME){
+      if (ME.skew && !skw){ ME.walk.x = x; ME.walk.z = z; ME.walk.y = wy || 0; ME.walk.yaw = ME.walk.face = face; ME.walk.vy = 0; camYaw = 0; teleportBody(ME); }
       if (ME.truck && !trk){ ME.walk.x = x; ME.walk.z = z; ME.walk.y = wy || 0; ME.walk.yaw = ME.walk.face = face; camYaw = 0; teleportBody(ME); }
       ME.truck = trk || 0;
       if (ME.drive !== null && drive === null){ ME.walk.x = x; ME.walk.z = z; ME.walk.y = wy || 0; ME.walk.yaw = ME.walk.face = face; camYaw = 0; teleportBody(ME); }
@@ -5461,6 +5784,7 @@ function applySnap(d){
       ME.drive = drive;
     } else { P.drive = drive; P.truck = trk || 0; P.tgw = [x, z, face]; P.walk.y = wy || 0; P.walk.spd = spd; P.walk.crouch = !!crouch; }
   }
+  applySkew(d.sk);
   for (const P of pallets) P.onFork = null;
   for (const F of forklifts){ const P = pallets.find(p => p.id === F.net.load); if (P) P.onFork = F.id; }
   for (const a of d.p){
@@ -5528,8 +5852,8 @@ function syncVisuals(dt){
   if (dashT <= 0){ dashT = .25; for (const F of forklifts) if (F.ch && (F === MF || F.driver !== null || Math.random() < .2)) drawDash(F); }
   for (const P of players){
     const p = P.person;
-    p.g.visible = P.drive === null && !P.truck && !(P === ME && camMode === 0);
-    if (P.drive === null && !P.truck){ const W0 = P.walk, a0 = P === ME && W0.p0 && ALPHA < 1 ? ALPHA : 1; if (a0 < 1) p.g.position.set(W0.p0.x + (W0.x - W0.p0.x)*a0, W0.p0.y + ((W0.y || 0) - W0.p0.y)*a0, W0.p0.z + (W0.z - W0.p0.z)*a0); else p.g.position.set(P.walk.x, P.walk.y || 0, P.walk.z); p.g.rotation.y = P.walk.face; animPerson(p, P.walk.spd, dt, P.walk.crouch); }
+    p.g.visible = (P.drive === null && !P.truck && !(P === ME && camMode === 0)) || !!P.skew;
+    if (P.drive === null && !P.truck && !P.skew){ const W0 = P.walk, a0 = P === ME && W0.p0 && ALPHA < 1 ? ALPHA : 1; if (a0 < 1) p.g.position.set(W0.p0.x + (W0.x - W0.p0.x)*a0, W0.p0.y + ((W0.y || 0) - W0.p0.y)*a0, W0.p0.z + (W0.z - W0.p0.z)*a0); else p.g.position.set(P.walk.x, P.walk.y || 0, P.walk.z); p.g.rotation.set(0, P.walk.face, 0); animPerson(p, P.walk.spd, dt, P.walk.crouch); }
   }
   for (const d of docks){
     const hgt = DOOR_H*(1 - .93*d.open); d.panel.scale.y = hgt; d.panel.position.y = DOOR_H - hgt/2;
@@ -5543,6 +5867,7 @@ function syncVisuals(dt){
   screenT -= dt; if (screenT <= 0){ screenT = 1; drawScreen(); }
   const tg = ME && state === 'play' && !panelOpen() ? interactTarget(ME) : null;
   cleanRing.visible = !!tg && tg.kind === 'clean';
+  fxStep(dt);
   if (cleanRing.visible){ cleanRing.position.set(tg.x, .05, tg.z); cleanRing.scale.setScalar(1 + .1*Math.sin(performance.now()/150)); }
 }
 // =====================================================================
@@ -5593,7 +5918,8 @@ function updateCamera(dt){
     }
     camera.position.copy(camPos); camera.lookAt(camLook); sky.position.copy(camera.position); return;
   }
-  if (!MF){
+  if (!MF && ME.skew && skewCam(dt)){ /* doodscamera: langzaam rond het spiesje draaien */ }
+  else if (!MF){
     // te voet: eerste persoon (ogen) of derde persoon achter je
     const W = ME.walk, yaw = W.yaw + camYaw, cr = ME.person.crouch, a0 = W.p0 && ALPHA < 1 ? ALPHA : 1, wx = W.p0 ? W.p0.x + (W.x - W.p0.x)*a0 : W.x, wz = W.p0 ? W.p0.z + (W.z - W.p0.z)*a0 : W.z;
     const wy = W.p0 ? W.p0.y + ((W.y || 0) - W.p0.y)*a0 : (W.y || 0), eye = V3(wx, wy + 1.62 - cr*.55, wz);
@@ -5748,6 +6074,10 @@ function sfx(type){
   if (type === 'door'){ tone('sawtooth',70,55,1.2,.05); tone('square',140,120,.08,.04); }
   if (type === 'buy'){ tone('sine',880,880,.08,.15); tone('sine',1320,1320,.18,.15,.08); }
   if (type === 'pickup'){ tone('sine',520,780,.12,.18); }
+  // spiesen: natte klap, een kreet die wegzakt en een plons
+  if (type === 'splat'){ noiseHit(900,.7); tone('sine',95,38,.35,.25); tone('sawtooth',560,150,.7,.07,.05); tone('square',420,120,.55,.04,.08); noiseHit(2200,.25); }
+  // hogedrukspuit: ruisen (2,5 s)
+  if (type === 'wash'){ const s = actx.createBufferSource(); s.buffer = noiseBuf; s.loop = true; const hp = actx.createBiquadFilter(); hp.type = 'bandpass'; hp.frequency.value = 3200; hp.Q.value = .6; const g = actx.createGain(), t = actx.currentTime; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.22, t + .15); g.gain.setValueAtTime(.22, t + 2.3); g.gain.exponentialRampToValueAtTime(.0001, t + 2.7); s.connect(hp).connect(g).connect(master); s.start(t); s.stop(t + 2.8); }
 }
 
 // =====================================================================
@@ -5766,6 +6096,8 @@ function pressAction(code){
   if (state === 'play' && ME){
     if (panelOpen()){ if (code === 'Escape'){ escAt = performance.now(); closePC(true); } return; }
     const walking = !MF;
+    // aan een vork gespiesd: alleen nog terugkomen (of pauze, camera, geluid)
+    if (ME.skew && !(code === 'Escape' || is('pauze') || is('camWissel') || is('geluid'))){ if (is('gebruik') || is('springen') || is('uitstappen')) requestRespawn(); return; }
     if (code === 'Escape' || is('pauze')) setState('pause');
     else if (is('camWissel')) switchCam();
     else if (is('camReset')) resetCam();
@@ -5847,9 +6179,9 @@ function pollPad(dt){
       padAct.walkX = ax(0); padAct.walkY = -ax(1);
       if (b(10) || bv(7) > .5) padAct.rennen = true;
       if (b(1)) padAct.bukken = true;
-      if (pressed(2)) useTarget(interactTarget(ME));
+      if (pressed(2)){ if (ME && ME.skew) requestRespawn(); else useTarget(interactTarget(ME)); }
     }
-    if (pressed(0)) toggleWalk();
+    if (pressed(0)){ if (ME && ME.skew) requestRespawn(); else toggleWalk(); }
     if (pressed(3)) switchCam();
     if (pressed(11)) resetCam();
     const cx = ax(2), cy = ax(3);
@@ -5934,6 +6266,7 @@ function newCompanyNow(name, tut = true){
   for (const P of pallets.slice()) removePallet(P);
   for (const T of trucks.slice()) removeTruck(T);
   for (const F of forklifts.slice()) removeForklift(F);
+  skewReset();
   company = newCompany(name, tut); initMarket(); elapsed = 0;
   buildHall(company.plots, company.bays, company.spots); buildGround();
   spawnFleet(); spawnStock();
@@ -6624,6 +6957,7 @@ function goalLine(k){
   return `<div class="goal"><b>🎯 ${n + 1}/${GOALS.length}</b> ${GOALS[n][1](k)}</div>`;
 }
 function updateHUD(dt){
+  skewHud();
   for (const P of players){
     if (P === ME || state === 'menu'){ P.tag.style.display = 'none'; continue; }
     const F = P.drive !== null ? forklifts.find(f => f.id === P.drive) : null;
@@ -6750,12 +7084,13 @@ function drawNavMini(T, ctx = mctx, W0 = mini.width, H0 = mini.height){
 function drawMini(){
   { const T = ME && ME.truck ? trucks.find(t => t.id === ME.truck) : null; if (T && T.pose){ drawNavMini(T); return; } }
   // inzoomen op jouw grond + het vrachtwagenterrein
-  const xMax = Math.max(...OWNED.map(p => p.x1)) + 2, zMax = Math.max(...OWNED.map(p => p.z1)) + 2, MX0 = -40, MZ0 = -3;
+  const bloody = MF && (MF.blood || 0) > .01, xMax = Math.max(...OWNED.map(p => p.x1)) + 2, zMax = Math.max(...OWNED.map(p => p.z1)) + 2, MX0 = -40, MZ0 = bloody ? -11 : -3;   // bebloede vork: ook de wasplaats tonen
   const s = Math.min(mini.width/(xMax - MX0), mini.height/(zMax - MZ0));
   mctx.setTransform(1,0,0,1,0,0); mctx.clearRect(0,0,mini.width,mini.height);
   mctx.setTransform(s,0,0,s,-MX0*s,-MZ0*s);
-  mctx.fillStyle = '#3e5f33'; mctx.fillRect(MX0,MZ0,72,42);
-  mctx.fillStyle = '#4a4c52'; mctx.fillRect(MX0,MZ0,22,42);
+  mctx.fillStyle = '#3e5f33'; mctx.fillRect(MX0,MZ0,72,Math.max(42, zMax - MZ0 + 4));
+  mctx.fillStyle = '#4a4c52'; mctx.fillRect(MX0,MZ0,22,Math.max(42, zMax - MZ0 + 4));
+  if (bloody){ mctx.fillStyle = '#48a6ff'; mctx.fillRect(WASH.x0, WASH.z0, WASH.x1 - WASH.x0, WASH.z1 - WASH.z0); mctx.strokeStyle = '#fff'; mctx.lineWidth = .5; mctx.strokeRect(WASH.x0, WASH.z0, WASH.x1 - WASH.x0, WASH.z1 - WASH.z0); }
   for (const pl of PLOTS){ mctx.fillStyle = OWNED.includes(pl) ? '#686c73' : 'rgba(255,255,255,.05)'; mctx.fillRect(pl.x0,pl.z0,pl.x1-pl.x0,pl.z1-pl.z0); }
   for (const b of BAYS){ const r = bayRect(b); mctx.fillStyle = '#2459b8'; mctx.fillRect(r.x0,r.z0,r.x1-r.x0,r.z1-r.z0); }
   if (OWNED.some(p => p.id === 'p00')){ mctx.fillStyle = '#2f6fb8'; mctx.fillRect(OFFICE.x0,OFFICE.z0,OFFICE.x1-OFFICE.x0,OFFICE.z1-OFFICE.z0); }
@@ -7130,6 +7465,7 @@ window.__g = {get OBST(){return OBST;}, world, unitPrice, orderCost, expressCost
   pcAction, doPC, openComputer, closePC, renderPC, setPcTab(t){ pcTab = t; renderPC(); }, toggleWalk, enterForklift, exitForklift, interactTarget, useTarget, toggleDoor, resetForklift, placeOrder, acceptOffer, genOffer, economyStep,
   get elapsed(){return elapsed;}, set elapsed(v){ elapsed = v; }, truckPose, truckWorld, TTYPES, ownVehicle, acceptOwn, staff, hireStaff, findTask, resetPallet, palletAim, STATIONS, stations, buildGround, bedSlotWorld, get TRACK(){return TRACK;}, truckLocal, bedPallets, makePlayer, teleportBody, buildForkliftPhysics, newCompanyNow, hostGame, joinGame,
   enterTruck, exitTruck, parkAssistOk, navRoute, navTarget, truckNear, SHOPS, truckSide, RCN, renderer, scene, camera, physicsStep, syncVisuals, updateHUD,
+  SKEW, WASH, FXP, SPL, requestRespawn, skewerEnd, PLAYER_SPAWN, placeClear, get camMode(){return camMode;}, snapshot, onClientData, hostCmd,
   setCam(n){ camMode = n; camYaw = 0; camPitchFP = -.24; }, liftRect, rectDepth, strapTime, upgCost, UPGRADES, runIn, approachFor, forkReach, slotDir,
   step(n){ ALPHA = 1; for (let i=0;i<n;i++){ physicsStep(PHYS_DT); NET.tick++; } syncVisuals(1/60); updateCamera(1/60); updateHUD(1/60); updateGhosts(); updateMarkers(); renderer.shadowMap.needsUpdate = true; renderer.render(scene,camera); }};
 let last = performance.now(), ghostT = 0, coT = 0, frameN = 0;
