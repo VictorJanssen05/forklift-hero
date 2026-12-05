@@ -47,6 +47,14 @@
   #cross{left:50%;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:rgba(255,255,255,.8);display:none}
   #strapBar{left:50%;bottom:200px;transform:translateX(-50%);width:260px;padding:8px 12px;display:none;text-align:center;font-weight:800;font-size:14px}
   #strapBar div{height:8px;border-radius:4px;background:#ff8a1f;margin-top:6px;width:0}
+  #partsTag{right:14px;top:34%;padding:9px 13px;font-size:13px;max-width:300px;display:none;line-height:1.35}
+  #partsTag .pt{margin-top:5px}
+  #partsTag .pt i{font-style:normal;color:#9dff7a;font-weight:800}
+  #partsTag .pt span{display:block;color:#9aa4b2;font-size:11.5px;margin-left:21px}
+  #partsTag .gone{opacity:.45}
+  #partsTag .cur{color:#ffe14d}
+  #partsTag .warn{color:#ffb84d;margin-top:6px;font-weight:800}
+  #partsTag .ok{color:#b7a6ff;margin-top:6px;font-weight:800}
   #holdBar{left:50%;top:64%;transform:translateX(-50%);width:300px;padding:8px 12px;display:none;text-align:center;font-weight:800;font-size:14px;color:#e6dcff}
   #holdBar div{height:9px;border-radius:5px;background:linear-gradient(90deg,#8a5bd6,#c9b8ff);margin-top:6px;width:0}
   #busted{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:flex-start;padding-top:12vh;pointer-events:none;animation:bustf .5s steps(1) infinite}
@@ -97,6 +105,25 @@
   .rl.r{background:#c8102e}.rl.b{background:#141414;border:1px solid #555}.rl.g{background:#169a3a}
   .cres{margin-top:8px;font-weight:900;font-size:18px;min-height:30px}
   .bjt{text-align:center}
+  #casR3{display:none}
+  #casino.r3d{background:none;pointer-events:none}
+  #casino.r3d>.card{display:none}
+  #casino.r3d #casR3{display:block;position:absolute;inset:0;pointer-events:none}
+  #casino.bj3d{background:radial-gradient(ellipse at center,rgba(5,8,12,0),rgba(5,8,12,.55))}
+  #casino.bj3d>.card{background:linear-gradient(180deg,rgba(31,19,17,.9),rgba(13,26,20,.88))}
+  body.cas3d #hudWrap>:not(#toasts){visibility:hidden}
+  .c3top{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;gap:12px;align-items:center;padding:7px 12px;background:rgba(18,10,7,.86);border:2px solid #9a6a1c;border-radius:12px;pointer-events:auto;white-space:nowrap;box-shadow:0 6px 20px rgba(0,0,0,.5)}
+  .c3title{font-size:18px;font-weight:900;color:#ffd34d;text-shadow:0 0 10px #ff3a2a}
+  .c3top .tab{margin:0;flex:none;padding:7px 12px}
+  .c3last{display:flex;gap:3px;min-width:60px}
+  .c3bot{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:10px;align-items:center;padding:9px 14px;background:rgba(18,10,7,.88);border:2px solid #9a6a1c;border-radius:14px;pointer-events:auto;white-space:nowrap;box-shadow:0 6px 20px rgba(0,0,0,.5)}
+  .c3bot .btn{width:auto;margin:0;padding:9px 13px}
+  .c3bot .chip{width:44px;height:44px;font-size:12px}
+  .c3bot .spin{padding:12px 26px;font-size:18px}
+  .c3help{position:absolute;bottom:84px;left:50%;transform:translateX(-50%);font-size:13px;color:#f3ead2;text-shadow:0 1px 3px #000,0 0 8px #000;white-space:nowrap;pointer-events:none}
+  .c3msg{position:absolute;top:18%;left:0;right:0;text-align:center;font-size:46px;font-weight:900;color:#ffe27a;text-shadow:0 0 18px #000,0 0 6px #000;pointer-events:none;opacity:0;transition:opacity .35s}
+  .c3msg small{display:block;font-size:24px;margin-top:6px}
+  .c3tip{position:absolute;pointer-events:none;background:rgba(10,6,4,.9);border:1px solid #9a6a1c;border-radius:8px;padding:5px 9px;font-size:13px;color:#f3ead2;display:none;white-space:nowrap}
   .bjrow{display:flex;gap:10px;justify-content:center;min-height:118px;margin:10px 0}
   .pcard{width:76px;height:108px;border-radius:9px;background:#fbfaf5;box-shadow:0 4px 10px rgba(0,0,0,.45);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:30px;line-height:1.05;animation:deal .25s ease-out}
   .pcard b{font-size:28px}
@@ -214,6 +241,7 @@
   <div id="dead" class="hud"><div class="big">🍢 SKEWERED!</div><div id="deadBy"></div><div id="deadHint"></div></div>
   <div id="washTag" class="hud"></div>
   <div id="holdBar" class="hud panel"><span></span><div></div></div>
+  <div id="partsTag" class="hud panel"></div>
   <div id="busted" class="hud"><div class="big">🚓 BUSTED!</div><div id="bustTxt"></div><div id="bustHint"></div></div>
   <div id="toasts" class="hud"></div>
   <div id="texts" class="hud" style="inset:0"></div>
@@ -269,6 +297,13 @@
   <div class="pchead"><div><div style="font-size:26px;font-weight:900;color:#ffd34d;text-shadow:0 0 12px #ff3a2a">🃏 THE BACK ROOM</div><div class="sub">Shh… nobody saw you come in. You bet with the company's money</div></div><div style="display:flex;align-items:center;gap:16px"><div id="casCash" class="big" style="color:#9dff7a"></div><button class="btn" id="casClose" style="width:auto;margin:0;padding:8px 16px">🚪 Leave (Esc)</button></div></div>
   <div class="tabs"><div class="tab" data-c="roul">🎡 Roulette</div><div class="tab" data-c="bj">🃏 Blackjack</div></div>
   <div id="casBody" class="casfelt"></div>
+</div>
+<div id="casR3">
+  <div class="c3top"><div class="c3title">🃏 THE BACK ROOM</div><div class="tab" data-c="roul">🎡 Roulette</div><div class="tab" data-c="bj">🃏 Blackjack</div><div id="c3last" class="c3last"></div><div id="c3cash" class="big" style="color:#9dff7a;font-size:22px"></div><button class="btn" id="c3leave" style="width:auto;margin:0;padding:7px 14px">🚪 Leave (Esc)</button></div>
+  <div id="c3msg" class="c3msg"></div>
+  <div id="c3tip" class="c3tip"></div>
+  <div id="c3help" class="c3help"></div>
+  <div id="c3bot" class="c3bot"></div>
 </div></div>
 
 <div id="pc" class="screen" style="z-index:9"><div class="card pccard">
@@ -957,10 +992,10 @@ function makeKit(THREE){
   }
   function person(kind = 'trucker', o = {}){
     const G = new THREE.Group(), root = new THREE.Group(); G.add(root);
-    const trucker = kind === 'trucker'; let vestM = null;
+    const trucker = kind === 'trucker', crou = kind === 'croupier', bounce = kind === 'bouncer', suit = crou || bounce; let vestM = null;
     const skin = mat(o.skin ?? (trucker ? 0xe0a982 : 0xc98f62), {roughness:.8});
-    const shirt = trucker ? new THREE.MeshStandardMaterial({map:plaidTex('#c4221c', '#3a0c0c', '#f0d8c8'), flatShading:true, roughness:.85}) : mat(0x4b5563, {roughness:.85});
-    const pants = mat(trucker ? 0x2f4a78 : 0x2b3344, {roughness:.85}), boot = mat(trucker ? 0x6b4423 : 0x1f1f22, {roughness:.8});
+    const shirt = trucker ? new THREE.MeshStandardMaterial({map:plaidTex('#c4221c', '#3a0c0c', '#f0d8c8'), flatShading:true, roughness:.85}) : mat(crou ? 0xf1eee6 : bounce ? 0x16161a : 0x4b5563, {roughness:.85});
+    const pants = mat(trucker ? 0x2f4a78 : suit ? 0x151518 : 0x2b3344, {roughness:.85}), boot = mat(trucker ? 0x6b4423 : suit ? 0x0d0d0f : 0x1f1f22, {roughness:suit ? .35 : .8});
     const hips = new THREE.Group(); hips.position.y = .84; root.add(hips);
     // heupen + riem
     cyl(hips, trucker ? .25 : .22, .2, .22, 8, pants, 0, -.02, 0);
@@ -973,14 +1008,21 @@ function makeKit(THREE){
       const knee = new THREE.Group(); knee.position.y = -.38; hip.add(knee);
       cyl(knee, .105, .09, .3, 7, pants, 0, -.15, 0);
       prof(knee, [[-.1, -.38], [.22, -.38], [.23, -.3], [.1, -.24], [-.1, -.24]], .19, boot, .03);
-      if (!trucker) box(knee, .2, .03, .2, mat(0xdedede, {emissive:0x555555}), 0, -.12, 0);
+      if (!trucker && !suit) box(knee, .2, .03, .2, mat(0xdedede, {emissive:0x555555}), 0, -.12, 0);
       legs.push({hip, knee});
     }
     // romp (met buikje bij de chauffeur)
     const torso = new THREE.Group(); torso.position.y = .08; hips.add(torso);
     cyl(torso, .26, trucker ? .28 : .23, .56, 8, shirt, 0, .3, 0);
     if (trucker){ const b = ball(torso, .26, shirt, .06, .2, 0, 1); b.scale.set(1.0, .95, 1.08); }
-    else { // hesje met reflecterende strepen
+    else if (crou){ // zwart gilet, vlinderdasje
+      const gv = mat(0x121214, {roughness:.5}); cyl(torso, .27, .24, .46, 8, gv, 0, .3, 0);
+      box(torso, .02, .3, .1, shirt, .27, .36, 0); for (const y of [.22, .32, .42]) ball(torso, .014, mat(0xd4a017, {metalness:.8, roughness:.3}), .275, y, 0, 0);
+      for (const s of [-1, 1]){ const bw = cbox(torso, .03, .05, .07, mat(0x9a0f18), .25, .62, s*.04, .01); bw.rotation.x = s*.5; }
+    } else if (bounce){ // zwart pak met revers en een oortje
+      for (const s of [-1, 1]){ const lp = box(torso, .02, .3, .07, mat(0x0b0b0d), .27, .44, s*.07); lp.rotation.x = -s*.18; }
+      box(torso, .015, .26, .05, mat(0xd8d8d8), .268, .45, 0);
+    } else { // hesje met reflecterende strepen
       vestM = new THREE.MeshStandardMaterial({color:o.vest ?? 0xd4f021, flatShading:true, roughness:.6}); vestM.userData.dyn = true; cyl(torso, .272, .242, .5, 8, vestM, 0, .32, 0);
       for (const y of [.2, .38]) cyl(torso, .276, .262, .045, 8, mat(0xe8e8e8, {emissive:0x666666}), 0, y, 0);
     }
@@ -1008,6 +1050,10 @@ function makeKit(THREE){
       const fp = add(head, new THREE.SphereGeometry(.168, 8, 4, -Math.PI*.3, Math.PI*.6, 0, Math.PI/2), capW, 0, .07, 0); fp.scale.set(1.02, .86, 1); fp.rotation.y = Math.PI/2;
       const brim = cbox(head, .19, .025, .26, capR, .19, .085, 0, .01); brim.rotation.z = -.12;
       cbox(head, .02, .05, .08, mat(0xf2b705), .162, .14, 0, .006);   // logo
+    } else if (suit){
+      // achterovergekamd haar (croupier) of kaal met zonnebril en oortje (uitsmijter)
+      if (crou){ const hr = add(head, new THREE.SphereGeometry(.16, 8, 4, 0, Math.PI*2, 0, Math.PI*.5), mat(0x1c140e, {roughness:.35}), -.02, .03, 0); hr.scale.set(1.04, .95, 1.03); hr.rotation.z = .5; }
+      else { const sg = mat(0x050505, {metalness:.6, roughness:.15}); box(head, .03, .045, .26, sg, .15, .04, 0); ball(head, .02, mat(0xdedede), 0, -.02, .15, 0); }
     } else {
       // bouwhelm
       const hh = mat(o.helmet ?? 0xff8c1a, {roughness:.5});
@@ -1019,12 +1065,12 @@ function makeKit(THREE){
     const arms = [];
     for (const s of [-1, 1]){
       const sh = new THREE.Group(); sh.position.set(0, .53, s*.3); torso.add(sh);
-      ball(sh, .09, trucker ? shirt : vestM, 0, 0, 0, 0);
+      ball(sh, .09, trucker || suit ? shirt : vestM, 0, 0, 0, 0);
       cyl(sh, .085, .075, .3, 7, shirt, 0, -.15, 0);
       const el = new THREE.Group(); el.position.y = -.3; sh.add(el);
-      cyl(el, .075, .066, .26, 7, trucker ? shirt : mat(0x4b5563), 0, -.13, 0);
-      cyl(el, .07, .07, .045, 7, trucker ? mat(0x8e1813) : mat(0x2b2b2b), 0, -.25, 0);
-      const hand = ball(el, .078, trucker ? skin : mat(0x3c3c3c, {roughness:.9}), 0, -.31, 0, 0); hand.scale.set(.9, 1.1, .8);
+      cyl(el, .075, .066, .26, 7, trucker || suit ? shirt : mat(0x4b5563), 0, -.13, 0);
+      cyl(el, .07, .07, .045, 7, trucker ? mat(0x8e1813) : crou ? mat(0xf7f5ef) : mat(0x2b2b2b), 0, -.25, 0);
+      const hand = ball(el, .078, trucker || suit ? skin : mat(0x3c3c3c, {roughness:.9}), 0, -.31, 0, 0); hand.scale.set(.9, 1.1, .8);
       arms.push({sh, el});
     }
     // rustige houding
@@ -5987,7 +6033,8 @@ const carMats = (() => {
     plate:new THREE.MeshStandardMaterial({map:signTex('FH-042-K', '#f5c518', '#1a1a1a', 256, 64, 40), roughness:.5}),
     steel:M(0xa9b0b8, {metalness:.85, roughness:.3}), engine:M(0x3a3d42, {metalness:.55, roughness:.45}), cover:M(0x15171a, {roughness:.45}),
     bat:M(0x1b1b1b, {roughness:.6}), red:M(0xc0262a, {roughness:.5}), ecu:M(0x7a838c, {metalness:.7, roughness:.35}), under:M(0x17181b, {roughness:.95}),
-    cool:M(0xe8e2c8, {roughness:.4}), yel:M(0xf2c200, {roughness:.5}),
+    cool:M(0xe8e2c8, {roughness:.4}), yel:M(0xf2c200, {roughness:.5}), seat:M(0x2f333a, {roughness:.85}), blue:M(0x2060d0, {roughness:.5}),
+    lcd:new THREE.MeshBasicMaterial({color:0x48e0ff}), muff:M(0x6b6f75, {metalness:.6, roughness:.5}), shield:M(0xd8dde2, {metalness:.85, roughness:.3}), label:M(0xeeeeee, {roughness:.6}),
   };
   m.glass.userData.dyn = true; return m;
 })();
@@ -6014,7 +6061,7 @@ const seeGlass = new THREE.MeshStandardMaterial({color:0x9cc2d8, roughness:.04, 
 seeGlass.userData.dyn = true;
 function quadGeo(a, b, c, d){ const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, ...c, ...a, ...c, ...d], 3)); g.computeVertexNormals(); return g; }
 function carModel(type, col, opt = {}){
-  const T = CAR_T[type], {L, W, H, yb, wr, wx} = T, [xa, xb, xc, xd, yrb] = T.prof, by = yb + .42, bv = .06, dep = W - 2*bv, cm = carMats, open = !!opt.open;
+  const T = CAR_T[type], {L, W, H, yb, wr, wx} = T, [xa, xb, xc, xd, yrb] = T.prof, by = yb + .42, bv = .06, dep = W - 2*bv, cm = carMats, open = !!opt.open, spin = !!opt.spin;
   const g = new THREE.Group(), tmp = new THREE.Group(); g.add(tmp);
   const paint = PAINT(col, {roughness:.26});
   const ex = (shape, d, mat, par, b = bv) => { const geo = new THREE.ExtrudeGeometry(shape, {depth:d, bevelEnabled:b > 0, bevelThickness:b, bevelSize:b, bevelSegments:2, curveSegments:7}); geo.translate(0, 0, -d/2); const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; m.userData.own = true; par.add(m); return m; };
@@ -6022,10 +6069,11 @@ function carModel(type, col, opt = {}){
   if (open) for (const sz of [-1, 1]){ const sp = ex(carShape(T, 2), .001, paint, tmp); sp.position.z = sz*(W/2 - .0625); }
   const A = [xa, by + .3], B = [xb, H], C = [xc, H], D = [xd, yrb], lp = (p, q, t) => [p[0] + (q[0] - p[0])*t, p[1] + (q[1] - p[1])*t];
   const xm = ((xb + xc)/2 + (xa + xd)/2)/2 + .08, ph = H - (by + .3);
-  const wheels = [];
+  const wheels = [], radio = new THREE.Group(), airbag = new THREE.Group(); g.add(radio, airbag);
   if (open){
     // glazen kas: zijframes met een raamopening, B-stijlen, dak, voor- en achterruit (je ziet wie er in zit)
-    const D0 = [xd, by + .3], outer = [A, B, C, D, D0], hole = insetPoly(outer, .075), hw = W/2 - .02;
+    // (loopt de achterruit door tot onder de raamlijn, zoals bij een hatchback: dan stopt het raamframe op de raamlijn)
+    const bl = by + .3, outer = yrb < bl + .04 ? [A, B, C, [xd + (bl - yrb)/(H - yrb)*(xc - xd), bl]] : [A, B, C, D, [xd, bl]], hole = insetPoly(outer, .075), hw = W/2 - .02;
     const fs = new THREE.Shape(outer.map(p => new THREE.Vector2(...p))); fs.holes.push(new THREE.Path(hole.map(p => new THREE.Vector2(...p)).reverse()));
     for (const sz of [-1, 1]){
       const fr = ex(fs, .05, paint, tmp, 0); fr.position.z = sz*(hw - .025);
@@ -6035,17 +6083,33 @@ function carModel(type, col, opt = {}){
     mbox(xb - xc + .06, .07, W - .03, paint, (xb + xc)/2, H - .035, 0, tmp);
     const iw = hw - .05;
     for (const [p, q] of [[A, B], [D, C]]){ const s = new THREE.Mesh(quadGeo([p[0], p[1], -iw], [p[0], p[1], iw], [q[0], q[1] - .03, iw], [q[0], q[1] - .03, -iw]), seeGlass); s.castShadow = false; g.add(s); }
-    // interieur: dashboard, stuur, stoelen
-    const seat = M(0x2b2f36, {roughness:.85}), seat2 = M(0x3a4049, {roughness:.85}), belt = by + .3;
+    // interieur: dashboard met de radio in de middenconsole, stuur met de airbag, stoelen
+    const belt = by + .3, fx = xa - 1.27, rx = Math.max(fx - .96, xd + .4);
     mbox(xa - xd - .12, .03, W - .14, cm.dark, (xa + xd)/2, yb + CAB_FLOOR + .016, 0, tmp);
-    rbox(.5, .16, W - .12, .05, M(0x3a3f47, {roughness:.7}), xa - .16, belt - .09, 0, tmp);
-    rbox(.12, .04, .3, .015, M(0x0d0f12), xa - .3, belt - .01, -.42, tmp);
-    { const sw = new THREE.Mesh(new THREE.TorusGeometry(.16, .024, 8, 20), cm.cover); sw.position.set(.4, belt + .05, -.42); sw.rotation.set(0, Math.PI/2, -.5, 'ZYX'); tmp.add(sw);
-      const col = mcyl(.03, .34, 6, cm.cover, tmp); col.position.set(.55, belt - .02, -.42); col.rotation.z = -1.1; }
-    for (const [x, z, w] of [[-.32, -.42, .5], [-.32, .42, .5], [-1.28, 0, W - .3]]){
-      rbox(.52, .13, w, .05, seat, x + .02, yb + CAB_FLOOR + .03, z, tmp);
-      const bk = rbox(.14, .62, w, .05, seat2, x - .28, yb + .7, z, tmp); bk.rotation.z = .12;
-      for (const hz of w > 1 ? [-.5, 0, .5] : [0]) rbox(.1, .16, .26, .04, seat2, x - .33, yb + 1.08, z + hz, tmp);
+    rbox(.5, .16, W - .12, .05, cm.trim, xa - .16, belt - .09, 0, tmp);
+    rbox(.12, .04, .3, .015, cm.cover, xa - .3, belt - .01, -.42, tmp);
+    rbox(.14, .3, .28, .03, cm.trim, xa - .43, belt - .2, 0, tmp);
+    mbox(.012, .08, .2, cm.cover, xa - .5, belt - .11, 0, tmp);   // het gat voor de radio
+    for (const [k, m] of [[0, cm.red], [1, cm.yel], [2, cm.blue]]) mbox(.022, .007, .007, m, xa - .507, belt - .125 + k*.014, -.05 + k*.05, tmp);   // draadjes
+    rbox(.035, .075, .19, .01, cm.cover, 0, 0, 0, radio); mbox(.004, .022, .1, cm.lcd, -.019, .014, -.02, radio);
+    for (const z of [-.065, .065]){ const kn = mcyl(.013, .014, 10, cm.chrome, radio); kn.rotation.z = Math.PI/2; kn.position.set(-.022, -.012, z); }
+    for (let k = 0; k < 4; k++) mbox(.005, .01, .02, cm.steel, -.019, -.018, -.035 + k*.025, radio);
+    radio.position.set(xa - .515, belt - .11, 0);
+    // stuur: ring, spaken en naaf (met de airbag erop; zonder airbag zie je het gele stekkertje)
+    const swG = new THREE.Group(); swG.position.set(xa - .55, belt + .05, -.42); swG.rotation.set(0, Math.PI/2, -.5, 'ZYX'); tmp.add(swG);
+    swG.add(new THREE.Mesh(new THREE.TorusGeometry(.16, .024, 8, 20), cm.cover));
+    for (const a of [-Math.PI/2, Math.PI/6, Math.PI*5/6]){ const sp = mbox(.12, .03, .012, cm.cover, Math.cos(a)*.1, Math.sin(a)*.1, 0, swG); sp.rotation.z = a; }
+    { const hb = mcyl(.05, .03, 12, cm.cover, swG); hb.rotation.x = Math.PI/2; mbox(.03, .02, .016, cm.yel, 0, 0, -.018, swG); }
+    { const col = mcyl(.03, .34, 6, cm.cover, tmp); col.position.set(xa - .4, belt - .02, -.42); col.rotation.z = -1.1; }
+    airbag.position.copy(swG.position); airbag.rotation.copy(swG.rotation);
+    { const pad = mcyl(.078, .045, 16, cm.trim, airbag); pad.rotation.x = Math.PI/2; pad.position.z = -.03; mbox(.04, .014, .004, cm.chrome, 0, -.03, -.054, airbag); }
+    // (achterbank: rugleuning en hoofdsteunen alleen zo hoog als het dak daar toelaat; kleine auto's lopen achter schuin af)
+    const roofY = x => x >= xc ? H : x <= xd ? yrb : yrb + (H - yrb)*(x - xd)/(xc - xd);
+    for (const [x, z, w] of [[fx, -.42, .5], [fx, .42, .5], [rx, 0, W - .3]]){
+      rbox(.52, .13, w, .05, cm.seat, x + .02, yb + CAB_FLOOR + .03, z, tmp);
+      const top = Math.min(yb + 1.01, roofY(x - .36) - .06), bh = top - (yb + .39);
+      if (bh > .12){ const bk = rbox(.14, bh, w, .05, cm.seat, x - .28, yb + .39 + bh/2, z, tmp); bk.rotation.z = .12; }
+      if (roofY(x - .38) - .05 > yb + 1.16) for (const hz of w > 1 ? [-.5, 0, .5] : [0]) rbox(.1, .16, .26, .04, cm.seat, x - .33, yb + 1.08, z + hz, tmp);
     }
   } else {
     // ramen: zelfde lijnen als de carrosserie (de voorruit valt precies samen; polygonOffset laat het glas winnen)
@@ -6070,35 +6134,58 @@ function carModel(type, col, opt = {}){
   mbox(.02, .11, .46, cm.plate, L/2 + .035, yb + .14, 0, tmp); mbox(.02, .11, .46, cm.plate, -L/2 - .035, yb + .26, 0, tmp);
   // wielen: band, velg met spaken, naaf (bij de eigen auto los, zodat ze draaien en sturen)
   for (const sx of [-1, 1]) for (const sz of [-1, 1]){
-    const wg = new THREE.Group(); wg.position.set(sx*wx, wr, sz*(W/2 - .14)); (open ? g : tmp).add(wg);
+    const wg = new THREE.Group(); wg.position.set(sx*wx, wr, sz*(W/2 - .14)); (spin ? g : tmp).add(wg);
     const t = mcyl(wr, .22, 18, cm.tyre, wg); t.rotation.x = Math.PI/2;
     const r = mcyl(wr*.6, .226, 14, cm.rim, wg); r.rotation.x = Math.PI/2;
     const h = mcyl(wr*.18, .232, 8, cm.hub, wg); h.rotation.x = Math.PI/2;
     for (let k = 0; k < 5; k++){ const sp = mbox(.05, wr*.95, .02, cm.rim, 0, 0, sz*.115, wg); sp.rotation.z = k*Math.PI*2/5; }
-    if (open){ mergeMeshes(wg, [...wg.children], true); wheels.push({g:wg, front:sx > 0}); }
+    if (spin){ mergeMeshes(wg, [...wg.children], true); wheels.push({g:wg, front:sx > 0}); }
   }
   // onderkant: bodemplaat, uitlaat (de katalysator zelf is los: die kun je eruit halen)
+  // uitlaat: voorpijp van de motor, (losse) katalysator, middenpijp, demper en eindpijp; flenzen waar de kat tussen zit
   mbox(L - .9, .02, W - .32, cm.under, 0, yb - .045, 0, tmp);
-  const ez = -(W/2 - .5), pipe = mcyl(.035, L - .55, 8, cm.dark, tmp); pipe.rotation.z = Math.PI/2; pipe.position.set(-.22, yb - .1, ez);
-  const tip = mcyl(.045, .14, 10, cm.chrome, tmp); tip.rotation.z = Math.PI/2; tip.position.set(-L/2 + .02, yb - .1, ez);
+  const ez = -(W/2 - .5), ey = yb - .1, cx0 = .45, cx1 = -.15, mx = -L/2 + .8;
+  const pipeX = (x0, x1) => { const p = mcyl(.035, Math.abs(x0 - x1), 8, cm.dark, tmp); p.rotation.z = Math.PI/2; p.position.set((x0 + x1)/2, ey, ez); return p; };
+  pipeX(L/2 - .78, cx0 + .03); mcyl(.035, .2, 8, cm.dark, tmp).position.set(L/2 - .78, ey + .1, ez);
+  pipeX(cx1 - .03, mx + .3); pipeX(mx - .3, -L/2 + .08);
+  rbox(.6, .15, .3, .05, cm.muff, mx, ey + .01, ez, tmp);
+  for (const x of [cx0 + .03, cx1 - .03]){ const f = mcyl(.058, .016, 10, cm.steel, tmp); f.rotation.z = Math.PI/2; f.position.set(x, ey, ez); }
+  const tip = mcyl(.045, .14, 10, cm.chrome, tmp); tip.rotation.z = Math.PI/2; tip.position.set(-L/2 + .02, ey, ez);
   // motorruimte (alleen te zien met de kap open)
   const fy = by + .06, bx0 = xa + .06, bx1 = L/2 - .14;
   rbox(.38, .17, .52, .03, cm.engine, bx0 + .26, fy + .085, .04, tmp); rbox(.32, .035, .38, .015, cm.cover, bx0 + .26, fy + .18, .04, tmp);
+  for (let k = 0; k < 4; k++) mbox(.28, .012, .018, cm.engine, bx0 + .26, fy + .2, -.09 + k*.085, tmp);
+  mcyl(.026, .03, 10, cm.yel, tmp).position.set(bx0 + .37, fy + .21, .19);
+  // accubak en de stekker met kabelboom van de motorcomputer (die blijven zitten als het onderdeel weg is)
+  mbox(.24, .02, .2, cm.dark, bx0 + .66, fy - .006, W/2 - .36, tmp);
+  mbox(.045, .04, .09, cm.cover, bx0 + .52, fy + .03, -(W/2 - .4), tmp);
+  { const lm = mcyl(.016, .16, 6, cm.cover, tmp); lm.rotation.z = Math.PI/2; lm.position.set(bx0 + .42, fy + .035, -(W/2 - .4)); }
   mbox(.03, .12, W - .55, cm.dark, bx1 - .03, fy + .06, 0, tmp); rbox(.1, .08, .1, .02, cm.cool, bx0 + .2, fy + .04, -(W/2 - .3), tmp); rbox(.06, .04, .06, .01, cm.yel, bx0 + .2, fy + .1, -(W/2 - .3), tmp);
   for (const sz of [-1, 1]) mcyl(.07, .1, 10, cm.engine, tmp).position.set(wx - .02, fy + .05, sz*(W/2 - .2));
   mergeMeshes(g, [tmp], true); g.remove(tmp);
   // losse onderdelen (verdwijnen als ze gestolen zijn)
-  const cat = rbox(.46, .13, .22, .04, cm.steel, .15, yb - .1, ez, g);
+  // katalysator: glimmende pot met kegels, hitteschild en ribbels aan de onderkant
+  const cat = new THREE.Group(); cat.position.set((cx0 + cx1)/2, ey, ez); g.add(cat);
+  const cl = cx0 - cx1 - .16; rbox(cl, .16, .23, .06, cm.steel, 0, 0, 0, cat); rbox(cl - .06, .025, .27, .01, cm.shield, 0, .088, 0, cat);
+  for (let k = 0; k < 4; k++) mbox(.025, .006, .19, cm.chrome, -cl/2 + .07 + k*(cl - .14)/3, -.081, 0, cat);
+  for (const s of [-1, 1]){ const cn = mcyl(.036, .1, 10, cm.steel, cat, .075); cn.rotation.z = -s*Math.PI/2; cn.position.x = s*(cl/2 + .045); }
+  // accu: zwarte bak met deksel, gele sticker, rode en zwarte pool met kabels
   const bat = new THREE.Group(); bat.position.set(bx0 + .66, fy + .075, W/2 - .36); g.add(bat);
-  rbox(.2, .15, .16, .02, cm.bat, 0, 0, 0, bat); mbox(.03, .03, .03, cm.red, .06, .085, .04, bat); mbox(.03, .03, .03, cm.dark, -.06, .085, .04, bat); mergeMeshes(bat, [...bat.children], true);
+  rbox(.2, .15, .16, .02, cm.bat, 0, 0, 0, bat); rbox(.2, .02, .16, .008, cm.trim, 0, .08, 0, bat); mbox(.16, .035, .004, cm.yel, 0, .01, .081, bat);
+  for (const [x, m] of [[.06, cm.red], [-.06, cm.dark]]){ mcyl(.015, .03, 8, m, bat).position.set(x, .1, .04); const cb = mcyl(.008, .16, 6, m, bat); cb.rotation.x = Math.PI/2; cb.position.set(x, .11, -.04); }
+  mergeMeshes(bat, [...bat.children], true);
+  // motorcomputer: aluminium kastje met koelribben en een sticker (de stekker blijft in de kabelboom hangen)
   const ecu = new THREE.Group(); ecu.position.set(bx0 + .62, fy + .03, -(W/2 - .4)); g.add(ecu);
-  rbox(.17, .05, .13, .015, cm.ecu, 0, 0, 0, ecu); mbox(.04, .03, .08, cm.dark, .1, 0, 0, ecu); mergeMeshes(ecu, [...ecu.children], true);
+  rbox(.17, .05, .13, .015, cm.ecu, 0, 0, 0, ecu); for (let k = 0; k < 4; k++) mbox(.14, .012, .006, cm.ecu, .01, .03, -.045 + k*.03, ecu);
+  mbox(.05, .004, .035, cm.label, .02, .027, .045, ecu); mergeMeshes(ecu, [...ecu.children], true);
+  mergeMeshes(radio, [...radio.children], true); mergeMeshes(airbag, [...airbag.children], true);
+  mergeMeshes(cat, [...cat.children], true);
   // motorkap (scharniert bij de voorruit)
   const hs = new THREE.Shape(); hs.moveTo(L/2 - .03, by); hs.lineTo(L/2 - .1, by + .12); hs.lineTo(xa, by + .3); hs.lineTo(xa, by); hs.lineTo(L/2 - .03, by);
   const hood = new THREE.Group(); hood.position.set(xa, by + .3, 0); g.add(hood);
   const hm = ex(hs, dep, paint, hood); hm.position.set(-xa, -(by + .3), 0);
-  for (const o of [cat]) o.castShadow = false;
-  return {g, hoodG:hood, cat, bat, ecu, paint, wheels};
+  cat.traverse(o => { o.castShadow = false; });
+  return {g, hoodG:hood, cat, bat, ecu, radio, airbag, paint, wheels};
 }
 // ---------- auto in de natuurkunde ----------
 function carBody(T, tr){
@@ -6110,13 +6197,13 @@ function carBody(T, tr){
   return b;
 }
 function makeCar(o){
-  const type = CAR_T[o.type] ? o.type : 'sedan', T = CAR_T[type], md = carModel(type, o.col ?? 0xd23b3b);
+  const type = CAR_T[o.type] ? o.type : 'sedan', T = CAR_T[type], md = carModel(type, o.col ?? 0xd23b3b, {open:true});
   const body = carBody(T, o.tr || [0, .02, 0, 0, 0, 0, 1]);
   scene.add(md.g);
   const C = Object.assign({id:o.id, type, col:o.col ?? 0xd23b3b, parts:o.parts ?? ALL_PARTS, hood:o.hood ? 1 : 0, hoodA:o.hood ? 1 : 0, T, body, junkT:0, grip:null}, md);
   carParts(C); CARS.push(C); syncMesh({body, mesh:C.g}); return C;
 }
-function carParts(C){ C.cat.visible = hasPart(C, 'cat'); C.bat.visible = hasPart(C, 'bat'); C.ecu.visible = hasPart(C, 'ecu'); }
+function carParts(C){ for (const p of PART_IDS) C[p].visible = hasPart(C, p); }
 function removeCar(C){
   world.removeRigidBody(C.body); scene.remove(C.g);
   C.g.traverse(o => { if (o.geometry && (o.userData.baked || o.userData.own)) o.geometry.dispose(); });
@@ -6479,7 +6566,39 @@ function garageFx(dt){
   for (let i = SPK.length - 1; i >= 0; i--){ const q = SPK[i]; q.t += dt; q.vy -= 9.8*dt; q.x += q.vx*dt; q.y += q.vy*dt; q.z += q.vz*dt; if (q.y < .01){ q.y = .01; q.vy *= -.3; q.vx *= .5; q.vz *= .5; } if (q.t > .6) SPK.splice(i, 1); }
   SPK.forEach((q, i) => { _spk3.position.set(q.x, q.y, q.z); _spk3.lookAt(q.x + q.vx, q.y + q.vy, q.z + q.vz); _spk3.updateMatrix(); spkMesh.setMatrixAt(i, _spk3.matrix); });
   spkMesh.count = SPK.length; spkMesh.instanceMatrix.needsUpdate = true;
-  policeFx(dt);
+  policeFx(dt); partHighlight(); partsHud();
+}
+// ---------- welk onderdeel bedoel je? gele gloed (ook door de carrosserie heen) en een lijstje bij de auto ----------
+const PHL = (() => {
+  const m = new THREE.Mesh(BOX, new THREE.MeshBasicMaterial({color:0xffd34d, transparent:true, opacity:.2, depthTest:false, depthWrite:false, blending:THREE.AdditiveBlending, fog:false}));
+  const e = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)), new THREE.LineBasicMaterial({color:0xffe14d, transparent:true, depthTest:false, fog:false}));
+  m.add(e); m.renderOrder = e.renderOrder = 998; m.visible = false; m.frustumCulled = e.frustumCulled = false; scene.add(m); return m;
+})();
+const _pb = new THREE.Box3(), _pv = new THREE.Vector3();
+function partHighlight(){
+  PHL.part = null;
+  const C0 = STEAL ? CARS.find(c => c.id === STEAL.id) : null;
+  const tg = state === 'play' && ME && !panelOpen() ? (C0 ? {kind:'steal', C:C0, part:STEAL.part} : interactTarget(ME)) : null;
+  const o = !tg || !tg.C ? null : tg.kind === 'steal' ? tg.C[tg.part] : tg.kind === 'hood' && !tg.C.hood ? tg.C.hoodG : null;
+  if (!o || !o.visible){ PHL.visible = false; return; }
+  o.updateWorldMatrix(true, true); _pb.setFromObject(o); _pb.getCenter(PHL.position); _pb.getSize(_pv); PHL.scale.copy(_pv).addScalar(.04);
+  PHL.visible = true; PHL.part = tg.kind === 'steal' ? tg.part : null;
+  const k = .5 + .5*Math.sin(performance.now()/150); PHL.material.opacity = .1 + .16*k; PHL.children[0].material.opacity = .55 + .45*k;
+}
+// lijstje: wat zit er nog in deze auto en hoe kom je erbij (bij een auto op je lift, of als je naast een auto staat)
+function partsHud(){
+  const el = $('partsTag'); if (!el) return;
+  let C = null;
+  if (state === 'play' && ME && ME.drive === null && !ME.car && !ME.truck && !ME.jail && !panelOpen()){
+    let bd = 4.2; for (const c of CARS){ const t = c.body.translation(), d = Math.hypot(ME.walk.x - t.x, ME.walk.z - t.z); if (d < bd && (carOnLift(c) || d < 2.6)){ bd = d; C = c; } }
+  }
+  if (!C){ if (el.style.display !== 'none') el.style.display = 'none'; return; }
+  const L = carOnLift(C), cur = STEAL && STEAL.id === C.id ? STEAL.part : PHL.part, night = isNight();
+  const key = [C.id, C.parts, !!L, cur, night].join(':'); el.style.display = 'block';
+  if (el.dataset.k === key) return; el.dataset.k = key;
+  el.innerHTML = `<b>🚗 ${C.T.name} — parts inside</b>` + PART_IDS.map(p => { const has = hasPart(C, p);
+      return `<div class="pt ${has ? '' : 'gone'} ${cur === p ? 'cur' : ''}">${PARTS[p].icon} ${PARTS[p].name}${has ? ` <i>${eur(PARTS[p].v)}</i>` : ' — taken'}${has ? `<span>${PARTS[p].how}</span>` : ''}</div>`; }).join('')
+    + (L ? (night ? '<div class="ok">🌙 Night — strip it before sunrise</div>' : '<div class="warn">☀ Daylight — the police will catch you</div>') : '<div class="sub" style="margin-top:6px">Lift it onto your car lift with a forklift to strip it</div>');
 }
 // ---------- politie bij een opgepakte speler (alleen beeld) ----------
 const polMats = {blue:new THREE.MeshStandardMaterial({color:0x0a1a66, emissive:0x2255ff, emissiveIntensity:2}), red:new THREE.MeshStandardMaterial({color:0x660a0a, emissive:0xff2222, emissiveIntensity:2}), stripe:M(0x1e4fd6, {roughness:.4}), orange:M(0xff7a1a, {roughness:.4})};
@@ -6540,7 +6659,7 @@ const ROUL = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23,
 const ROUL_RED = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
 const casFound = () => !!SET.casFound;
 // ---------- de ingang: stalen deur met kijkluikje, een krijtje-schoppen erop, rood lampje, stoepje, kliko's en een krat lege flessen ----------
-const CAS3D = {lampM:null, glow:null, door:null, hatch:null, t:0, knock:0, open:0, hk:0, mus:0};
+const CAS3D = {lampM:null, glow:null, door:null, hatch:null, neon:null, bouncer:null, t:0, knock:0, open:0, hk:0, mus:0};
 {
   const C = CASINO, y0 = terrainH(C.door.x, C.door.z) - .05, G = new THREE.Group(), S = new THREE.Group();
   G.position.set(C.door.x, y0, C.door.z); G.rotation.y = Math.atan2(C.nx, C.nz); G.add(S); scene.add(G);   // lokaal +z = naar buiten
@@ -6576,8 +6695,20 @@ const CAS3D = {lampM:null, glow:null, door:null, hatch:null, t:0, knock:0, open:
   mbox(.52, .26, .36, M(0xc8a020, {roughness:.8}), -1.25, .13, .55, S);
   for (let k = 0; k < 6; k++){ const b = mcyl(.035, .3, 8, M(0x2e6b2e, {roughness:.2, metalness:.1}), S); b.position.set(-1.43 + (k % 3)*.18, .33, .47 + Math.floor(k/3)*.16); }
   mbox(.9, .02, .5, M(0x4a3a2a, {roughness:1}), 0, .21, .55, S, false);
+  // een uithangbordje met een neon-schoppen op de hoek van de steeg (zichtbaar vanaf de straat) en een uitsmijter bij de deur
+  const corner = -Math.min(5.6, Math.abs(CASINO.door.x - (BACKROOM.x + BACKROOM.d/2)) - .5);   // lokaal x naar de straatkant
+  mbox(.05, .05, .62, metal, corner, 2.95, .31, S, false);
+  const neonM = new THREE.MeshStandardMaterial({color:0x1a0808, emissive:0xffffff, emissiveIntensity:1, roughness:.6,
+    emissiveMap:ctex(256, 256, (g, w, h) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.strokeStyle = '#ff3020'; g.lineWidth = 8; g.strokeRect(14, 14, w - 28, h - 28);
+      g.shadowColor = '#ff2a1a'; g.shadowBlur = 24; textOn(g, '♠', w/2, h/2 - 6, 150, '#ff4030', 900); textOn(g, '♠', w/2, h/2 - 6, 150, '#ffb0a0', 900); textOn(g, 'OPEN LATE', w/2, h - 40, 30, '#ffcf6a', 900); }),
+    map:ctex(64, 64, g => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, 64, 64); })});
+  const neon = new THREE.Mesh(new THREE.BoxGeometry(.06, .62, .62), [neonM, neonM, M(0x222222), M(0x222222), M(0x222222), M(0x222222)]);
+  neon.position.set(corner, 2.6, .62); G.add(neon); CAS3D.neon = neonM;
+  const bou = KIT.person('bouncer', {skin:0x6b4630}); bou.g.position.set(-.95, .04, 1.15); bou.g.rotation.y = -Math.PI/2 - .35; bou.g.scale.setScalar(1.08); G.add(bou.g);
+  for (const a of bou.arms){ a.sh.rotation.z = .35; a.el.rotation.z = 1.6; } CAS3D.bouncer = bou;
   mergeMeshes(S, [...S.children], true);
   G.updateMatrixWorld(true);
+  { const p = new THREE.Vector3(-.95, 0, 1.15).applyMatrix4(G.matrixWorld); fixedBox(.28, .95, .28, p.x, y0 + .95, p.z, .6, G.rotation.y); }
   for (const [bx, hx] of [[1.875, .9]]){ const p = new THREE.Vector3(bx, 0, .55).applyMatrix4(G.matrixWorld); fixedBox(hx, .55, .42, p.x, y0 + .55, p.z, .6, G.rotation.y); }
   { const p = new THREE.Vector3(-1.25, 0, .55).applyMatrix4(G.matrixWorld); fixedBox(.28, .15, .2, p.x, y0 + .15, p.z, .6, G.rotation.y); }
 }
@@ -6611,14 +6742,14 @@ function casinoAmbience(dt){
   if (Math.random() < .07*k) tone('triangle', 2400 + Math.random()*700, 2000, .03, .02*k);
 }
 // ---------- spelregels (host) ----------
-const CAS_BJ = new Map(), CAS_PEND = [];
+const CAS_BJ = new Map(), CAS_PEND = [], ROUL_OUT = ['red', 'black', 'odd', 'even', 'low', 'high', 'd1', 'd2', 'd3', 'c1', 'c2', 'c3'];
 const casStats = () => (company.casino = company.casino || {won:0, lost:0, games:0});
 function casBet(n){ n = Math.round(+n || 0); return clamp(n, 0, CAS_MAX); }
 function roulPay(sel, n){
   if (typeof sel === 'number') return sel === n ? 36 : 0;
   if (n === 0) return 0;
-  const red = ROUL_RED.has(n), win = {red, black:!red, odd:n % 2 === 1, even:n % 2 === 0, low:n <= 18, high:n >= 19, d1:n <= 12, d2:n > 12 && n <= 24, d3:n > 24}[sel];
-  return win ? (sel[0] === 'd' ? 3 : 2) : 0;
+  const red = ROUL_RED.has(n), win = {red, black:!red, odd:n % 2 === 1, even:n % 2 === 0, low:n <= 18, high:n >= 19, d1:n <= 12, d2:n > 12 && n <= 24, d3:n > 24, c1:n % 3 === 1, c2:n % 3 === 2, c3:n % 3 === 0}[sel];
+  return win ? (sel[0] === 'd' || sel[0] === 'c' ? 3 : 2) : 0;
 }
 const bjVal = cards => { let v = 0, a = 0; for (const c of cards){ const r = c[0]; v += r === 'A' ? 11 : 'KQJT'.includes(r) ? 10 : +r; if (r === 'A') a++; } while (v > 21 && a){ v -= 10; a--; } return v; };
 function bjDeck(){ const d = []; for (let k = 0; k < 2; k++) for (const s of '♠♥♦♣') for (const r of 'A23456789TJQK') d.push(r + s); for (let i = d.length - 1; i > 0; i--){ const j = Math.floor(Math.random()*(i + 1)); [d[i], d[j]] = [d[j], d[i]]; } return d; }
@@ -6640,13 +6771,21 @@ function bjFinish(pid, B){
 }
 function casinoAction(a, g, pid){
   if (a === 'casRoul'){
-    const bet = casBet(g.bet), sel = typeof g.sel === 'number' ? clamp(Math.round(g.sel), 0, 36) : String(g.sel);
-    if (typeof sel !== 'number' && !['red','black','odd','even','low','high','d1','d2','d3'].includes(sel)) return 'Pick a bet first';
-    if (bet <= 0) return 'Place a bet first'; if (company.cash < bet) return 'Not enough money';
+    // meerdere inzetten tegelijk: [[vak, bedrag], ...] (vak = nummer 0-36 of red/black/odd/even/low/high/d1-d3/c1-c3)
+    const raw = Array.isArray(g.bets) ? g.bets.slice(0, 60) : [[g.sel, g.bet]], bets = [], seen = new Set();
+    for (const b of raw){
+      if (!Array.isArray(b)) continue;
+      const sel = typeof b[0] === 'number' ? clamp(Math.round(b[0]), 0, 36) : String(b[0]), amt = casBet(b[1]);
+      if (amt <= 0 || seen.has(sel) || (typeof sel !== 'number' && !ROUL_OUT.includes(sel))) continue;
+      seen.add(sel); bets.push([sel, amt]);
+    }
+    if (!bets.length) return 'Place a bet first';
+    const bet = bets.reduce((t, b) => t + b[1], 0);
+    if (bet > CAS_TABLE) return 'Table limit is ' + eur(CAS_TABLE); if (company.cash < bet) return 'Not enough money';
     spend(bet);
-    const n = Math.floor(Math.random()*37), mul = roulPay(sel, n), pay = bet*mul, S = casStats(); S.games++; if (pay) S.won += pay - bet; else S.lost += bet;
-    CAS_PEND.push({t:elapsed + 4.6, pay, pid, sfx:pay ? 'win' : 'lose'});
-    casEvent(pid, {roul:{n, sel, bet, pay}}); notify(pid, 'sfx', 'chips');
+    const n = Math.floor(Math.random()*37), pay = bets.reduce((t, b) => t + b[1]*roulPay(b[0], n), 0), S = casStats(); S.games++; if (pay > bet) S.won += pay - bet; else S.lost += bet - pay;
+    CAS_PEND.push({t:elapsed + CRS.rev + .2, pay, pid, sfx:pay > bet ? 'win' : pay ? 'chips' : 'lose'});
+    casEvent(pid, {roul:{n, bets, bet, pay}}); notify(pid, 'sfx', 'chips');
     return null;
   }
   if (a === 'casBjDeal'){
@@ -6682,69 +6821,44 @@ function casEvent(pid, data){ notify(pid, 'cas', data); }
 function casDo(a, g){
   if (NET.mode === 'client'){ netSend({t:'cmd', c:'cas', a, g}); return; }
   const err = casinoAction(a, g, NET.myId); if (err) toast(err, '#ff6b6b');
+  return err;
 }
 // ---------- het scherm ----------
-const CUI = {tab:'roul', bet:100, sel:'red', roul:null, spin:null, bj:null, last:[]};
-function openCasino(){ for (const c in keys) keys[c] = false; $('casino').style.display = 'flex'; freeMouse(); renderCasino(); sfx('chips'); }
-function closeCasino(){ $('casino').style.display = 'none'; if (state === 'play') tryLock(); }
+// bets = fiches die nu op het vilt liggen (vak -> bedrag), undo = volgorde van neerleggen, prev = vorige draai (herhalen), res = laatste uitslag
+const CUI = {tab:'roul', bet:100, bets:{}, undo:[], prev:null, res:null, wait:0, spin:null, bj:null, last:[]};
+function openCasino(){ for (const c in keys) keys[c] = false; CR.snap = true; $('casino').style.display = 'flex'; freeMouse(); renderCasino(); sfx('chips'); }
+function closeCasino(){ $('casino').style.display = 'none'; document.body.classList.remove('cas3d'); if (state === 'play') tryLock(); }
 function casinoEventIn(d){
-  if (d.roul){ const r = d.roul, i = ROUL.indexOf(r.n), base = CUI.spin ? CUI.spin.a : 0; CUI.spin = {t:0, T:4.4, a0:base, a1:base - (base % (Math.PI*2)) + Math.PI*2*5 + (Math.PI*2 - (i + .5)/37*Math.PI*2), r, shown:false}; }
+  if (d.roul){
+    const r = d.roul; CUI.wait = 0; CUI.prev = {}; for (const [s, a] of r.bets) CUI.prev[crKey(s)] = a;
+    CUI.bets = {}; CUI.undo = []; CUI.res = null; CUI.spin = {t:0, r, shown:false, done:false}; crSpinStart(r); $('c3msg').style.opacity = 0; CR.msgT = 0;
+  }
   if (d.bj){ CUI.bj = d.bj; }
   if ($('casino').style.display === 'flex') renderCasino();
 }
 const cardHtml = c => { if (c === '??') return '<div class="pcard back">🂠</div>'; const r = c[0] === 'T' ? '10' : c[0], s = c.slice(1), red = s === '♥' || s === '♦'; return `<div class="pcard" style="color:${red ? '#d0102a' : '#111'}"><b>${r}</b><span>${s}</span></div>`; };
 function renderCasino(){
   const el = $('casBody'); if (!el) return;
-  $('casCash').textContent = eur(company.cash);
+  const roul = CUI.tab === 'roul'; $('casino').classList.toggle('r3d', roul); $('casino').classList.toggle('bj3d', !roul);
+  $('casCash').textContent = $('c3cash').textContent = eur(company.cash);
   document.querySelectorAll('#casino .tab').forEach(t => t.classList.toggle('on', t.dataset.c === CUI.tab));
+  if (roul){ crBar(); return; }
   const chips = `<div class="cchips">${CAS_CHIPS.map(c => `<button class="chip ${CUI.bet === c ? 'on' : ''}" data-chip="${c}">${c >= 1000 ? (c/1000) + 'k' : c}</button>`).join('')}<span class="sub">Bet: <b style="color:#ffe27a">${eur(CUI.bet)}</b></span><button class="btn sm" data-bx="2">×2</button><button class="btn sm" data-bx=".5">½</button></div>`;
-  let h = '';
-  if (CUI.tab === 'roul'){
-    const sp = CUI.spin, busy = sp && sp.t < sp.T;
-    const cell = n => `<button class="rn ${n === 0 ? 'g' : ROUL_RED.has(n) ? 'r' : 'b'} ${CUI.sel === n ? 'on' : ''}" data-rn="${n}">${n}</button>`;
-    let grid = `<div class="rgrid">${cell(0)}<div class="rnums">`; for (let row = 3; row >= 1; row--) for (let c = 0; c < 12; c++) grid += cell(c*3 + row); grid += '</div></div>';
-    const out = [['red', 'RED', 'r'], ['black', 'BLACK', 'b'], ['odd', 'ODD', ''], ['even', 'EVEN', ''], ['low', '1–18', ''], ['high', '19–36', ''], ['d1', '1st 12', ''], ['d2', '2nd 12', ''], ['d3', '3rd 12', '']];
-    h += `<div style="display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap;justify-content:center"><div style="text-align:center"><canvas id="casWheel" width="300" height="300"></canvas><div id="casRes" class="cres">${sp && sp.shown ? resTxt(sp.r) : busy ? 'Rien ne va plus…' : 'Place your bet'}</div></div>
-      <div style="flex:1;min-width:420px">${grid}<div class="routs">${out.map(([k, l, c]) => `<button class="ro ${c} ${CUI.sel === k ? 'on' : ''}" data-ro="${k}">${l}</button>`).join('')}</div>
-      <div class="sub" style="margin:6px 0">Single number pays 35:1 · dozens 2:1 · red/black, odd/even, 1–18/19–36 pay 1:1 · 0 = the house wins</div>${chips}
-      <button class="btn primary" id="casSpin" ${busy ? 'disabled' : ''} style="margin-top:10px">🎡 SPIN — ${eur(CUI.bet)} on ${typeof CUI.sel === 'number' ? 'number ' + CUI.sel : out.find(o => o[0] === CUI.sel)[1]}</button>
-      <div class="sub" style="margin-top:6px">Last numbers: ${CUI.last.map(n => `<span class="rl ${n === 0 ? 'g' : ROUL_RED.has(n) ? 'r' : 'b'}">${n}</span>`).join(' ') || '—'}</div></div></div>`;
-  } else {
-    const B = CUI.bj, play = B && B.state === 'play';
-    h += `<div class="bjt"><div class="sub">DEALER ${B ? `· ${B.state === 'play' ? bjVal([B.dealer[0]]) + ' + ?' : bjVal(B.dealer)}` : ''} — stands on 17</div><div class="bjrow">${B ? B.dealer.map(cardHtml).join('') : '<div class="pcard back">🂠</div><div class="pcard back">🂠</div>'}</div>
+  const B = CUI.bj, play = B && B.state === 'play';
+  let h = `<div class="bjt"><div class="sub">DEALER ${B ? `· ${B.state === 'play' ? bjVal([B.dealer[0]]) + ' + ?' : bjVal(B.dealer)}` : ''} — stands on 17</div><div class="bjrow">${B ? B.dealer.map(cardHtml).join('') : '<div class="pcard back">🂠</div><div class="pcard back">🂠</div>'}</div>
       <div class="bjmsg">${B && B.state === 'done' ? `${esc(B.msg)}${B.pay ? ` · +${eur(B.pay)}` : ''}` : play ? `Your bet: ${eur(B.bet)}` : 'Blackjack pays 3:2'}</div>
       <div class="bjrow">${B ? B.player.map(cardHtml).join('') : ''}</div><div class="sub">YOU ${B ? '· ' + bjVal(B.player) : ''}</div></div>
       ${play ? `<div style="display:flex;gap:10px;justify-content:center;margin-top:12px"><button class="btn primary" id="bjHit" style="width:auto;padding:10px 26px">Hit</button><button class="btn primary" id="bjStand" style="width:auto;padding:10px 26px">Stand</button>${B.player.length === 2 ? `<button class="btn" id="bjDbl" style="width:auto;padding:10px 26px">Double (${eur(B.bet)})</button>` : ''}</div>`
         : `<div style="max-width:560px;margin:12px auto 0">${chips}<button class="btn primary" id="bjDeal" style="margin-top:10px">🃏 DEAL — ${eur(CUI.bet)}</button></div>`}`;
-  }
   const S = casStats();
   h += `<div class="sub" style="margin-top:14px;text-align:center">You play with the company's money. Won ${eur(S.won)} · lost ${eur(S.lost)} · ${S.games} games · max bet ${eur(CAS_MAX)}</div>`;
   el.innerHTML = h;
   el.querySelectorAll('[data-chip]').forEach(b => b.onclick = () => { CUI.bet = +b.dataset.chip; sfx('chips'); renderCasino(); });
-  el.querySelectorAll('[data-bx]').forEach(b => b.onclick = () => { CUI.bet = clamp(Math.round(CUI.bet*+b.dataset.bx), 10, CAS_MAX); renderCasino(); });
-  el.querySelectorAll('[data-rn]').forEach(b => b.onclick = () => { CUI.sel = +b.dataset.rn; renderCasino(); });
-  el.querySelectorAll('[data-ro]').forEach(b => b.onclick = () => { CUI.sel = b.dataset.ro; renderCasino(); });
-  if ($('casSpin')) $('casSpin').onclick = () => { if (company.cash < CUI.bet) return toast('Not enough money', '#ff6b6b'); casDo('casRoul', {bet:CUI.bet, sel:CUI.sel}); };
+  el.querySelectorAll('[data-bx]').forEach(b => b.onclick = () => { CUI.bet = clamp(Math.round(CUI.bet*+b.dataset.bx/10)*10, 10, CAS_MAX); renderCasino(); });
   if ($('bjDeal')) $('bjDeal').onclick = () => { if (company.cash < CUI.bet) return toast('Not enough money', '#ff6b6b'); casDo('casBjDeal', {bet:CUI.bet}); };
   if ($('bjHit')) $('bjHit').onclick = () => casDo('casBjHit', {});
   if ($('bjStand')) $('bjStand').onclick = () => casDo('casBjStand', {});
   if ($('bjDbl')) $('bjDbl').onclick = () => casDo('casBjDbl', {});
-  drawWheel();
-}
-const resTxt = r => `<span class="rl ${r.n === 0 ? 'g' : ROUL_RED.has(r.n) ? 'r' : 'b'}" style="font-size:22px;padding:4px 12px">${r.n}</span> ${r.pay ? `<span style="color:#9dff7a">You win ${eur(r.pay)}!</span>` : '<span style="color:#ff8a8a">No luck</span>'}`;
-function drawWheel(){
-  const cv = $('casWheel'); if (!cv) return;
-  const g = cv.getContext('2d'), w = cv.width, cx = w/2, R = w/2 - 6, sp = CUI.spin, a = sp ? sp.a : 0;
-  g.clearRect(0, 0, w, w);
-  g.beginPath(); g.arc(cx, cx, R + 4, 0, 7); g.fillStyle = '#5a3a10'; g.fill();
-  ROUL.forEach((n, i) => { const a0 = a + i/37*Math.PI*2 - Math.PI/2, a1 = a0 + Math.PI*2/37; g.beginPath(); g.moveTo(cx, cx); g.arc(cx, cx, R, a0, a1); g.closePath(); g.fillStyle = n === 0 ? '#169a3a' : ROUL_RED.has(n) ? '#c8102e' : '#141414'; g.fill();
-    g.save(); g.translate(cx, cx); g.rotate((a0 + a1)/2); g.fillStyle = '#fff'; g.font = '800 11px system-ui'; g.textAlign = 'center'; g.fillText(n, R - 12, 4); g.restore(); });
-  g.beginPath(); g.arc(cx, cx, R*.62, 0, 7); g.fillStyle = '#d9a520'; g.fill(); g.beginPath(); g.arc(cx, cx, R*.25, 0, 7); g.fillStyle = '#7a5a10'; g.fill();
-  for (let k = 0; k < 4; k++){ g.save(); g.translate(cx, cx); g.rotate(a*1.3 + k*Math.PI/2); g.fillStyle = '#f2d36a'; g.fillRect(-4, -R*.6, 8, R*.6); g.restore(); }
-  // het balletje: draait tegen het wiel in en valt aan het eind bovenaan in het vakje
-  const k = sp ? Math.min(1, sp.t/sp.T) : 1, ba = -Math.PI/2 + (1 - k)*(1 - k)*Math.PI*14, br = R - 12 - (1 - k)*0 + (k < 1 ? 10*(1 - k) : 0);
-  g.beginPath(); g.arc(cx + Math.cos(ba)*br, cx + Math.sin(ba)*br, 6, 0, 7); g.fillStyle = '#fff'; g.fill(); g.strokeStyle = '#999'; g.stroke();
-  g.beginPath(); g.moveTo(cx - 9, 2); g.lineTo(cx + 9, 2); g.lineTo(cx, 18); g.closePath(); g.fillStyle = '#ffe27a'; g.fill();
 }
 function casinoFx(dt){
   // de deur: aankloppen, luikje, open zolang het scherm open is; rood lampje gloeit 's nachts
@@ -6756,18 +6870,13 @@ function casinoFx(dt){
   CAS3D.open += ((ui ? 1 : 0) - CAS3D.open)*Math.min(1, dt*(ui ? 2.5 : 4));
   if (CAS3D.door) CAS3D.door.rotation.y = -1.25*CAS3D.open;
   const nt = 1 - daylight(gameMin()), fl = .85 + .15*Math.sin(CAS3D.t*7.3)*Math.sin(CAS3D.t*2.1);
-  if (CAS3D.lampM) CAS3D.lampM.emissiveIntensity = .5 + 3*nt*fl;
-  if (CAS3D.glow) CAS3D.glow.material.opacity = .7*nt*fl;
+  if (CAS3D.lampM) CAS3D.lampM.emissiveIntensity = 1.4 + 2.4*nt*fl;
+  if (CAS3D.glow) CAS3D.glow.material.opacity = .15 + .6*nt*fl;
+  if (CAS3D.neon) CAS3D.neon.emissiveIntensity = (.9 + 1.4*nt)*(Math.sin(CAS3D.t*.9) > -.97 ? fl : .25);   // knippert af en toe
+  if (CAS3D.bouncer){ const b = CAS3D.bouncer; b.head.rotation.y = Math.sin(CAS3D.t*.35)*.5; b.torso.rotation.z = Math.sin(CAS3D.t*1.2)*.012; }
   casinoAmbience(dt);
-  // roulette-animatie
-  const sp = CUI.spin;
-  if (sp && sp.t < sp.T){
-    const p0 = sp.t; sp.t = Math.min(sp.T, sp.t + dt); const k = sp.t/sp.T, e = 1 - Math.pow(1 - k, 3); sp.a = sp.a0 + (sp.a1 - sp.a0)*e;
-    if (Math.floor(p0*12*(1 - k)) !== Math.floor(sp.t*12*(1 - k)) && $('casino').style.display === 'flex') sfx('tick');
-    if (sp.t >= sp.T && !sp.shown){ sp.shown = true; CUI.last.unshift(sp.r.n); CUI.last = CUI.last.slice(0, 12); if ($('casino').style.display === 'flex') renderCasino(); }
-    else drawWheel();
-  }
-  if ($('casino').style.display === 'flex') $('casCash').textContent = eur(company.cash);
+  crStep(dt);   // de zaal binnen (src/16h): roulette, camera, fiches
+  if ($('casino').style.display === 'flex') $('casCash').textContent = $('c3cash').textContent = eur(company.cash);
 }
 // =====================================================================
 //  EIGEN AUTO: een gezinsauto met 5 zitplaatsen (kopen in de computer, tab Fleet).
@@ -6796,7 +6905,7 @@ const _oce = new THREE.Euler(), _ocq = new THREE.Quaternion();
 // ---------- maken en weghalen ----------
 function ocarMake(o){
   ocarRemove();
-  const T = CAR_T.mpv, col = o.col ?? OC_COLS[0], md = carModel('mpv', col, {open:true});
+  const T = CAR_T.mpv, col = o.col ?? OC_COLS[0], md = carModel('mpv', col, {open:true, spin:true});
   scene.add(md.g);
   const x = o.x ?? OCAR.home.x, z = o.z ?? OCAR.home.z, yaw = o.yaw ?? OCAR.home.yaw;
   const body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(x, 0, z));
@@ -6982,6 +7091,399 @@ function ocarHud(el){
   el.style.display = 'block';
   el.innerHTML = `🚙 ${drv ? 'Family car' : `Passenger${D ? ` · ${esc(D.name)} drives` : ' · no driver yet'}`} · ${kmh} km/h · 🧭 <span style="color:#ffd84d">${esc(tg.name)}</span> ${d < 1000 ? Math.round(d) + ' m' : (d/1000).toFixed(1) + ' km'}` +
     `<div style="font:600 12px system-ui;color:#9fb6d0;margin-top:2px">${pas.length ? `With you: ${pas.join(', ')} · ` : ''}${keyName(SET.keys.uitstappen[0])} = get out · ${keyName(SET.keys.camWissel[0])} = camera${drv && tg.br && d < 30 ? ' · park and knock on the steel side door' : ''}${!casFound() && inTownArea(m.x, m.z) ? ' · 🤫 rumour: a red lamp above a side door, somewhere in town…' : ''}</div>`;
+}
+// =====================================================================
+//  DE ACHTERKAMER VAN BINNEN: een eigen 3D-zaal met eigen scène, licht en camera. Zolang het casinoscherm
+//  open is tekent de loop deze zaal in plaats van de wereld (renderWorld).
+//  Roulette is fysiek: een vilt met echte vakken en een wiel met frets, een draaiende rotor en een balletje
+//  dat over de baan rolt, van de schuine kant valt en in het uitgekomen vakje stuitert.
+//  Inzetten: camera recht boven het vilt; klik = fiche erop, rechtsklik = fiches eraf.
+//  Draaien: camera naar het wiel; na de uitslag terug naar boven met de winst naast je fiches.
+// =====================================================================
+const CR = {scene:new THREE.Scene(), cam:new THREE.PerspectiveCamera(38, innerWidth/innerHeight, .02, 60),
+  look:new THREE.Vector3(), up:new THREE.Vector3(0, 0, -1), snap:true, rot:0, rotS:0, rotT:1000, ballS:{i:0, off:0, b0:0},
+  stacks:[], sig:'', hl:new Map(), mx:-1, my:-1, hov:null, ball:null, rotor:null, dolly:null, lamp:null, people:[], tickQ:-1, tickT:0, rollT:0, msgT:0, compiled:false};
+const CR_TOP = .92, CR_WC = new THREE.Vector3(-1.17, CR_TOP, 0);   // tafelblad, middelpunt van het wiel
+const CR_L = {x:-.46, z:-.47, cw:.14, rh:.17, dh:.13};             // het speelveld: hoek linksboven, celbreedte, rijhoogte, hoogte dozijnen/buitenkansen
+const CAS_TABLE = 25000;                                          // tafellimiet (alles samen)
+// tijden van een draai (s): balletje op de baan, valt naar binnen (t1), in de vakjes (t2), uitslag (rev), terug naar het vilt (back)
+const CRS = {t1:3.6, t2:4.7, rev:6.0, back:8.6, wb:14, tb:2.0, lam:3, rTrack:.428, A:2.4, tr:4};
+// alle vakken op het vilt (sleutel = inzet zoals de host hem kent)
+const CR_CELLS = (() => {
+  const L = CR_L, out = [], add = (key, x0, z0, w, d, nums, label, pay) => out.push({key, x0, z0, x1:x0 + w, z1:z0 + d, cx:x0 + w/2, cz:z0 + d/2, nums, label, pay});
+  add('0', L.x, L.z, L.cw, 3*L.rh, [0], 'Zero', 35);
+  for (let n = 1; n <= 36; n++){ const c = Math.floor((n - 1)/3), r = (n - 1) % 3; add(String(n), L.x + L.cw*(1 + c), L.z + (2 - r)*L.rh, L.cw, L.rh, [n], 'Number ' + n, 35); }
+  for (let r = 0; r < 3; r++){ const nums = []; for (let n = r + 1; n <= 36; n += 3) nums.push(n); add('c' + (r + 1), L.x + 13*L.cw, L.z + (2 - r)*L.rh, L.cw, L.rh, nums, 'Column ' + (r + 1) + ' (' + (r + 1) + ', ' + (r + 4) + ' … ' + (r + 34) + ')', 2); }
+  for (let k = 0; k < 3; k++){ const nums = []; for (let n = k*12 + 1; n <= k*12 + 12; n++) nums.push(n); add('d' + (k + 1), L.x + L.cw*(1 + 4*k), L.z + 3*L.rh, 4*L.cw, L.dh, nums, ['1st', '2nd', '3rd'][k] + ' dozen (' + (k*12 + 1) + '–' + (k*12 + 12) + ')', 2); }
+  const all = []; for (let n = 1; n <= 36; n++) all.push(n);
+  [['low', '1 to 18', n => n <= 18], ['even', 'Even', n => n % 2 === 0], ['red', 'Red', n => ROUL_RED.has(n)], ['black', 'Black', n => !ROUL_RED.has(n)], ['odd', 'Odd', n => n % 2 === 1], ['high', '19 to 36', n => n >= 19]]
+    .forEach(([k, l, f], i) => add(k, L.x + L.cw*(1 + 2*i), L.z + 3*L.rh + L.dh, 2*L.cw, L.dh, all.filter(f), l, 1));
+  return out;
+})();
+const CR_CELL = new Map(CR_CELLS.map(c => [c.key, c]));
+const crKey = s => String(s), crSel = k => /^\d+$/.test(k) ? +k : k;
+const casTotal = () => Object.values(CUI.bets).reduce((a, b) => a + b, 0);
+// ---------- texturen ----------
+function crFeltTex(){
+  const S = 2048/3.4, X = x => (x + 1.7)*S, Z = z => (z + .75)*S;
+  return ctex(2048, Math.round(1.5*S), (g, w, h) => {
+    const gr = g.createRadialGradient(w*.6, h*.42, 60, w*.6, h*.42, w*.72); gr.addColorStop(0, '#1e8049'); gr.addColorStop(1, '#0b3f23'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 14000; i++){ g.fillStyle = i & 1 ? 'rgba(255,255,255,.03)' : 'rgba(0,0,0,.06)'; g.fillRect(Math.random()*w, Math.random()*h, 2, 2); }
+    const line = '#eee0bd'; g.strokeStyle = line; g.lineWidth = 4; g.lineJoin = 'round';
+    for (const c of CR_CELLS){
+      const x0 = X(c.x0), z0 = Z(c.z0), x1 = X(c.x1), z1 = Z(c.z1), cx = (x0 + x1)/2, cz = (z0 + z1)/2, n = /^\d+$/.test(c.key) ? +c.key : null;
+      if (n === 0){
+        g.beginPath(); g.moveTo(x1, z0); g.lineTo(x0 + 30, z0); g.lineTo(x0 + 2, cz); g.lineTo(x0 + 30, z1); g.lineTo(x1, z1); g.closePath(); g.fillStyle = '#12a447'; g.fill(); g.stroke();
+        textOn(g, '0', cx + 6, cz + 2, 70, '#fff'); continue;
+      }
+      g.strokeRect(x0, z0, x1 - x0, z1 - z0);
+      if (n !== null){
+        g.fillStyle = ROUL_RED.has(n) ? '#c8102e' : '#161616'; g.beginPath(); g.roundRect(x0 + 9, z0 + 9, x1 - x0 - 18, z1 - z0 - 18, 12); g.fill();
+        g.strokeStyle = 'rgba(238,224,189,.55)'; g.lineWidth = 2; g.stroke(); g.strokeStyle = line; g.lineWidth = 4;
+        textOn(g, String(n), cx, cz + 2, 50, '#fff');
+      } else if (c.key[0] === 'c'){ g.save(); g.translate(cx, cz); g.rotate(-Math.PI/2); textOn(g, '2 to 1', 0, 2, 32, line); g.restore(); }
+      else if (c.key[0] === 'd') textOn(g, ['1st 12', '2nd 12', '3rd 12'][+c.key[1] - 1], cx, cz + 2, 46, line);
+      else if (c.key === 'red' || c.key === 'black'){
+        g.beginPath(); g.moveTo(cx - 62, cz); g.lineTo(cx, cz - 30); g.lineTo(cx + 62, cz); g.lineTo(cx, cz + 30); g.closePath(); g.fillStyle = c.key === 'red' ? '#c8102e' : '#111'; g.fill(); g.lineWidth = 3; g.stroke(); g.lineWidth = 4;
+      } else textOn(g, {low:'1 to 18', even:'EVEN', odd:'ODD', high:'19 to 36'}[c.key], cx, cz + 2, 40, line);
+    }
+    // goudlijn rond het veld en de naam van het huis (aan de kant van de speler)
+    g.strokeStyle = '#d6aa50'; g.lineWidth = 3; g.strokeRect(X(CR_L.x) - 14, Z(CR_L.z) - 14, X(CR_L.x + 14*CR_L.cw) - X(CR_L.x) + 28, Z(CR_L.z + 3*CR_L.rh + 2*CR_L.dh) - Z(CR_L.z) + 28);
+    textOn(g, '♠  THE BACK ROOM  ♥', X(-1.17), Z(.66), 40, 'rgba(214,170,80,.7)', 900);
+  });
+}
+// draaischijf: 37 vakjes rond (kind 'num' = de nummerring met cijfers, 'pocket' = de bodem van de vakjes)
+function crRotorTex(R, r0, kind){
+  return ctex(1024, 1024, (g, w) => {
+    const c = w/2, k = c/R; g.fillStyle = '#1a1208'; g.fillRect(0, 0, w, w);
+    ROUL.forEach((n, i) => {
+      const phi = i/37*Math.PI*2, h = Math.PI/37, red = ROUL_RED.has(n), col = kind === 'num' ? (n === 0 ? '#13a043' : red ? '#c4122c' : '#141414') : (n === 0 ? '#0c5f27' : red ? '#7d0c1c' : '#0b0b0b');
+      g.beginPath(); g.moveTo(c, c); g.arc(c, c, c, -phi - h, -phi + h); g.closePath(); g.fillStyle = col; g.fill();
+      if (kind === 'num'){ g.save(); g.translate(c, c); g.rotate(Math.PI/2 - phi); textOn(g, String(n), 0, -(r0 + R)/2*k, 40, '#fff'); g.restore(); }
+      g.strokeStyle = kind === 'num' ? '#d8b25a' : '#888'; g.lineWidth = 3; g.beginPath(); g.moveTo(c, c); g.lineTo(c + Math.cos(-phi - h)*c, c + Math.sin(-phi - h)*c); g.stroke();
+    });
+    if (kind === 'num'){ g.strokeStyle = '#d8b25a'; g.lineWidth = 6; g.beginPath(); g.arc(c, c, r0*k + 3, 0, 7); g.stroke(); }
+  });
+}
+// fiches: bovenkant met strepen, rand met blokjes
+const CR_CHIPC = {10:['#c8102e', '#fff'], 50:['#2f6fb8', '#fff'], 100:['#1b1b1b', '#e8c45a'], 500:['#7a3bb8', '#fff'], 1000:['#d9a520', '#2a1a00']};
+const CR_CHIPM = {}, CR_CHIPG = new THREE.CylinderGeometry(.035, .035, .0078, 28);
+for (const v of CAS_CHIPS){
+  const [bg, fg] = CR_CHIPC[v];
+  const top = ctex(128, 128, (g, w) => { g.fillStyle = bg; g.fillRect(0, 0, w, w); g.fillStyle = '#f4f1e8';
+    for (let k = 0; k < 8; k++){ g.save(); g.translate(64, 64); g.rotate(k*Math.PI/4); g.fillRect(-7, -64, 14, 17); g.restore(); }
+    g.strokeStyle = '#f4f1e8'; g.lineWidth = 3; g.beginPath(); g.arc(64, 64, 41, 0, 7); g.stroke(); textOn(g, v >= 1000 ? '1K' : String(v), 64, 66, v >= 100 ? 32 : 38, fg); });
+  const side = ctex(256, 16, (g, w, h) => { g.fillStyle = bg; g.fillRect(0, 0, w, h); g.fillStyle = '#f4f1e8'; for (let k = 0; k < 8; k++) g.fillRect(k*32 + 8, 0, 13, h); });
+  const mt = new THREE.MeshStandardMaterial({map:top, roughness:.42, envMapIntensity:.6});
+  CR_CHIPM[v] = [new THREE.MeshStandardMaterial({map:side, roughness:.45, envMapIntensity:.6}), mt, mt];
+}
+function crStack(amount){
+  const G = new THREE.Group(); let a = amount, k = 0;
+  for (const v of [...CAS_CHIPS].sort((p, q) => q - p)) while (a >= v && k < 18){
+    const m = new THREE.Mesh(CR_CHIPG, CR_CHIPM[v]); m.position.set(Math.sin(k*2.3)*.0025, .0039 + k*.0079, Math.cos(k*1.7)*.0025);
+    m.rotation.y = Math.PI/2 + Math.sin(k*3.1)*.25; m.castShadow = true; G.add(m); a -= v; k++;
+  }
+  return G;
+}
+// ---------- de zaal ----------
+{
+  const S = CR.scene, P = new THREE.Group(); S.add(P);
+  S.background = new THREE.Color(0x0b0705);
+  S.environment = envTex(2);
+  // licht: warm en schemerig, fel boven de tafels
+  S.add(new THREE.HemisphereLight(0xffdcb4, 0x2a160c, .5));
+  const spot = new THREE.SpotLight(0xfff0d2, 7, 8, 1.05, .55, 1.2); CR.spot = spot; spot.position.set(.15, 3.0, .1); spot.target.position.set(.15, CR_TOP, 0);
+  spot.castShadow = true; spot.shadow.mapSize.set(1024, 1024); spot.shadow.bias = -.0005; spot.shadow.camera.near = .5; spot.shadow.camera.far = 6; S.add(spot, spot.target);
+  const spotB = new THREE.SpotLight(0xffe4bc, 5, 7, .8, .6, 1.2); spotB.position.set(3.3, 3.0, -1.8); spotB.target.position.set(3.3, CR_TOP, -1.8); S.add(spotB, spotB.target);
+  const barL = new THREE.PointLight(0xff9a48, 3, 7, 1.4); barL.position.set(-3.1, 2.3, -3.2); S.add(barL);
+  // vloer, muren, plafond
+  const carpet = ctex(256, 256, (g, w) => { g.fillStyle = '#4b0e15'; g.fillRect(0, 0, w, w); g.strokeStyle = 'rgba(214,170,80,.35)'; g.lineWidth = 3;
+    g.beginPath(); g.moveTo(0, w/2); g.lineTo(w/2, 0); g.lineTo(w, w/2); g.lineTo(w/2, w); g.closePath(); g.stroke();
+    g.fillStyle = 'rgba(214,170,80,.4)'; for (const [x, y] of [[w/2, w/2], [0, 0], [w, 0], [0, w], [w, w]]){ g.beginPath(); g.arc(x, y, 10, 0, 7); g.fill(); }
+    for (let i = 0; i < 2500; i++){ g.fillStyle = i & 1 ? 'rgba(0,0,0,.12)' : 'rgba(255,200,200,.04)'; g.fillRect(Math.random()*w, Math.random()*w, 2, 2); } }, [11, 8]);
+  const fl = new THREE.Mesh(new THREE.PlaneGeometry(11, 8), new THREE.MeshStandardMaterial({map:carpet, roughness:1})); fl.rotation.x = -Math.PI/2; fl.receiveShadow = true; P.add(fl);
+  const paper = ctex(256, 256, (g, w) => { g.fillStyle = '#16302a'; g.fillRect(0, 0, w, w); g.fillStyle = 'rgba(255,255,255,.035)'; g.fillRect(0, 0, w/2, w);
+    g.fillStyle = 'rgba(214,170,80,.22)'; for (const [x, y] of [[w/4, w/4], [w*.75, w*.75]]){ g.save(); g.translate(x, y); g.beginPath(); g.moveTo(0, -38); g.quadraticCurveTo(26, -8, 0, 38); g.quadraticCurveTo(-26, -8, 0, -38); g.fill(); g.restore(); } }, [8, 2]);
+  const wallM = new THREE.MeshStandardMaterial({map:paper, roughness:.9}), wood = M(0x3b1f10, {roughness:.5}), woodL = M(0x6b3a1c, {roughness:.4}), brass = M(0xc9a040, {metalness:.85, roughness:.3});
+  for (const [w, x, z, ry] of [[11, 0, -4, 0], [11, 0, 4, Math.PI], [8, -5.5, 0, Math.PI/2], [8, 5.5, 0, -Math.PI/2]]){
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, 3.6), wallM); m.position.set(x, 1.8, z); m.rotation.y = ry; m.receiveShadow = true; P.add(m);
+    const o = new THREE.Group(); o.position.set(x, 0, z); o.rotation.y = ry; P.add(o);
+    mbox(w, 1.05, .05, wood, 0, .525, .025, o, false); mbox(w, .05, .08, woodL, 0, 1.07, .04, o, false); mbox(w, .14, .04, wood, 0, 3.53, .02, o, false);
+  }
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(11, 8), M(0x22140c, {roughness:1})); ceil.rotation.x = Math.PI/2; ceil.position.y = 3.6; P.add(ceil);
+  for (const x of [-3.5, 0, 3.5]) mbox(.25, .2, 8, wood, x, 3.5, 0, P, false);
+  // de roulettetafel: vilt, leren rand, houten kast
+  const felt = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 1.5), new THREE.MeshStandardMaterial({map:crFeltTex(), roughness:.95, envMapIntensity:.25}));
+  felt.rotation.x = -Math.PI/2; felt.position.y = CR_TOP; felt.receiveShadow = true; P.add(felt);
+  const leather = M(0x3a120c, {roughness:.55, envMapIntensity:.5});
+  mbox(3.72, .1, 1.82, woodL, 0, CR_TOP - .055, 0, P);
+  for (const s of [-1, 1]){ rbox(3.84, .08, .17, .035, leather, 0, CR_TOP + .02, s*.835, P); rbox(.17, .08, 1.84, .035, leather, s*1.785, CR_TOP + .02, 0, P); }
+  rbox(3.5, .62, 1.55, .04, wood, 0, CR_TOP - .42, 0, P); mbox(3.2, .1, 1.3, M(0x1a0d06), 0, .05, 0, P);
+  // fichebak van de croupier
+  rbox(.62, .05, .2, .015, wood, -.35, CR_TOP + .025, -.66, P);
+  for (let k = 0; k < 5; k++){ const st = crStack([10, 50, 100, 500, 1000][k]*6); st.position.set(-.6 + k*.11, CR_TOP + .03, -.66); P.add(st); }
+  // de lamp boven de tafel (onzichtbaar als de camera erboven hangt)
+  const lamp = new THREE.Group(); lamp.position.set(.15, 3.12, .05); P.add(lamp); CR.lamp = lamp;
+  rbox(2.6, .16, .55, .05, M(0x123a22, {roughness:.4, metalness:.3}), 0, 0, 0, lamp, false);
+  mbox(2.45, .02, .45, new THREE.MeshBasicMaterial({color:0xfff2cc}), 0, -.08, 0, lamp, false);
+  for (const x of [-1, 1]) mbox(.02, .5, .02, brass, x, .33, 0, lamp, false);
+  // het wiel
+  const W = new THREE.Group(); W.position.copy(CR_WC); P.add(W);
+  const lathe = (pts, m, seg = 72) => { const me = new THREE.Mesh(new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg), m); me.receiveShadow = true; return me; };
+  const ds = {side:THREE.DoubleSide};
+  const wWood = M(0x5a2a12, Object.assign({roughness:.28, envMapIntensity:1}, ds)), maple = M(0xc8955a, Object.assign({roughness:.22, envMapIntensity:1.1}, ds));
+  const gold = M(0xd9aa3c, Object.assign({metalness:.9, roughness:.22, envMapIntensity:1.3}, ds)), chrome = M(0xdfe3ea, {metalness:.95, roughness:.15, envMapIntensity:1.4});
+  W.add(lathe([[.53, -.1], [.53, .06], [.515, .088], [.49, .096], [.462, .09], [.455, .082]], wWood));
+  W.add(lathe([[.455, .082], [.446, .075], [.44, .064], [.36, .04], [.345, .036], [.34, .02], [.335, -.02]], maple));
+  for (let k = 0; k < 8; k++){ const a = (k + .5)/8*Math.PI*2, d = new THREE.Mesh(new THREE.OctahedronGeometry(.012), chrome); d.scale.set(1, .55, 2.4); d.position.set(Math.cos(a)*.395, .058, -Math.sin(a)*.395); d.rotation.y = a; W.add(d); }
+  const R = new THREE.Group(); W.add(R); CR.rotor = R;
+  const ring = (r0, r1, y, tex) => { const me = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 111, 1), new THREE.MeshStandardMaterial({map:tex, roughness:.32, envMapIntensity:.8})); me.rotation.x = -Math.PI/2; me.position.y = y; me.receiveShadow = true; R.add(me); return me; };
+  ring(.29, .345, .034, crRotorTex(.345, .29, 'num'));
+  ring(.225, .29, .016, crRotorTex(.29, .225, 'pocket'));
+  for (const [r, y, h, m] of [[.29, .025, .018, chrome], [.225, .024, .016, gold]]){ const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 111, 1, true), m); c.position.y = y; R.add(c); }
+  for (let i = 0; i < 37; i++){ const a = (i + .5)/37*Math.PI*2, f = new THREE.Mesh(BOX, chrome); f.scale.set(.066, .018, .0035); f.position.set(Math.cos(a)*.2575, .025, -Math.sin(a)*.2575); f.rotation.y = a; R.add(f); }
+  R.add(lathe([[.226, .032], [.2, .04], [.14, .051], [.08, .062], [.04, .07], [.001, .072]], wWood, 48));
+  for (let k = 0; k < 4; k++){ const a = k*Math.PI/2, sp = new THREE.Mesh(BOX, gold); sp.scale.set(.15, .008, .012); sp.position.set(Math.cos(a)*.125, .056, -Math.sin(a)*.125); sp.rotation.y = a; sp.rotation.z = -.2; R.add(sp); }
+  const tur = mcyl(.017, .07, 16, gold, R, .024); tur.position.y = .105;
+  for (let k = 0; k < 2; k++){ const arm = mcyl(.006, .2, 10, gold, R); arm.rotation.z = Math.PI/2; arm.rotation.y = k*Math.PI/2; arm.position.y = .13; }
+  for (let k = 0; k < 4; k++){ const a = k*Math.PI/2, b = new THREE.Mesh(new THREE.SphereGeometry(.013, 12, 8), gold); b.position.set(Math.cos(a)*.1, .13, -Math.sin(a)*.1); R.add(b); }
+  const top = new THREE.Mesh(new THREE.SphereGeometry(.016, 12, 8), gold); top.position.y = .145; R.add(top);
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(.012, 16, 12), new THREE.MeshStandardMaterial({color:0xf8f8f4, roughness:.12, envMapIntensity:1.4})); ball.castShadow = true; W.add(ball); CR.ball = ball;
+  // dolly (markeert het winnende nummer)
+  const dol = new THREE.Group(); dol.visible = false; P.add(dol); CR.dolly = dol;
+  const dm = mcyl(.024, .05, 20, new THREE.MeshStandardMaterial({color:0xf4f4f8, roughness:.1, metalness:.1, transparent:true, opacity:.8}), dol, .028); dm.position.y = .025;
+  const dt2 = mcyl(.026, .008, 20, brass, dol); dt2.position.y = .054;
+  // oplichtende vakken (muis erboven / winst)
+  const hlM = (c, o) => new THREE.MeshBasicMaterial({color:c, transparent:true, opacity:o, blending:THREE.AdditiveBlending, depthWrite:false});
+  CR.hA = hlM(0xfff0a0, .34); CR.hB = hlM(0xfff0a0, .16); CR.hW = hlM(0xffd34d, .4);
+  for (const c of CR_CELLS){ const m = new THREE.Mesh(new THREE.PlaneGeometry(c.x1 - c.x0 - .008, c.z1 - c.z0 - .008), CR.hA); m.rotation.x = -Math.PI/2; m.position.set(c.cx, CR_TOP + .0012, c.cz); m.visible = false; P.add(m); CR.hl.set(c.key, m); }
+  // blackjacktafel (halve maan) met een stapel kaarten en fiches
+  const bj = new THREE.Group(); bj.position.set(3.3, 0, -1.8); P.add(bj);
+  // (de bovenkant van een cilinder heeft canvas-x langs +z: een kwartslag draaien zodat de tekst voor de speler rechtop staat)
+  const bjFelt = ctex(512, 512, (g, w) => { g.fillStyle = '#145c34'; g.fillRect(0, 0, w, w); g.translate(w/2, w/2); g.rotate(-Math.PI/2);
+    g.strokeStyle = '#e8d8a8'; g.lineWidth = 4; g.beginPath(); g.arc(0, 0, w*.36, 0, Math.PI); g.stroke();
+    textOn(g, 'BLACKJACK PAYS 3 TO 2', 0, w*.12, 26, '#e8d8a8'); textOn(g, 'Dealer stands on 17', 0, w*.19, 18, 'rgba(232,216,168,.8)', 700);
+    g.lineWidth = 3; for (let k = 0; k < 5; k++){ const a = Math.PI*(.15 + k*.175); g.save(); g.translate(Math.cos(a)*w*.42, Math.sin(a)*w*.42); g.rotate(a - Math.PI/2); g.strokeRect(-20, -27, 40, 54); g.restore(); } });
+  const bjTop = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, .04, 40, 1, false, -Math.PI/2, Math.PI), [M(0x3a120c), new THREE.MeshStandardMaterial({map:bjFelt, roughness:.95}), M(0x3a120c)]);
+  bjTop.position.y = CR_TOP; bjTop.receiveShadow = true; bj.add(bjTop);
+  const bjRail = new THREE.Mesh(new THREE.TorusGeometry(1.1, .05, 8, 32, Math.PI), leather); bjRail.rotation.x = -Math.PI/2; bjRail.rotation.z = Math.PI; bjRail.position.y = CR_TOP + .02; bj.add(bjRail);
+  mbox(2.2, .06, .1, wood, 0, CR_TOP, -.05, bj); rbox(1.6, .7, .7, .05, wood, 0, CR_TOP - .45, .25, bj);
+  const shoe = rbox(.16, .1, .24, .02, M(0x6b1a1a), .55, CR_TOP + .07, .15, bj); shoe.rotation.y = .4;
+  for (let k = 0; k < 4; k++){ const st = crStack([100, 500, 50, 10][k]*8); st.position.set(-.5 + k*.09, CR_TOP + .02, .12); bj.add(st); }
+  // de bar met flessen en een lichtrand, krukken
+  const bar = new THREE.Group(); bar.position.set(-3.2, 0, -3.35); P.add(bar);
+  rbox(4.0, 1.05, .62, .04, wood, 0, .525, 0, bar); rbox(4.1, .06, .72, .02, M(0x2b2b2e, {roughness:.2, metalness:.2}), 0, 1.08, 0, bar);
+  mbox(4.0, .03, .03, new THREE.MeshBasicMaterial({color:0xffa040}), 0, .1, .32, bar, false);
+  mbox(4.2, 1.5, .1, M(0x2a170b), 0, 2.1, -.55, bar, false);
+  mbox(4.0, 1.3, .03, new THREE.MeshBasicMaterial({color:0x8a4a18}), 0, 2.1, -.49, bar, false);
+  const bcol = [0x2e6b2e, 0x7a1f12, 0xc89a3a, 0x1f3c7a, 0xd9d0b0, 0x5a2a6b];
+  for (let s = 0; s < 2; s++){ mbox(4.0, .03, .22, woodL, 0, 1.7 + s*.5, -.42, bar, false);
+    for (let k = 0; k < 16; k++){ const b = mcyl(.035, .26, 8, M(bcol[(k + s*3) % 6], {roughness:.15, transparent:true, opacity:.85, emissive:bcol[(k + s*3) % 6], emissiveIntensity:.25}), bar); b.position.set(-1.85 + k*.245, 1.85 + s*.5, -.42); } }
+  for (let k = 0; k < 4; k++){ const st = mcyl(.2, .06, 16, M(0x5a0f14, {roughness:.6}), P); st.position.set(-4.4 + k*.95, .78, -2.7); const leg = mcyl(.03, .75, 8, brass, P); leg.position.set(-4.4 + k*.95, .38, -2.7); }
+  // een neonbord boven de bar en een bordje "geen politie"
+  const neon = new THREE.Mesh(new THREE.PlaneGeometry(2.6, .6), new THREE.MeshBasicMaterial({transparent:true, map:ctex(1024, 240, (g, w, h) => { g.clearRect(0, 0, w, h); g.shadowColor = '#ff3a2a'; g.shadowBlur = 30; textOn(g, '♠ THE BACK ROOM ♥', w/2, h/2, 92, '#ffd0b0', 900); textOn(g, '♠ THE BACK ROOM ♥', w/2, h/2, 92, '#ff6a50', 900); })}));
+  neon.position.set(-3.2, 3.15, -3.93); P.add(neon);
+  const nocop = new THREE.Mesh(new THREE.PlaneGeometry(.7, .45), new THREE.MeshStandardMaterial({map:signTex('NO COPS · NO PHOTOS', '#e8e0c8', '#3a0c0c', 512, 330, 44), roughness:.8}));
+  nocop.position.set(5.47, 1.8, 2.2); nocop.rotation.y = -Math.PI/2; P.add(nocop);
+  // schilderijen
+  for (const [x, z, ry, c1, c2] of [[-5.47, -1.2, Math.PI/2, '#a83a2a', '#e0b050'], [-5.47, 1.6, Math.PI/2, '#2a4a8a', '#d8c8a0'], [1.6, -3.97, 0, '#5a2a6b', '#e0a040']]){
+    const fr = new THREE.Group(); fr.position.set(x, 1.95, z); fr.rotation.y = ry; P.add(fr); mbox(1.0, .75, .05, brass, 0, 0, 0, fr, false);
+    const pic = new THREE.Mesh(new THREE.PlaneGeometry(.88, .63), new THREE.MeshStandardMaterial({roughness:.8, map:ctex(256, 192, (g, w, h) => { const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, c1); gr.addColorStop(1, '#140a06'); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.fillStyle = c2; g.beginPath(); g.arc(w*.62, h*.42, h*.22, 0, 7); g.fill(); g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(0, h*.7, w, h*.3); })}));
+    pic.position.z = .03; fr.add(pic);
+  }
+  // uitgang (de stalen deur waar je binnenkwam)
+  mbox(1.1, 2.2, .06, M(0x3b4740, {metalness:.55, roughness:.5}), 4.4, 1.1, 3.97, P, false);
+  const ex = new THREE.Mesh(new THREE.PlaneGeometry(.5, .18), new THREE.MeshBasicMaterial({map:signTex('EXIT', '#0c7a2e', '#fff', 256, 92, 70)})); ex.position.set(4.4, 2.45, 3.96); ex.rotation.y = Math.PI; P.add(ex);
+  // fauteuils en bijzettafeltjes
+  for (const [x, z, ry] of [[-4.4, 1.2, Math.PI/2], [-4.4, 2.6, Math.PI/2]]){
+    const ch = new THREE.Group(); ch.position.set(x, 0, z); ch.rotation.y = ry; P.add(ch); const cm = M(0x5a0f14, {roughness:.7});
+    rbox(.8, .42, .8, .08, cm, 0, .21, 0, ch); rbox(.8, .6, .18, .08, cm, 0, .62, -.33, ch); for (const s of [-1, 1]) rbox(.16, .32, .8, .06, cm, s*.36, .55, 0, ch);
+  }
+  { const t = mcyl(.3, .04, 20, wood, P); t.position.set(-4.5, .55, 1.9); const l = mcyl(.04, .55, 8, brass, P); l.position.set(-4.5, .27, 1.9); }
+  // mensen: croupier bij het wiel, een dealer, een uitsmijter bij de deur en een vaste klant aan de bar
+  const person = (kind, o, x, z, ry, sit) => { const p = KIT.person(kind, o); p.g.position.set(x, 0, z); p.g.rotation.y = ry; P.add(p.g); if (sit) animPerson(p, 0, 0, false, true); CR.people.push(p); return p; };
+  const cro = person('croupier', {}, -.6, -1.22, -Math.PI/2); for (const a of cro.arms){ a.sh.rotation.z = .55; a.el.rotation.z = .9; } CR.cro = cro;
+  const dea = person('croupier', {skin:0x8d5a3b}, 3.3, -2.62, -Math.PI/2); for (const a of dea.arms){ a.sh.rotation.z = .5; a.el.rotation.z = .95; }
+  const bou = person('bouncer', {skin:0x6b4630}, 4.6, 3.1, Math.PI*.85); bou.g.scale.setScalar(1.08); for (const a of bou.arms){ a.sh.rotation.z = .35; a.el.rotation.z = 1.6; }
+  const reg = person('trucker', {}, -2.5, -2.66, Math.PI/2, true); reg.g.position.y = .26;
+}
+// ---------- rotor en balletje ----------
+const crOmega = t => .12 + CRS.A*Math.exp(-t/CRS.tr);
+const crRho = t => CR.rotS + .12*t + CRS.A*CRS.tr*(1 - Math.exp(-t/CRS.tr));
+const crSurf = r => r >= .36 ? .04 + (r - .36)*.3 : r >= .345 ? .036 + (r - .345)*.267 : .034;
+function crSpinStart(r){
+  CR.rotS = CR.rot; CR.rotT = 0;
+  const i = Math.max(0, ROUL.indexOf(r.n)), t2 = CRS.t2, Ob = CRS.wb*CRS.tb*(1 - Math.exp(-t2/CRS.tb));
+  const vrel = -CRS.wb*Math.exp(-t2/CRS.tb) - crOmega(t2), off = -vrel/CRS.lam;
+  CR.ballS = {i, off, b0:crRho(t2) + i/37*Math.PI*2 + off + Ob};
+  CR.tickQ = -1;
+}
+// stand van het balletje (wiel-lokaal): straal, hoogte, hoek
+function crBallPose(t){
+  const B = CR.ballS, C = CRS;
+  if (t < C.t2){
+    const b = B.b0 - C.wb*C.tb*(1 - Math.exp(-t/C.tb));
+    if (t < C.t1) return [C.rTrack, .077, b];
+    const s = (t - C.t1)/(C.t2 - C.t1), r = C.rTrack - (C.rTrack - .3)*s*s;
+    return [r, crSurf(r) + .012 + .02*Math.max(0, Math.sin(Math.PI*clamp((s - .45)/.25, 0, 1))), b];
+  }
+  const u = t - C.t2;
+  return [.2575 + (.3 - .2575)*Math.exp(-7*u), .028 + (.046 - .028)*Math.exp(-9*u) + .014*Math.abs(Math.sin(Math.PI*u*3.4))*Math.exp(-3.2*u), crRho(t) + B.i/37*Math.PI*2 + B.off*Math.exp(-C.lam*u)];
+}
+// ---------- fiches op het vilt ----------
+function crShown(){
+  const out = [], S = CUI.spin;
+  if (S && !S.done){ for (const [s, a] of S.r.bets) out.push([crKey(s), a, 0]); }
+  else if (CUI.res){ const n = CUI.res.n; for (const [s, a] of CUI.res.bets){ const m = roulPay(s, n); if (m){ out.push([crKey(s), a, 0]); out.push([crKey(s), a*(m - 1), 1]); } } }
+  else for (const k in CUI.bets) out.push([k, CUI.bets[k], 0]);
+  return out;
+}
+function crSyncChips(){
+  const L = crShown(), sig = JSON.stringify(L); if (sig === CR.sig) return; CR.sig = sig;
+  for (const g of CR.stacks) g.parent.remove(g); CR.stacks.length = 0;
+  for (const [k, a, pay] of L){ const c = CR_CELL.get(k); if (!c || a <= 0) continue; const g = crStack(a);
+    g.position.set(c.cx + (pay ? .05 : 0), CR_TOP, c.cz + (pay ? -.035 : 0)); CR.scene.add(g); CR.stacks.push(g); }
+  const R = CUI.res, S = CUI.spin; CR.dolly.visible = !!(R && (!S || S.done));
+  if (CR.dolly.visible){ const c = CR_CELL.get(String(R.n)); CR.dolly.position.set(c.cx - .03, CR_TOP, c.cz + .03); }
+}
+// ---------- muis: welk vak? ----------
+const _crV = new THREE.Vector3();
+function crPick(mx, my){
+  const r = cv.getBoundingClientRect(); if (!r.width) return null;
+  _crV.set((mx - r.left)/r.width*2 - 1, -(my - r.top)/r.height*2 + 1, .5).unproject(CR.cam).sub(CR.cam.position).normalize();
+  if (_crV.y > -.05) return null;
+  const t = (CR_TOP - CR.cam.position.y)/_crV.y, x = CR.cam.position.x + _crV.x*t, z = CR.cam.position.z + _crV.z*t;
+  for (const c of CR_CELLS) if (x >= c.x0 && x < c.x1 && z >= c.z0 && z < c.z1) return c;
+  return null;
+}
+const casR3On = () => $('casino').style.display === 'flex' && CUI.tab === 'roul';
+const crBetting = () => !CUI.wait && !(CUI.spin && !CUI.spin.done);
+function casAddBet(k){
+  if (!crBetting()) return;
+  if (CUI.res){ CUI.res = null; }
+  const cur = CUI.bets[k] || 0, tot = casTotal(); let a = CUI.bet;
+  a = Math.min(a, CAS_MAX - cur, CAS_TABLE - tot);
+  if (a <= 0) return toast(cur >= CAS_MAX ? `Max ${eur(CAS_MAX)} per spot` : `Table limit ${eur(CAS_TABLE)}`, '#ffb0a0');
+  if (tot + a > company.cash) return toast('Not enough money', '#ff6b6b');
+  CUI.bets[k] = cur + a; CUI.undo.push([k, a]); sfx('chips'); renderCasino();
+}
+function casTakeBet(k){
+  if (!crBetting() || !CUI.bets[k]) return;
+  delete CUI.bets[k]; CUI.undo = CUI.undo.filter(u => u[0] !== k); sfx('chips'); renderCasino();
+}
+function casSpin(){
+  if (!crBetting()) return;
+  const ks = Object.keys(CUI.bets); if (!ks.length) return toast('Put your chips on the felt first', '#ffb0a0');
+  if (company.cash < casTotal()) return toast('Not enough money', '#ff6b6b');
+  CUI.wait = 3;
+  const err = casDo('casRoul', {bets:ks.map(k => [crSel(k), CUI.bets[k]])}); if (err) CUI.wait = 0;
+  renderCasino();
+}
+function casBarAct(a){
+  if (!crBetting()) return;
+  if (a === 'spin') return casSpin();
+  if (CUI.res) CUI.res = null;
+  if (a === 'undo'){ const u = CUI.undo.pop(); if (u){ CUI.bets[u[0]] -= u[1]; if (CUI.bets[u[0]] <= 0) delete CUI.bets[u[0]]; } }
+  if (a === 'clear'){ CUI.bets = {}; CUI.undo = []; }
+  if (a === 'rep' && CUI.prev){ let tot = 0; for (const k in CUI.prev) tot += CUI.prev[k]; if (tot > company.cash) return toast('Not enough money', '#ff6b6b'); CUI.bets = Object.assign({}, CUI.prev); CUI.undo = Object.entries(CUI.bets); }
+  if (a === 'dbl'){ let tot = casTotal(); if (tot*2 > company.cash) return toast('Not enough money', '#ff6b6b'); if (tot*2 > CAS_TABLE) return toast(`Table limit ${eur(CAS_TABLE)}`, '#ffb0a0');
+    for (const k in CUI.bets){ const add = Math.min(CUI.bets[k], CAS_MAX - CUI.bets[k]); if (add > 0){ CUI.bets[k] += add; CUI.undo.push([k, add]); } } }
+  sfx('chips'); renderCasino();
+}
+addEventListener('mousemove', e => { CR.mx = e.clientX; CR.my = e.clientY; });
+addEventListener('mousedown', e => {
+  if (!casR3On() || (e.target.closest && e.target.closest('.c3top,.c3bot,button'))) return;
+  const c = crPick(e.clientX, e.clientY); if (!c) return;
+  e.preventDefault();
+  if (e.button === 0) casAddBet(c.key); else if (e.button === 2) casTakeBet(c.key);
+});
+addEventListener('contextmenu', e => { if (casR3On()) e.preventDefault(); });
+// de balken onder en boven (HTML over de 3D-zaal)
+const rlSpan = n => `<span class="rl ${n === 0 ? 'g' : ROUL_RED.has(n) ? 'r' : 'b'}">${n}</span>`;
+function crBar(){
+  const S = CUI.spin, busy = !crBetting(), tot = casTotal(), nb = Object.keys(CUI.bets).length;
+  $('c3last').innerHTML = CUI.last.slice(0, 10).map(rlSpan).join('') || '<span class="sub">no spins yet</span>';
+  $('c3help').textContent = busy ? 'Rien ne va plus… watch the ball' : 'Click the felt to place a chip · right-click takes them off · number 35:1 · column & dozen 2:1 · red/black, odd/even, 1–18/19–36 pay 1:1';
+  $('c3bot').innerHTML = busy ? `<div style="font-weight:900;font-size:18px;color:#ffe27a;padding:8px 22px">🎡 Rien ne va plus… · ${eur(S ? S.r.bet : tot)} on the table</div>`
+    : `${CAS_CHIPS.map(c => `<button class="chip ${CUI.bet === c ? 'on' : ''}" data-chip="${c}">${c >= 1000 ? c/1000 + 'k' : c}</button>`).join('')}
+      <button class="btn" data-a="undo" ${CUI.undo.length ? '' : 'disabled'}>↶ Undo</button><button class="btn" data-a="clear" ${nb ? '' : 'disabled'}>✖ Clear</button>
+      <button class="btn" data-a="rep" ${CUI.prev && !nb ? '' : 'disabled'}>↻ Repeat</button><button class="btn" data-a="dbl" ${nb ? '' : 'disabled'}>×2</button>
+      <div style="min-width:110px;text-align:center"><div class="sub">On the table</div><b style="color:#ffe27a;font-size:18px">${eur(tot)}</b></div>
+      <button class="btn primary spin" data-a="spin" ${nb ? '' : 'disabled'}>🎡 SPIN</button>`;
+  $('c3bot').querySelectorAll('[data-chip]').forEach(b => b.onclick = () => { CUI.bet = +b.dataset.chip; sfx('chips'); renderCasino(); });
+  $('c3bot').querySelectorAll('[data-a]').forEach(b => b.onclick = () => { b.blur(); casBarAct(b.dataset.a); });
+}
+// ---------- elk beeld: rotor, balletje, camera, fiches, lichtjes ----------
+const _crP = new THREE.Vector3(), _crL = new THREE.Vector3(), _crU = new THREE.Vector3(), _crB = new THREE.Vector3();
+function crStep(dt){
+  const open = $('casino').style.display === 'flex';
+  document.body.classList.toggle('cas3d', open);
+  const S = CUI.spin;
+  if (S && !S.done){
+    S.t += dt; CR.rotT = S.t;
+    if (S.t >= CRS.rev && !S.shown){
+      S.shown = true; CUI.last.unshift(S.r.n); CUI.last = CUI.last.slice(0, 12);
+      const n = S.r.n, col = n === 0 ? 'GREEN' : ROUL_RED.has(n) ? 'RED' : 'BLACK';
+      $('c3msg').innerHTML = `${rlSpan(n).replace('class="rl', 'style="font-size:54px;padding:2px 18px" class="rl')} ${col}<small>${S.r.pay ? `<span style="color:#9dff7a">You win ${eur(S.r.pay)}!</span>` : '<span style="color:#ff8a8a">No luck this time</span>'}</small>`;
+      $('c3msg').style.opacity = 1; CR.msgT = CRS.back - CRS.rev + 1.4;
+      if (open) renderCasino();
+    }
+    if (S.t >= CRS.back){ S.done = true; CUI.res = S.r; if (open) renderCasino(); }
+  } else CR.rotT += dt;
+  if (CR.msgT > 0){ CR.msgT -= dt; if (CR.msgT <= 0) $('c3msg').style.opacity = 0; }
+  if (CUI.wait > 0){ CUI.wait -= dt; if (CUI.wait <= 0 && open) renderCasino(); }
+  CR.rot = crRho(CR.rotT); CR.rotor.rotation.y = CR.rot;
+  const [br, by, bb] = crBallPose(CR.rotT); CR.ball.position.set(Math.cos(bb)*br, by, -Math.sin(bb)*br);
+  // geluid: rollen over de baan, tikjes over de frets
+  if (S && !S.done && open){
+    const t = S.t;
+    if (t < CRS.t2 && actx && !muted){ CR.rollT -= dt; if (CR.rollT <= 0){ CR.rollT = .085; const v = CRS.wb*Math.exp(-t/CRS.tb); tone('triangle', 60 + v*6, 50 + v*5, .1, .012 + .002*Math.min(v, 8)); } }
+    const q = Math.floor((((bb - CR.rot)/(Math.PI*2)*37 + .5) % 37 + 37) % 37); CR.tickT -= dt;
+    if (q !== CR.tickQ && t > CRS.t2 - .15 && t < CRS.t2 + 1.6 && CR.tickT <= 0){ sfx('tick'); CR.tickT = .045; }
+    CR.tickQ = q;
+  }
+  if (!open){ CR.snap = true; if (cv.style.cursor) cv.style.cursor = ''; return; }
+  crSyncChips();
+  // de mensen ademen een beetje
+  const tt = CAS3D.t; for (let k = 0; k < CR.people.length; k++){ const p = CR.people[k]; p.torso.rotation.z = (k === 3 ? -.05 : 0) + Math.sin(tt*1.3 + k)*.015; p.head.rotation.y = Math.sin(tt*.4 + k*2)*.25; }
+  if (CR.cro){ const s = S && !S.done && S.t < 1.2 ? Math.sin(S.t/1.2*Math.PI) : 0; CR.cro.arms[1].sh.rotation.z = .55 + .5*s; CR.cro.arms[1].sh.rotation.x = .12 - .5*s; }
+  // camera
+  const cam = CR.cam, asp = innerWidth/innerHeight; if (cam.aspect !== asp){ cam.aspect = asp; cam.updateProjectionMatrix(); }
+  let up = 0;
+  if (CUI.tab === 'bj'){ _crP.set(3.3, 2.0, .45); _crL.set(3.3, 1.15, -2.2); }
+  else if (S && !S.done){
+    const W = CR_WC;
+    if (S.t < CRS.t2 - .5){ _crP.set(W.x + .7, W.y + .82, W.z + .6); _crL.set(W.x, W.y + .02, W.z); }
+    else { CR.ball.getWorldPosition(_crB); _crP.set(W.x + .46, W.y + .62, W.z + .42); _crL.set(W.x, W.y + .02, W.z).lerp(_crB, .55); }
+  } else {
+    // recht boven het speelveld; zo hoog dat het hele veld past (ook op smalle schermen)
+    const th = Math.tan(cam.fov*Math.PI/360)*2, h = Math.max(2.25/(th*asp), 1.22/th), cx = CR_L.x + 7*CR_L.cw, cz = CR_L.z + (3*CR_L.rh + 2*CR_L.dh)/2 + .1;
+    _crP.set(cx, CR_TOP + h, cz); _crL.set(cx, CR_TOP, cz); up = 1;
+  }
+  _crU.set(0, up ? 0 : 1, up ? -1 : 0);
+  const k = CR.snap ? 1 : 1 - Math.exp(-dt*3.2); CR.snap = false;
+  cam.position.lerp(_crP, k); CR.look.lerp(_crL, k); CR.up.lerp(_crU, k).normalize();
+  cam.up.copy(CR.up); cam.lookAt(CR.look); cam.updateMatrixWorld();
+  CR.lamp.visible = cam.position.y < 2.95;
+  // vakken oplichten: waar de muis staat (bij inzetten) of wat er gewonnen heeft
+  for (const m of CR.hl.values()) m.visible = false;
+  const tip = $('c3tip'); let tipTxt = '';
+  if (CUI.tab === 'roul' && crBetting()){
+    const R = CUI.res;
+    if (R){ CR.hW.opacity = .25 + .2*Math.sin(tt*6); for (const [s] of R.bets) if (roulPay(s, R.n)){ const m = CR.hl.get(crKey(s)); if (m){ m.material = CR.hW; m.visible = true; } } }
+    const c = crPick(CR.mx, CR.my); CR.hov = c ? c.key : null; cv.style.cursor = c ? 'pointer' : 'default';
+    if (c && !R){ const m = CR.hl.get(c.key); m.material = CR.hA; m.visible = true;
+      if (c.nums.length > 1) for (const n of c.nums){ const h = CR.hl.get(String(n)); h.material = CR.hB; h.visible = true; }
+      tipTxt = `<b>${c.label}</b> · pays ${c.pay}:1${CUI.bets[c.key] ? ` · on it: <b style="color:#ffe27a">${eur(CUI.bets[c.key])}</b>` : ''}`; }
+  }
+  if (tipTxt){ tip.innerHTML = tipTxt; tip.style.display = 'block'; tip.style.left = (CR.mx + 16) + 'px'; tip.style.top = (CR.my + 14) + 'px'; } else tip.style.display = 'none';
+}
+// tekenen: de zaal als het casino open is, anders de wereld
+function renderWorld(){
+  if ($('casino').style.display === 'flex'){
+    if (!CR.compiled){ CR.compiled = true; try { renderer.compile(CR.scene, CR.cam); } catch(e){} }
+    renderer.toneMappingExposure = 1; renderer.render(CR.scene, CR.cam);
+  } else renderer.render(scene, camera);
 }
 // =====================================================================
 //  PHYSICS STAP (solo of host) — het spel loopt gewoon door, geen werkdagen
@@ -7508,7 +8010,7 @@ addEventListener('mousemove', e => {
   lookBy(e.movementX, e.movementY);
 });
 cv.addEventListener('contextmenu', e => e.preventDefault());
-cv.addEventListener('wheel', e => { if (state !== 'play') return; if (camMode === 1 || camMode === 2) camDist = clamp(camDist * (1 + e.deltaY*.001), 2.5, 22); else SET.fov = clamp(SET.fov + e.deltaY*.02, 40, 100); }, {passive:true});
+cv.addEventListener('wheel', e => { if (state !== 'play' || panelOpen()) return; if (camMode === 1 || camMode === 2) camDist = clamp(camDist * (1 + e.deltaY*.001), 2.5, 22); else SET.fov = clamp(SET.fov + e.deltaY*.02, 40, 100); }, {passive:true});
 document.addEventListener('pointerlockchange', () => {
   if (document.pointerLockElement && (panelOpen() || state !== 'play')){ releaseLock(); return; } if (!document.pointerLockElement && state === 'play' && SET.mouseLock && !panelOpen() && !NET.skipPause && performance.now() - escAt > 1200){ for (const c in keys) keys[c] = false; setState('pause'); } });
 // =====================================================================
@@ -7785,7 +8287,7 @@ $('pRes').onclick = resume;
 $('pHome').onclick = () => { if (NET.mode === 'client') netSend({t:'cmd', c:'home'}); else goHome(ME); resume(); };
 function goHome(P){ if (!P || P.car || P.drive !== null || P.truck || P.jail || onSite(P.walk.x, P.walk.z)) return; const W = P.walk; W.x = PLAYER_SPAWN.x; W.z = PLAYER_SPAWN.z; W.y = 0; W.vy = 0; W.yaw = W.face = Math.PI; P.spawnT = elapsed; teleportBody(P); if (P === ME) camYaw = 0; }
 document.querySelectorAll('#casino .tab').forEach(t => t.onclick = () => { CUI.tab = t.dataset.c; renderCasino(); });
-$('casClose').onclick = () => closeCasino();
+$('casClose').onclick = $('c3leave').onclick = () => closeCasino();
 $('pTut').onclick = () => { if (tutOn()) tutStop(false); else tutStart(); resume(); };
 $('pMenu').onclick = () => { if (NET.mode === 'client'){ leaveOnline(); return; } saveCompany(); if (NET.mode === 'host') stopHosting(); setState('menu'); };
 $('bOnline').onclick = () => { $('pName').value = playerName; $('onStart').style.display = NET.mode === 'solo' ? '' : 'none'; $('onLobby').style.display = NET.mode === 'solo' ? 'none' : ''; $('onMsg').textContent = ''; setState('online'); showLobby(); };
@@ -9052,10 +9554,10 @@ window.__g = {get OBST(){return OBST;}, world, unitPrice, orderCost, expressCost
   pcAction, doPC, openComputer, closePC, renderPC, setPcTab(t){ pcTab = t; renderPC(); }, toggleWalk, enterForklift, exitForklift, interactTarget, useTarget, toggleDoor, resetForklift, placeOrder, acceptOffer, genOffer, economyStep,
   get elapsed(){return elapsed;}, set elapsed(v){ elapsed = v; }, truckPose, truckWorld, TTYPES, ownVehicle, acceptOwn, staff, hireStaff, findTask, resetPallet, palletAim, STATIONS, stations, buildGround, bedSlotWorld, get TRACK(){return TRACK;}, truckLocal, bedPallets, makePlayer, teleportBody, buildForkliftPhysics, newCompanyNow, hostGame, joinGame,
   enterTruck, exitTruck, parkAssistOk, navRoute, navTarget, truckNear, SHOPS, truckSide, RCN, renderer, scene, camera, physicsStep, syncVisuals, updateHUD,
-  get OC(){return OC;}, OCAR, policeSpot, BUST, ocarIn, ocarOut, ocarStep, ocarMake, spawnOcar, ocarToggle, ocarTarget, inWalkArea, openCasino, closeCasino, CASINO, CAS3D, BACKROOM, casinoKnocked, ocarNavTarget, casinoEventIn, renderCasino, get CUI(){return CUI;}, casinoTarget,
+  get OC(){return OC;}, OCAR, policeSpot, BUST, ocarIn, ocarOut, ocarStep, ocarMake, spawnOcar, ocarToggle, ocarTarget, inWalkArea, openCasino, closeCasino, CASINO, CAS3D, BACKROOM, CR, CRS, CR_CELLS, crPick, casAddBet, casTakeBet, casSpin, casBarAct, crBallPose, renderWorld, casinoKnocked, ocarNavTarget, casinoEventIn, renderCasino, get CUI(){return CUI;}, casinoTarget,
   SKEW, WASH, FXP, SPL, requestRespawn, skewerEnd, skewerStep, RAG, THREE, updateCamera, PLAYER_SPAWN, dayNightStep, gameMin, isNight, get CARS(){return CARS;}, LIFTS, CL, CAR_T, PARTS, makeCar, removeCar, spawnCars, liftToggle, garageStep, garageTarget, garageUse, hostSteal, hostHood, bust, payBail, jailEnd, carOnLift, carOnFork, clW, clBox, bmAction, carsNet, applyCars, casinoAction, get CASINO(){return CASINO;}, relPos, buildForkliftPhysics, humanDriven, placeClear, get camMode(){return camMode;}, snapshot, onClientData, hostCmd,
   setCam(n){ camMode = n; camYaw = 0; camPitchFP = -.24; }, liftRect, rectDepth, strapTime, upgCost, UPGRADES, runIn, approachFor, forkReach, slotDir,
-  step(n){ ALPHA = 1; for (let i=0;i<n;i++){ physicsStep(PHYS_DT); NET.tick++; } syncVisuals(1/60); updateCamera(1/60); updateHUD(1/60); updateGhosts(); updateMarkers(); renderer.shadowMap.needsUpdate = true; renderer.render(scene,camera); }};
+  step(n){ ALPHA = 1; for (let i=0;i<n;i++){ physicsStep(PHYS_DT); NET.tick++; } syncVisuals(1/60); updateCamera(1/60); updateHUD(1/60); updateGhosts(); updateMarkers(); renderer.shadowMap.needsUpdate = true; renderWorld(); }};
 let last = performance.now(), ghostT = 0, coT = 0, frameN = 0;
 function snapAll(){ for (const F of forklifts) if (F.ch){ snapBody(F.ch); snapBody(F.mast); snapBody(F.car); snapBody(F.fk); } for (const P of pallets){ snapBody(P.body); for (const b of P.boxes) snapBody(b.body); } for (const C of CARS) snapBody(C.body); if (ME){ const W = ME.walk; W.p0 = {x:W.x, y:W.y || 0, z:W.z}; } }
 renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
@@ -9083,7 +9585,7 @@ function loop(now){
   pcTick(dt);
   ghostT -= dt; if (ghostT <= 0){ updateGhosts(); updateMarkers(); updateTracking(); ghostT = .25; }
   if ((frameN++ & 1) === 0) renderer.shadowMap.needsUpdate = true;
-  renderer.render(scene, camera);
+  renderWorld();
 }
 requestAnimationFrame(loop);
 </script>
