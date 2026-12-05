@@ -145,6 +145,9 @@
 .msrow i b{display:block;height:100%;background:linear-gradient(90deg,#ffc61a,#ffe14d)}
 .msrow .mr{text-align:right;font-weight:800;font-size:13px;min-width:90px}
 .msrow.got{opacity:.6}
+.tabhelp{display:flex;align-items:flex-start;gap:12px;margin:0 0 10px;padding:8px 12px;border-radius:10px;background:#16202d;border:1px solid #2b3a52;font-size:13.5px;line-height:1.5;color:#c9d3df}
+.tabhelp>div{flex:1}.tabhelp b{color:#fff}
+.tabhelp.off{background:none;border:0;padding:0 2px;margin:0 0 6px;justify-content:flex-end}
 .tutHi{position:relative;z-index:1;animation:tutp .75s infinite alternate !important}
 @keyframes tutp{from{box-shadow:0 0 0 2px #ffc61a,0 0 6px rgba(255,198,26,.6)}to{box-shadow:0 0 0 4px #ffe14d,0 0 22px rgba(255,198,26,.9)}}
 </style>
@@ -3024,7 +3027,7 @@ const SAVE_KEY = 'fh5_company';
 // tut: met de tutorial staan de 2 startrekken nog in de opslag (de speler leert ze zelf neer te zetten)
 function newCompany(name, tut = true){
   return {v:5, name:name || 'Forklift Hero Logistics', cash:START_CASH, plots:['p00'], bays:tut ? [] : [{id:2, p:'p00', x:9, z:8, rot:0, face:1}, {id:3, p:'p00', x:13, z:8, rot:0, face:1}], fleet:[{id:1, model:'m12', home:1}], spots:[{id:1, p:'p00', x:12.05, z:2.55, rot:0, face:1}], inv:{bays:tut ? 2 : 0, spots:0},
-    tut:tut ? {on:1, i:0} : null, stock:null, customers:['hoek','plein'], market:null, offers:[], jobs:[], joined:[], autoAccept:false, stats:{earned:0, spent:0, shipped:0, received:0}, nextId:100, time:0};
+    tut:tut ? {on:1, i:0, v:2} : null, stock:null, customers:['hoek','plein'], market:null, offers:[], jobs:[], joined:[], autoAccept:false, stats:{earned:0, spent:0, shipped:0, received:0}, nextId:100, time:0};
 }
 let company = store.get(SAVE_KEY, null);
 // upgrades voor de hele loods (alle heftrucks)
@@ -4060,7 +4063,8 @@ function gameChecks(h){
   for (const P of pallets){
     const t = P.body.translation(), r = P.body.rotation();
     P.onFork = null;
-    for (const F of forklifts){ if (!F.fk) continue; const lp = relPos(P.body, F.fk); if (lp.x > .15 && lp.x < 1.15 && Math.abs(lp.z) < .45 && lp.y > -.16 && lp.y < .12){ P.onFork = F.id; break; } }
+    // staan twee vorken onder dezelfde pallet? dan telt die van een speler (een medewerker pakt hem nooit van je vork af)
+    for (const k of [1, 0]){ for (const F of forklifts){ if (!F.fk || (humanDriven(F) ? 1 : 0) !== k) continue; const lp = relPos(P.body, F.fk); if (lp.x > .15 && lp.x < 1.15 && Math.abs(lp.z) < .45 && lp.y > -.16 && lp.y < .12){ P.onFork = F.id; break; } } if (P.onFork !== null) break; }
     const pq = new THREE.Quaternion(r.x,r.y,r.z,r.w), pinv = pq.clone().invert();
     const upy = V3(0,1,0).applyQuaternion(pq).y;
     for (const b of P.boxes){
@@ -4484,7 +4488,8 @@ function railSet(F, ci, v, w, tag){
 }
 const personBlock = npc => npc.blockedT > 0 && /^person/.test(npc.blockWho || '');
 // wacht op een collega die gewoon aan het werk is (die wacht zelf niet op hem): dat telt niet als 'vast'
-const staffWait = npc => { const G = npc.blockedT > 0 && npc.blockG, gn = G && G.ch ? staffById(G.driver) : null; return !!gn && gn.blockG !== npc.F; };
+// (maar nooit eindeloos: na 25 s tellen de waakhonden toch weer mee)
+const staffWait = npc => { const G = npc.blockedT > 0 && npc.blockedT < 25 && npc.blockG, gn = G && G.ch ? staffById(G.driver) : null; return !!gn && gn.blockG !== npc.F; };
 const waitBlock = npc => personBlock(npc) || staffWait(npc);
 // voorrang tussen collega's: één vaste volgorde (dan kunnen ze nooit in een kringetje op elkaar wachten):
 // eerst wie midden in vork-werk zit (in/uit een vak), dan wie een pallet draagt, dan wie het langst met zijn klus bezig is; wie niets te doen heeft (parkeren) als laatste
@@ -4499,6 +4504,12 @@ function prioOver(a, b){
 // ruimte maken voor collega G: van hem af (staat hij voor je, dan achteruit; anders vooruit)
 function startGiveWay(n, G){ const F = n.F, ci = chassisInfo(F), g = G.ch.translation(), c = ci.t;
   n.giveWay = {G, t:0, dir:(g.x - c.x)*ci.fwd.x + (g.z - c.z)*ci.fwd.z > 0 ? -1 : 1}; n.kturn = null; n.turnPg = null; n.blockedT = 0; n.blockG = null; }
+// wachten ze in een kring op elkaar (A op B, B op C, C op A)? dan de rij collega's in die kring, anders null
+function blockRing(npc){
+  const ring = [npc]; let n = npc;
+  for (let k = 0; k < 6; k++){ const G = n.blockG, m = G && G.ch ? staffById(G.driver) : null;
+    if (!m || m.F !== G || !(m.blockedT > .3 || m === npc)) return null; if (m === npc) return ring.length > 2 ? ring : null; if (ring.includes(m)) return null; ring.push(m); n = m; }
+  return null; }
 // rechte inloop (vak in, pallet op): niet uitwijken, wel stoppen voor een collega of persoon die ervoor staat
 function dynClear(npc, F, v){ const {ok} = safeCtx(npc, F, chassisInfo(F), true); if (ok(v, 0)) return null; return ok.o || {}; }
 // achteruit: ook dan niet tegen iets aan (anders raakt hij met zijn achterkant de muur of een pallet)
@@ -4644,6 +4655,13 @@ function humanHandling(P, r = 2.2, walk = 0){
   return false;
 }
 const humanDriven = F => F.driver !== null && players.some(p => p.id === F.driver);
+// staat de pallet echt op (of half op) de vork van een heftruck met een speler erin? Dan is hij van de speler: een medewerker pakt hem nooit af
+function humanHas(P){
+  if (!P || !P.body || !pallets.includes(P)) return false;
+  for (const O of forklifts){ if (!humanDriven(O) || !O.fk) continue; if (P.onFork === O.id) return true;
+    const lp = relPos(P.body, O.fk); if (lp.x > -.1 && lp.x < 1.4 && Math.abs(lp.z) < .6 && lp.y > -.25 && lp.y < .45) return true; }
+  return false;
+}
 function npcResetPallet(P){ if (!humanHandling(P, 3)) resetPallet(P); }
 // ---------- de medewerker zelf ----------
 function startTask(npc, task){
@@ -4799,7 +4817,12 @@ function staffStep(h){
       else if (npc.blockG && npc.blockedT > .8 && !npc.unpark){ const G = npc.blockG, gn = G.ch ? staffById(G.driver) : null;
         if (gn && gn.F === G){
           if (prioOver(npc, gn)){ if (canYield(gn)) startGiveWay(gn, F); }
-          else if (gn.blockG === F && canYield(npc)){ startGiveWay(npc, G); continue; } } } }
+          else if (gn.blockG === F && canYield(npc)){ startGiveWay(npc, G); continue; }
+          // langere kring (3 of meer die op elkaar wachten): wie in de kring de minste voorrang heeft (en kan) maakt ruimte voor wie op hem wacht
+          else { const R = blockRing(npc);
+            if (R){ let y = null; for (const m of R) if (canYield(m) && (!y || prioOver(y, m))) y = m;
+              if (y){ const pv = R[(R.indexOf(y) + R.length - 1) % R.length]; startGiveWay(y, pv.F); if (y === npc) continue; } } } } } }
+    if (!npc.task && npc.holdT > 0){ npc.holdT -= h; railSet(F, chassisInfo(F), 0, 0, 'W'); continue; }
     if (!npc.task){
       npc.idleT -= h; forkTo(npc, F, npc.parked ? .05 : .14);
       if (npc.idleT <= 0){ npc.idleT = 1.2; const t = npc.charging ? null : findTask(npc); if (t){ npc.park = null; unparkStart(npc, F); startTask(npc, t); if (npc.note) npc.status = t.label + ' · ⚠ ' + npc.note; continue; } }
@@ -4816,11 +4839,13 @@ function staffStep(h){
     if (P && P.tipped && P.onFork === null){ endTask(npc, 'a pallet fell over — setting it upright'); continue; }
     // een speler heeft de pallet op (of vlak bij) zijn vork: klus loslaten, niets terugzetten
     // (alleen een speler: collega's rijden door elkaar heen, dan kan hun vork 'm even lijken te hebben)
-    if (P && P.onFork !== F.id && humanHandling(P, 1.2)){
+    if (P && ((P.onFork !== F.id && humanHandling(P, 1.2)) || humanHas(P))){
+      if (P.onFork === F.id) P.onFork = null;
+      railSet(F, chassisInfo(F), 0, 0, 'W'); npc.holdT = 3;   // even blijven staan: de speler pakt hem rustig van zijn vork
       npc.task = null; npc.input = {}; npc.kturn = null; npc.turnPg = null; npc.unpark = null; npc.status = 'someone else took that pallet — looking for other work'; continue; }
     // een gedragen pallet zit vast op de vorken (glijdt er nooit af tijdens het rijden)
     if (P && ['lift','backOut','goDrop','inDrop'].includes(T.phase)){
-      if (P.onFork !== F.id && T.phase !== 'lift'){ const fc1 = forkCenter(F), q1 = P.body.translation(); if (Math.hypot(fc1.x - q1.x, fc1.z - q1.z) > 1.2){ P.onFork = null; T.phase = 'goPick'; T.path = null; T.uPick = null; T.tries = 0; T.aligned = 0; npc.status = 'lost the pallet — picking it up again'; continue; } P.onFork = F.id; }
+      { const fc1 = forkCenter(F), q1 = P.body.translation(); if (Math.hypot(fc1.x - q1.x, fc1.z - q1.z) > 1.2){ if (T.pk0 && T.phase === 'lift') T.pk0 = null; P.onFork = null; T.phase = 'goPick'; T.path = null; T.uPick = null; T.tries = 0; T.aligned = 0; npc.status = 'lost the pallet — picking it up again'; continue; } }
       if (P.pinnedTo !== F.id) pinGroups(P, F);
       const fc1 = forkCenter(F), c1 = chassisInfo(F); placePalletAt(P, fc1.x, fc1.z, c1.yaw, F.fk.translation().y - .077); P.onFork = F.id;
     }
@@ -4898,10 +4923,13 @@ function staffStep(h){
       // naast de pallet of het vak? terug en opnieuw recht aanrijden
       if (along > (T.phase === 'inPick' ? -1.3 : -.9) && lat > (T.phase === 'inPick' ? .2 : palletUse0(T.dest) ? .17 : .28) && (T.retry || 0) < 3){ T.retry = (T.retry || 0) + 1; T.phase = T.phase === 'inPick' ? 'goPick' : 'goDrop'; T.backT = 1.4; T.path = null; continue; }
       // vork raakt de pallet (of duwt hem al weg): meteen netjes recht op de vork zetten
-      if (T.phase === 'inPick'){ const q = P.body.translation(); T.p0 = T.p0 || {x:q.x, z:q.z}; if ((d < 1.3 && along > -.75) || Math.hypot(q.x - T.p0.x, q.z - T.p0.z) > .12){ T.pk0 = pose0(P); placePalletAt(P, fc.x, fc.z, ci.yaw, F.fk.translation().y - .077); P.onFork = F.id; if (!P.strapped) doStrap(P); T.phase = 'lift'; T.liftTo = F.fk.translation().y + .18; T.inT = 0; continue; } }
+      if (T.phase === 'inPick'){ const q = P.body.translation(); T.p0 = T.p0 || {x:q.x, z:q.z}; const mv = Math.hypot(q.x - T.p0.x, q.z - T.p0.z);
+        if (mv > .6 && d > 1.6){ T.p0 = null; T.phase = 'goPick'; T.path = null; T.uPick = null; T.aligned = 0; T.backT = 1; continue; }
+        if ((d < 1.3 && along > -.75) || (mv > .12 && d < 1.6)){ T.pk0 = pose0(P); placePalletAt(P, fc.x, fc.z, ci.yaw, F.fk.translation().y - .077); P.onFork = F.id; if (!P.strapped) doStrap(P); T.phase = 'lift'; T.liftTo = F.fk.translation().y + .18; T.inT = 0; continue; } }
       if (d < .45 && (T.phase === 'inPick' || along > -.3) || along > (T.phase === 'inDrop' && T.dest.u && palletUse0(T.dest) ? -.22 : -.05) || T.inT > 12){
         if (T.phase === 'inPick'){
-          if (d < .8){ T.pk0 = pose0(P); placePalletAt(P, fc.x, fc.z, ci.yaw, F.fk.translation().y - .077); P.onFork = F.id; if (!P.strapped) doStrap(P); }
+          if (d >= .8){ T.retry = (T.retry || 0) + 1; if (T.retry > 3){ avoid(npc, 'p' + P.id); endTask(npc, `can't get the forks under that ${P.prod.icon} pallet — doing something else`); continue; } T.phase = 'goPick'; T.backT = 1.4; T.path = null; T.p0 = null; continue; }
+          T.pk0 = pose0(P); placePalletAt(P, fc.x, fc.z, ci.yaw, F.fk.translation().y - .077); P.onFork = F.id; if (!P.strapped) doStrap(P);
           T.phase = 'lift'; T.liftTo = F.fk.translation().y + .18; T.inT = 0;
         } else {
           placePalletAt(P, T.dest.x, T.dest.z, T.dest.yaw, Math.max(T.dest.y, F.fk.translation().y - .077)); P.onFork = null;
@@ -4931,7 +4959,7 @@ function staffStep(h){
       if (obstacleAhead(F, true, T.waitB > 3)){ T.waitB = (T.waitB || 0) + h; npc.input = {rem:true}; }
       if (dd > (T.backMax || 2.6) || (npc.blockedT > .8 && dd > 1.3)){
         if (T.phase === 'backOut'){ T.phase = 'goDrop'; T.path = null; T.tries = 0; }
-        else { if (pallets.includes(P) && T.dest){ placePalletAt(P, T.dest.x, T.dest.z, T.dest.yaw, T.dest.y); P.onFork = null; P.npcPlaced = true; } endTask(npc, 'looking for work'); notify(null, 'sfx', 'pickup'); }
+        else { if (pallets.includes(P) && T.dest && !humanHas(P)){ placePalletAt(P, T.dest.x, T.dest.z, T.dest.yaw, T.dest.y); P.onFork = null; P.npcPlaced = true; } endTask(npc, 'looking for work'); notify(null, 'sfx', 'pickup'); }
       }
       continue;
     }
@@ -6131,6 +6159,17 @@ function buyerBox(st){
 // ---------- de computer zelf ----------
 let pcTab = 'company', pcRefresh = 0, pcHover = null;
 const pcForm = {prod:'fruit', n:2, express:false};
+// korte uitleg bovenaan elk tabblad van de computer (ook gebruikt door de rondleiding in de tutorial)
+const TABHELP = {
+  company:`🏢 <b>Company</b> — your money, company name and team. Tick <b>auto-accept</b> to take customer orders you can fill straight away. <b>📦 Reset stuck or tipped pallets</b> rescues fallen loads. Below are your <b>milestones</b>: reach them for cash rewards and a higher company level ★ (more and bigger orders).`,
+  market:`📈 <b>Market & buying</b> — buy goods from suppliers. Prices change all the time: <span style="color:#9dff7a">▼</span> = cheaper than before. More pallets in one order = <b>bulk discount</b>. A supplier truck brings them to the green <b>RECEIVING</b> pad (⚡ express comes right away but costs extra). Later you can hire a <b>purchasing agent</b> here who restocks for you.`,
+  orders:`📨 <b>Orders</b> — customers send orders here. <b>Accept</b> the ones you can deliver (🏁 in stock), then load their truck on the blue <b>SHIPPING</b> pad. The truck leaves when it has everything and you get paid; loading fast earns a bonus. With a company vehicle you can also deliver yourself (+25%).`,
+  customers:`🤝 <b>Customers</b> — win new customers. Each one sends orders for its own products, and every customer you win makes <b>all</b> orders a bit more valuable. Bigger customers order more pallets and pay more.`,
+  fleet:`🚜 <b>Fleet</b> — your forklifts and company vehicles. Buy faster, stronger or higher-lifting forklifts (each needs a <b>parking spot</b>, which also charges it), or a van or truck to deliver orders to the shops in town yourself.`,
+  upgrades:`⭐ <b>Upgrades</b> — improvements for the whole warehouse: faster chargers, turbo hydraulics, bigger batteries and quicker straps. They count for every forklift, also the ones you buy later.`,
+  staff:`👷 <b>Staff</b> — hire workers who drive a free forklift by themselves: they unload supplier trucks into your racks and load customer trucks. Every worker needs a forklift. You can give them one job (only unload / only load) or make them the driver of a company vehicle.`,
+  plan:`🗺 <b>Warehouse plan</b> — the map of your hall. Place racks and parking spots, <b>drag</b> them to move them (pallets move along), click again to flip, <b>R</b> turns, right-click puts one back in storage. Press <b>🗺 Site</b> and click a grey plot to buy land for a bigger hall.`,
+};
 const PCTABS = [['company','🏢 Company'],['market','📈 Market & buying'],['orders','📨 Orders'],['customers','🤝 Customers'],['fleet','🚜 Fleet'],['upgrades','⭐ Upgrades'],['staff','👷 Staff'],['plan','🗺 Warehouse plan']];
 $('pcTabs').innerHTML = PCTABS.map(([k,l]) => `<div class="tab" data-p="${k}">${l}</div>`).join('');
 document.querySelectorAll('#pcTabs .tab').forEach(t => t.onclick = () => { pcTab = t.dataset.p; renderPC(); });
@@ -6154,6 +6193,8 @@ function renderPC(){
   const B = $('pcBody');
   const st = stockCounts();
   let h = '';
+  // uitleg van dit tabblad (✕ verbergt ze, "ℹ What is this tab?" haalt ze terug); tijdens de rondleiding staat dezelfde uitleg al in de tutorialbalk
+  if (TABHELP[pcTab] && !tutTour()) h += SET.tabHelp === false ? `<div class="tabhelp off"><span class="tx2" id="thX">ℹ What is this tab?</span></div>` : `<div class="tabhelp"><div>${TABHELP[pcTab]}</div><span class="tx2" id="thX" title="Hide these explanations">✕</span></div>`;
   if (pcTab === 'company'){
     const s = company.stats;
     h += `<div class="pcgrid"><div class="pcbox"><h3>Company name</h3><div style="display:flex;gap:8px"><input class="txt" id="pcNm" maxlength="28" value="${esc(company.name)}" style="margin:0;text-align:left"><button class="btn primary" id="pcNmGo" style="width:auto;margin:0;padding:0 18px">Save</button></div>
@@ -6238,6 +6279,7 @@ function renderPC(){
   B.innerHTML = h;
   // knoppen koppelen
   const on = (sel, fn) => B.querySelectorAll(sel).forEach(el => fn(el));
+  if ($('thX')) $('thX').onclick = () => { SET.tabHelp = SET.tabHelp === false; saveSet(); renderPC(); };
   if ($('pcNmGo')) $('pcNmGo').onclick = () => doPC('name', {name:$('pcNm').value});
   if ($('pcAuto')) $('pcAuto').onchange = e => doPC('auto', {on:e.target.checked});
   if ($('pcReset')) $('pcReset').onclick = () => doPC('resetPallets', {});
@@ -6874,39 +6916,62 @@ function tutOffer(){
   company.offers.push({id:nid(), cust:c.id, items:[{prod, n, price:Math.round(sellPrice(prod)*c.factor*custBonus()*1.1)}], rush:false, expires:elapsed + 900});
   notify(null, 'toast', `📨 New order from ${c.name} — accept it on the office computer`, '#ffd27a'); notify(null, 'sfx', 'order');
 }
+// pallets die in de laadbak van een leverancier stonden (stap "lossen": een pallet uit de vrachtwagen, niet eentje van het erf)
+const tutBed = new Set();
+function tutBedScan(){ for (const T of trucks) if (T.job && T.job.kind === 'in') for (const P of bedPallets(T)) tutBed.add(P.id); }
+const tutNear = (T, r) => { const me = MF ? MF.ch.translation() : ME ? ME.walk : null; return !!(T && T.pose && me && Math.hypot(T.pose.x - me.x, T.pose.z - me.z) < r); };
+const tourStep = (tab, extra = '') => ({tour:1, title:'Computer tour: ' + PCTABS.find(t => t[0] === tab)[1], tab, hiTab:1, next:'Next', text:() => TABHELP[tab] + extra});
 const TUT = [
   {title:'Welcome to your warehouse!', next:'Let\'s go',
-   text:() => `You run a small logistics company. <b>Buy</b> goods cheap from suppliers, <b>store</b> them in your racks and <b>sell</b> them to customers for more. This short tutorial walks you through your first deal.`},
+   text:() => `You run a small logistics company. <b>Buy</b> goods cheap from suppliers, <b>store</b> them in your racks and <b>sell</b> them to customers for more. This tutorial shows you the office computer and walks you through your first deal: racks → buying → unloading the truck → storing → selling → loading the customer truck.`},
   {title:'Go to the office computer', target:pcTarget, done:() => panelOpen() && $('pc').style.display === 'flex',
    text:() => `Walk with ${tutK('vooruit')}${tutK('links')}${tutK('achteruit')}${tutK('rechts')} to the office — follow the <b>yellow arrow</b> — and press ${tutK('gebruik')} at the computer. Hold ${tutK('rennen')} to run.`},
-  {title:'Place your racks', tab:'plan', hi:'#pmRack', target:pcTarget, done:() => racksPlaced() >= 2 || (racksPlaced() >= 1 && !invOf().bays),
-   text:() => `A warehouse needs racks. On the computer open <b>🗺 Warehouse plan</b>, pick <b>▦ Rack</b> and click in your hall to place your <b>2 free racks</b> (${invOf().bays} left). Green = OK. Leave about <b>4 m</b> in front of a rack so a forklift can drive in.`},
-  {title:'Buy your first goods', tab:'market', hi:'#fGo', target:pcTarget, done:() => (company.stats.ordered || 0) > tutB().ordered,
-   text:() => `Open <b>📈 Market & buying</b>. Pick a product that is cheap right now (<span style="color:#9dff7a">▼</span>), set <b>4 pallets</b> (bulk discount!) and press <b>🛒 Place order</b>. Your first delivery comes right away.`},
+  tourStep('company', ' <br>The computer has a tab for everything — let\'s look at each one.'),
+  tourStep('market'), tourStep('orders'), tourStep('customers'), tourStep('fleet'), tourStep('upgrades'), tourStep('staff'),
+  tourStep('plan', ' <br>Every tab also has this explanation at the top (✕ hides it).'),
+  {title:'Place your racks', tab:'plan', hi:'#pmRack', target:pcTarget,
+   next:() => racksPlaced() >= 2 && !invOf().bays ? 'I have enough racks' : null,
+   done:() => (racksPlaced() > tutS().racks && !invOf().bays) || racksPlaced() >= tutS().racks + 2,
+   text:() => invOf().bays
+     ? `A warehouse needs racks. In <b>🗺 Warehouse plan</b> press <b>▦ Rack</b> and click in your hall to place your <b>${invOf().bays} free rack${invOf().bays > 1 ? 's' : ''}</b>. Green = OK, red = no room. Leave about <b>4 m</b> free in front of a rack so a forklift can drive in. <b>R</b> turns it, click it again to flip its front.`
+     : `You already have racks. More racks = more stock: in <b>🗺 Warehouse plan</b> press <b>▦ Rack</b> (${eur(BAY_PRICE)} each) and click in your hall. Leave about <b>4 m</b> in front of a rack so a forklift can drive in.`},
+  {title:'Buy your first goods', tab:'market', hi:'#fGo', target:pcTarget, done:() => (company.stats.ordered || 0) > tutS().ordered,
+   text:() => `Open <b>📈 Market & buying</b>. Click a product that is cheap right now (<span style="color:#9dff7a">▼</span>), set <b>4 pallets</b> (bulk discount!) and press <b>🛒 Place order</b>.${company.tut.fast ? '' : ' Your first delivery comes right away.'}`},
   {title:'Get on your forklift', target:() => { if (panelOpen()) return null; const F = freeLift(); if (!F) return null; const c = chassisInfo(F); return {x:c.t.x, y:2.9*F.model.s, z:c.t.z, label:'🚜 Your forklift'}; }, done:() => ME && ME.drive !== null,
    text:() => `Close the computer (<span class="kb2">Esc</span>) and walk to your forklift. Look at it and press ${tutK('gebruik')} to get in. (${tutK('uitstappen')} gets you out again.)`},
-  {title:'Drive to the receiving pad', target:() => { const T = trucks.find(T => T.job && T.job.kind === 'in'); const p = T && T.state === 'parked' ? truckTop(T) : null; return p ? Object.assign(p, {label:'🚚 Supplier truck'}) : padTarget('in', '🟩 Receiving pad'); }, done:() => !!tutSup(),
-   text:() => `${tutK('vooruit')} / ${tutK('achteruit')} drive, ${tutK('links')} / ${tutK('rechts')} steer, ${tutK('rem')} brakes. Drive out through the roller door to the <b>green RECEIVING pad</b> — the supplier truck parks there.`},
-  {title:'Unload a pallet', target:() => { const T = tutSup(); const P = T && bedPallets(T)[0]; if (!P) return null; const t = P.body.translation(); return {x:t.x, y:t.y + 2, z:t.z, label:'📦 Pallet'}; }, done:() => !!(MF && loadOnFork(MF)),
-   text:() => `Drive up to the side of the truck, straight at a pallet. Set the forks to pallet height with ${tutK('vorkOp')} / ${tutK('vorkNeer')} — the dashboard shows <b style="color:#9dff7a">✓</b> when it is right. Drive the forks <b>under</b> the pallet, lift it a little and back out slowly.`},
-  {title:'Store it in a rack', target:rackTarget, done:() => (company.stats.stored || 0) > tutB().stored,
-   text:() => `Drive into the hall to a rack. Lift the pallet <b>just above the beam</b>, drive in straight, lower it (${tutK('vorkNeer')}) until it rests on the beam and back out. ${tutK('camWissel')} switches the camera — the fork camera helps!`},
+  {title:'Drive to the supplier truck', target:() => { const T = trucks.find(T => T.job && T.job.kind === 'in'); const p = T && T.state === 'parked' ? truckTop(T) : null; return p ? Object.assign(p, {label:'🚚 Supplier truck'}) : padTarget('in', '🟩 Receiving pad'); },
+   done:() => { const T = tutSup(); return !!T && tutNear(T, 16); },
+   text:() => `${tutK('vooruit')} / ${tutK('achteruit')} drive, ${tutK('links')} / ${tutK('rechts')} steer, ${tutK('rem')} brakes. Drive out through the roller door to the <b>green RECEIVING pad</b>. The supplier truck parks there${tutSup() ? ' — it is waiting for you' : ' (it is on its way)'}.`},
+  {title:'Take a pallet out of the truck', target:() => { const T = tutSup(); const P = T && bedPallets(T)[0]; if (!P) return null; const t = P.body.translation(); return {x:t.x, y:t.y + 2, z:t.z, label:'📦 Pallet'}; },
+   done:() => { tutBedScan(); const P = MF && loadOnFork(MF); return !!P && tutBed.has(P.id); },
+   next:() => !trucks.some(T => T.job && T.job.kind === 'in') && !(MF && loadOnFork(MF)) ? 'Skip this step' : null,
+   text:() => `1. Drive to the <b>side</b> of the truck, straight at a pallet.<br>2. Set the forks to pallet height with ${tutK('vorkOp')} / ${tutK('vorkNeer')} — the dashboard shows <b style="color:#9dff7a">✓</b> when they are right.<br>3. Drive the forks slowly <b>under</b> the pallet, lift it a little (${tutK('vorkOp')}) and back out (${tutK('achteruit')}).`},
+  {title:'Put it in a rack', target:rackTarget, done:() => (company.stats.stored || 0) > tutS().stored,
+   text:() => `Drive into the hall to a rack (yellow arrow = a free spot). Lift the pallet <b>just above the beam</b> with ${tutK('vorkOp')}, drive in straight, lower it (${tutK('vorkNeer')}) until it rests on the beam and back out. ${tutK('camWissel')} switches the camera — the fork camera helps! On the floor of the bottom level is fine too.`},
   {title:'That is your stock!', next:'Continue',
-   text:() => `Pallets in your racks are <b>stock</b>: you can sell them any time, and a customer truck can be loaded quickly from it. Unload the rest of the truck the same way — a supplier charges a waiting fee if it stays too long.`},
-  {title:'Sell to a customer', tab:'orders', hi:'[data-acc]', target:pcTarget, done:() => (company.stats.accepted || 0) > tutB().accepted, tick:tutOffer,
-   text:() => `Customers send orders. Go to the computer, open <b>📨 Orders</b> and press <b>Accept</b> on an order for goods you have in stock. Higher price than you paid = profit!`},
-  {title:'Load the customer truck', target:() => { const T = tutCust(); const p = T && T.state === 'parked' ? truckTop(T) : null; return p ? Object.assign(p, {label:'🚚 Customer truck'}) : padTarget('out', '🟦 Shipping pad'); }, done:() => (company.stats.shipped || 0) > tutB().shipped,
-   text:() => `The customer truck parks on the <b>blue SHIPPING pad</b>. Take the pallets it needs from your rack (they get a <b style="color:#7dff9a">green arrow</b>) and put them on its trailer. Load it before the 🏁 timer runs out for a <b>+${Math.round(FAST_BONUS*100)}% bonus</b>.` + shipLine()},
-  {title:'Hire help (optional)', tab:'staff', hi:'#pcHire', target:pcTarget, next:'Skip this step', done:() => (company.staff || []).length > tutB().staff,
+   text:() => `Pallets in your racks are <b>stock</b>: you can sell them any time, and a customer truck is loaded much faster from it (+${Math.round(FAST_BONUS*100)}% bonus). Unload the rest of the truck the same way — a supplier charges a waiting fee if it stays too long.`},
+  {title:'Get a customer order', tab:'orders', hi:'[data-acc]', target:pcTarget, done:() => (company.stats.accepted || 0) > tutS().accepted, tick:tutOffer,
+   text:() => `Customers send orders to the computer. Go to the office, open <b>📨 Orders</b> and press <b>Accept</b> on an order for goods you have in stock (🏁). A higher price than you paid = profit!`},
+  {title:'Load the customer truck', target:() => { const T = tutCust(); const p = T && T.state === 'parked' ? truckTop(T) : null; return p ? Object.assign(p, {label:'🚚 Customer truck'}) : padTarget('out', '🟦 Shipping pad'); }, done:() => (company.stats.shipped || 0) > tutS().shipped,
+   text:() => `The customer truck parks on the <b>blue SHIPPING pad</b>${tutCust() && tutCust().state !== 'parked' ? ' (it is on its way)' : ''}. Take the pallets it needs out of your rack (they get a <b style="color:#7dff9a">green arrow</b>) and put them on its trailer from the side. When everything is on, the truck leaves and you get paid. Load it before the 🏁 timer runs out for a <b>+${Math.round(FAST_BONUS*100)}% bonus</b>.` + shipLine()},
+  {title:'Win a new customer (optional)', tab:'customers', hi:'[data-cust]:not([disabled])', target:pcTarget, next:'Skip this step', done:() => company.customers.length > tutS().cust,
+   text:() => `More customers = more orders, and every customer you win makes <b>all</b> orders more valuable. On the computer open <b>🤝 Customers</b> and press <b>Win this customer</b> when you have enough money.`},
+  {title:'Hire help (optional)', tab:'staff', hi:'#pcHire', target:pcTarget, next:'Skip this step', done:() => (company.staff || []).length > tutS().staff,
    text:() => `Getting busy? On the computer open <b>👷 Staff</b> and hire a worker: they unload and load trucks by themselves. Each worker needs a forklift — buy more in <b>🚜 Fleet</b>.`},
   {title:'🎉 You are ready!', next:'Finish',
-   text:() => `Buy low, sell high: prices move all the time. Grow your company with more racks, extra plots, faster forklifts, staff, company vans and more customers. Good luck, boss!`},
+   text:() => `Buy low, sell high: prices move all the time. Grow your company with more racks, extra plots, faster forklifts, staff, company vans and more customers. Each tab on the computer explains itself at the top. Good luck, boss!`},
 ];
 const tutOn = () => !!(company && company.tut && company.tut.on && NET.mode !== 'client');
-const tutB = () => company.tut.base || (company.tut.base = {ordered:company.stats.ordered || 0, stored:company.stats.stored || 0, accepted:company.stats.accepted || 0, shipped:company.stats.shipped || 0, staff:(company.staff || []).length});
-function tutStart(){ company.tut = {on:1, i:0, fast:company.tut && company.tut.fast}; tutB(); if (!racksPlaced() && !invOf().bays) invOf().bays = 2; tutT = 0; tutRender(true); }
-function tutStop(done){ if (!company.tut) return; company.tut.on = 0; company.stats.goalsDone = 1; tutEl.style.display = 'none'; tutLbl.style.display = 'none'; tutBeacon.visible = false; tutPC(); if (done){ toast('🎓 Tutorial complete — have fun!', '#9dff7a'); sfx('ding'); } saveCompany(); }
-function tutNext(){ const t = company.tut; if (!t) return; t.i++; sfx('ding'); if (t.i >= TUT.length) tutStop(true); else { tutRender(true); if (panelOpen()) tutOpenTab(); } }
+const tutTour = () => tutOn() && !!(TUT[company.tut.i] || {}).tour;
+const tutNx = s => s && (typeof s.next === 'function' ? s.next() : s.next);
+// tellers op het moment dat een stap begint: een stap is pas klaar als je het in déze stap doet (nooit ongemerkt overslaan)
+const tutSnap = () => ({ordered:company.stats.ordered || 0, stored:company.stats.stored || 0, accepted:company.stats.accepted || 0, shipped:company.stats.shipped || 0, staff:(company.staff || []).length, racks:racksPlaced(), cust:company.customers.length});
+const tutS = () => { const t = company.tut; if (t.si !== t.i || !t.sb){ t.si = t.i; t.sb = tutSnap(); } return t.sb; };
+function tutStart(){ company.tut = {on:1, i:0, v:2, fast:company.tut && company.tut.fast}; if (!racksPlaced() && !invOf().bays) invOf().bays = 2; tutT = 0; tutRender(true); }
+function tutStop(done){ if (!company.tut) return; company.tut.on = 0; company.stats.goalsDone = 1; tutEl.style.display = 'none'; tutLbl.style.display = 'none'; tutBeacon.visible = false; tutPC(); if (panelOpen()) renderPC(); if (done){ toast('🎓 Tutorial complete — have fun!', '#9dff7a'); sfx('ding'); } saveCompany(); }
+function tutGo(i){ const t = company.tut; if (!t) return; t.i = i; sfx('ding'); if (t.i >= TUT.length) tutStop(true); else { tutRender(true); if (panelOpen()){ tutOpenTab(); renderPC(); } } }
+function tutNext(){ const t = company.tut; if (t) tutGo(t.i + 1); }
+function tutSkipTour(){ const t = company.tut; if (!t) return; let i = t.i; while (TUT[i] && TUT[i].tour) i++; tutGo(i); }
 function tutOpenTab(){ const s = TUT[company.tut.i]; if (s && s.tab && pcTab !== s.tab && $('pc').style.display === 'flex'){ pcTab = s.tab; renderPC(); } }
 
 // ---------- schermpje onderin + label bij het doel ----------
@@ -6914,11 +6979,11 @@ const tutEl = document.createElement('div'); tutEl.id = 'tut'; tutEl.className =
 const tutLbl = document.createElement('div'); tutLbl.id = 'tutLbl'; tutLbl.className = 'hud'; $('hudWrap').appendChild(tutLbl);
 const tutBan = document.createElement('div'); tutBan.id = 'tutBan'; document.querySelector('.pccard').insertBefore(tutBan, $('pcBody'));
 let tutT = 0, tutHtml = '';
-function tutHead(){ const t = company.tut, n = TUT.length; return `<div class="th">🎓 TUTORIAL ${t.i + 1}/${n}<i><b style="width:${(t.i/(n - 1)*100).toFixed(0)}%"></b></i><span class="tx2" data-tut="stop">✕ end tutorial</span></div>`; }
+function tutHead(){ const t = company.tut, n = TUT.length; return `<div class="th">🎓 TUTORIAL ${t.i + 1}/${n}<i><b style="width:${(t.i/(n - 1)*100).toFixed(0)}%"></b></i>${TUT[t.i] && TUT[t.i].tour ? '<span class="tx2" data-tut="skiptour">skip the tour ⏭</span>' : ''}<span class="tx2" data-tut="stop">✕ end tutorial</span></div>`; }
 function tutRender(force){
   if (!tutOn()){ tutEl.style.display = 'none'; return; }
   const s = TUT[company.tut.i]; if (!s){ tutStop(true); return; }
-  const btn = s.next ? `<div class="nx"><span class="tbtn" data-tut="next">${s.next} ▶</span> <span class="sub">or press <span class="kb2">Enter</span></span></div>` : '';
+  const nx = tutNx(s), btn = nx ? `<div class="nx"><span class="tbtn" data-tut="next">${nx} ▶</span> <span class="sub">or press <span class="kb2">Enter</span></span></div>` : '';
   const html = tutHead() + `<h4>${s.title}</h4><div class="tx">${s.text()}</div>` + btn;
   if (force || html !== tutHtml){ tutHtml = html; tutEl.innerHTML = html; }
   tutEl.style.display = (state === 'play' || state === 'pause') && !panelOpen() ? 'block' : 'none';   // in de computer staat de uitleg bovenin (banner)
@@ -6929,16 +6994,17 @@ function tutPC(){
   document.querySelectorAll('.tutHi').forEach(e => e.classList.remove('tutHi'));
   if (!tutOn() || $('pc').style.display !== 'flex'){ tutBan.style.display = 'none'; return; }
   const s = TUT[company.tut.i]; if (!s){ tutBan.style.display = 'none'; return; }
-  const h = tutHead() + `<b>${s.title}</b> — ${s.text()}${s.next ? ` <span class="tbtn" data-tut="next">${s.next} ▶</span>` : ''}${!s.tab && !s.next ? ' <span class="sub">(close the computer with Esc)</span>' : ''}`;
+  const nx = tutNx(s), h = tutHead() + `<b>${s.title}</b> — ${s.text()}${nx ? ` <span class="tbtn" data-tut="next">${nx} ▶</span>` : ''}${!s.tab && !nx ? ' <span class="sub">(close the computer with Esc)</span>' : ''}`;
   if (tutBan._h !== h){ tutBan._h = h; tutBan.innerHTML = h; }
   tutBan.style.display = 'block';
-  if (s.tab){ if (pcTab !== s.tab){ const t = document.querySelector(`#pcTabs .tab[data-p=${s.tab}]`); if (t) t.classList.add('tutHi'); } else if (s.hi){ const e = document.querySelector('#pcBody ' + s.hi); if (e) e.classList.add('tutHi'); } }
+  if (s.tab && s.hiTab){ const t = document.querySelector(`#pcTabs .tab[data-p=${s.tab}]`); if (t) t.classList.add('tutHi'); }
+  else if (s.tab){ if (pcTab !== s.tab){ const t = document.querySelector(`#pcTabs .tab[data-p=${s.tab}]`); if (t) t.classList.add('tutHi'); } else if (s.hi){ const e = document.querySelector('#pcBody ' + s.hi); if (e) e.classList.add('tutHi'); } }
 }
-for (const el of [tutEl, tutBan]) el.addEventListener('click', e => { const a = e.target.closest('[data-tut]'); if (!a || !tutOn()) return; if (a.dataset.tut === 'next') tutNext(); else tutStop(false); });
+for (const el of [tutEl, tutBan]) el.addEventListener('click', e => { const a = e.target.closest('[data-tut]'); if (!a || !tutOn()) return; if (a.dataset.tut === 'next') tutNext(); else if (a.dataset.tut === 'skiptour') tutSkipTour(); else tutStop(false); });
 addEventListener('keydown', e => {
   if (e.code !== 'Enter' || !tutOn() || askDone || (state !== 'play')) return;
   const a = document.activeElement; if (a && ['INPUT','SELECT','TEXTAREA'].includes(a.tagName)) return;
-  const s = TUT[company.tut.i]; if (s && s.next){ e.preventDefault(); tutNext(); }
+  const s = TUT[company.tut.i]; if (tutNx(s)){ e.preventDefault(); tutNext(); }
 });
 
 // ---------- gele pijl in de wereld boven het doel ----------
@@ -6953,12 +7019,16 @@ const tutBeacon = new THREE.Group();
 const tutV = new THREE.Vector3();
 function tutTick(dt){
   if (!tutOn() || (state !== 'play' && state !== 'pause') || !ME){ if (tutBeacon.visible || tutLbl.style.display !== 'none'){ tutBeacon.visible = false; tutLbl.style.display = 'none'; } if (!tutOn() && tutEl.style.display !== 'none') tutEl.style.display = 'none'; return; }
-  const t = company.tut; let s = TUT[t.i];
+  const t = company.tut;
+  // tutorial uit een oudere versie (13 stappen, zonder rondleiding): naar dezelfde stap in de nieuwe lijst
+  if (!t.v){ if (t.i) t.i = [0,1,10,11,12,13,14,15,16,17,18,20,21][t.i] ?? t.i; t.v = 2; }
+  let s = TUT[t.i];
   tutT -= dt;
   if (tutT <= 0){
     tutT = .25;
     // klaar met deze stap (of meteen meerdere als de speler al verder was)?
-    let n = 0; while (s && s.done && s.done() && n++ < 3){ t.i++; sfx('ding'); s = TUT[t.i]; if (!s){ tutStop(true); return; } if (panelOpen()) tutOpenTab(); }
+    tutBedScan();
+    let n = 0; while (s && s.done && s.done() && n++ < 3){ t.i++; sfx('ding'); s = TUT[t.i]; if (!s){ tutStop(true); return; } if (panelOpen()){ tutOpenTab(); renderPC(); } }
     if (s && s.tick && ((t.tk = (t.tk || 0) - .25) <= 0)){ t.tk = 4; s.tick(); }
     tutRender(false);
   }
