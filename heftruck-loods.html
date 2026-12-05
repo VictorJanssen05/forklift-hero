@@ -5193,90 +5193,128 @@ function rcFollow(npc, F, h, maxV){
   return 'go';
 }
 // =====================================================================
-//  SPIESEN: rij je met je vork vlot op iemand in, dan zit hij als een bbq-spiesje op je vork.
-//  Hij is 'dood' en komt terug bij het kantoor (E / spatie, of vanzelf). Bloed spuit eruit, druppelt mee
-//  en blijft op de vork tot je hem afspoelt bij de heftruck-wasplaats ten noorden van de loods.
-//  Slachtoffers: spelers te voet (online) en de vrachtwagenchauffeurs die naast hun wagen staan (ook solo).
-//  De host beslist (SKEW gaat mee in de snapshot); bloed, druppels en het waswater zijn alleen beeld.
+//  SPIESEN: rij je met je vork vlot op iemand in, dan hangt hij aan je vork (of erger).
+//  Waar de vork hem raakt bepaalt wat er gebeurt:
+//    laag (schenen)          → benen weggemaaid: hij valt om en staat na een paar tellen weer op
+//    romp, recht vooruit     → gespiesd als een bbq-spiesje: hangt aan de tand en bungelt mee
+//    romp, opzij (in een bocht) → dubbelgevouwen over de tand
+//    hoofdhoogte             → hoofd eraf, bloed uit de nek, het lijf zakt in elkaar
+//  'Dood' = terug bij het kantoor (E / spatie, of vanzelf). Het bloed blijft op de vork tot je hem afspoelt bij de
+//  heftruck-wasplaats ten noorden van de loods. Slachtoffers: spelers te voet (online) en de vrachtwagenchauffeurs.
+//  De host beslist (SKEW gaat mee in de snapshot); de lappenpoppen, bloed en waswater zijn alleen beeld, per machine.
 // =====================================================================
-const SKEW = [];   // {k:'p' speler | 't' chauffeur, id, F (heftruck-id), t0, by (id van de bestuurder)}
-const SKEW_V = 1.1, SKEW_AUTO = {p:25, t:14}, SKEW_MAX = 3;
+const SKEW = [];   // {k:'p' speler | 't' chauffeur, id, F (heftruck-id), t0, by, m (skew|fold|sweep|head), s/zt (plek op de vork), x,y,z, yaw, vx,vz, py}
+const SKEW_V = 1.1, SKEW_AUTO = {p:25, t:14}, SKEW_MAX = 3, SWEEP_T = 4.5;
 const WASH = {x0:.2, x1:4.6, z0:-9.9, z1:-5.9, sx:5.0, sz:-7.9};   // wasplaats: betonplaat + spoelbak aan de oostkant
 const _sq = new THREE.Quaternion(), _sv = new THREE.Vector3();
-// het slachtoffer ligt dwars over de tanden, buik omhoog (zijn voorkant = omhoog, zijn hoofd = opzij): de tanden gaan er dwars doorheen
-const SKEW_ROT = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V3(0, 1, 0), V3(0, 0, 1), V3(1, 0, 0)));
+const ATT = e => e.m === 'skew' || e.m === 'fold';   // hangt aan de vork
 // punt in het assenstelsel van de vork (x langs de tanden, y omhoog, z opzij) naar de wereld: natuurkunde, of het beeld (vloeiend)
 function forkPt(F, lx, ly, lz, vis){
   const t = vis ? F.vis.fkG.position : F.fk.translation(), r = vis ? F.vis.fkG.quaternion : F.fk.rotation();
   _sq.set(r.x, r.y, r.z, r.w); const v = V3(lx, ly, lz).applyQuaternion(_sq); return v.set(v.x + t.x, v.y + t.y, v.z + t.z);
 }
 function forkLocal(F, x, y, z){ const t = F.fk.translation(), r = F.fk.rotation(); _sq.set(r.x, r.y, r.z, r.w).invert(); return V3(x - t.x, y - t.y, z - t.z).applyQuaternion(_sq); }
-// waar op de tanden (1, 2 of 3 man: een dubbele kebab)
-function skewSlot(e){ const on = SKEW.filter(s => s.F === e.F).sort((a, b) => a.t0 - b.t0), i = Math.max(0, on.indexOf(e)), n = Math.max(1, on.length); return [[.6], [.86, .3], [.98, .56, .14]][Math.min(n, 3) - 1][Math.min(i, 2)]; }
+// een vrij plekje op de tanden (max 3 man: een dubbele kebab), anders null
+function skewFree(F, s){
+  const on = SKEW.filter(e => e.F === F.id && ATT(e));
+  if (on.length >= SKEW_MAX) return null;
+  for (const d of [0, .42, -.42, .84, -.84]){ const s1 = s + d; if (s1 < .28 || s1 > 1.1) continue; if (!on.some(e => Math.abs(e.s - s1) < .4)) return s1; }
+  return null;
+}
 const whoName = id => { const P = players.find(p => p.id === id); return P ? P.name : 'Someone'; };
 function skewName(e){ if (e.k === 'p') return whoName(e.id); const T = trucks.find(t => t.id === e.id); return T ? `the driver of ${T.label}` : 'a truck driver'; }
 function truckerSpot(T){ const p = T.drv.g.position; return truckWorld(T, p.x, 0, p.z); }
+const yawOf = (dx, dz) => Math.atan2(-dz, dx);   // kijkrichting (dx, dz) → draaiing van een poppetje
 // wie staat er te voet in de buurt (en kan dus aan de vork)
 function skewCands(){
   const c = [];
-  for (const P of players){ if (P.drive !== null || P.truck || P.skew || elapsed - (P.spawnT ?? -99) < 3) continue; c.push({k:'p', id:P.id, x:P.walk.x, y:P.walk.y || 0, z:P.walk.z, P}); }
-  for (const T of trucks){ if (T.state !== 'parked' || T.own || !T.drv || !T.pose || T.drvDead || elapsed - (T.drvBack ?? -99) < 3) continue; const s = truckerSpot(T); c.push({k:'t', id:T.id, x:s.x, y:s.y, z:s.z, T}); }
+  for (const P of players){ if (P.drive !== null || P.truck || P.skew || elapsed - (P.spawnT ?? -99) < 3) continue; c.push({k:'p', id:P.id, x:P.walk.x, y:P.walk.y || 0, z:P.walk.z, yaw:P.walk.face || 0, P}); }
+  for (const T of trucks){
+    if (T.state !== 'parked' || T.own || !T.drv || !T.pose || T.drvDead || elapsed - (T.drvBack ?? -99) < 3) continue;
+    const s = truckerSpot(T), f = V3(1, 0, 0).applyQuaternion(T.drv.g.getWorldQuaternion(new THREE.Quaternion()));
+    c.push({k:'t', id:T.id, x:s.x, y:s.y, z:s.z, yaw:yawOf(f.x, f.z), T});
+  }
   return c;
 }
 // host: elke natuurkundestap
 function skewerStep(h){
   for (const e of SKEW.slice()){
     const F = forklifts.find(f => f.id === e.F && f.ch);
-    if (!F || (e.k === 'p' && !players.some(p => p.id === e.id)) || (e.k === 't' && !trucks.some(t => t.id === e.id)) || elapsed - e.t0 > SKEW_AUTO[e.k]){ skewerEnd(e, 'time'); continue; }
-    if (e.k === 'p'){ const P = players.find(p => p.id === e.id), c = forkPt(F, skewSlot(e), .04, 0), W = P.walk; W.x = c.x; W.z = c.z; W.y = Math.max(0, c.y - CAP_C); W.spd = 0; W.vy = 0; }
+    if ((e.k === 'p' && !players.some(p => p.id === e.id)) || (e.k === 't' && !trucks.some(t => t.id === e.id))){ skewerEnd(e, 'time'); continue; }
+    if (e.m === 'sweep'){ if (elapsed - e.t0 > SWEEP_T) skewerEnd(e, 'getup'); continue; }
+    if ((ATT(e) && !F) || elapsed - e.t0 > SKEW_AUTO[e.k]){ skewerEnd(e, 'time'); continue; }
+    if (!ATT(e)) continue;
+    if (e.k === 'p'){ const P = players.find(p => p.id === e.id), c = forkPt(F, e.s, .04, e.zt), W = P.walk; W.x = c.x; W.z = c.z; W.y = Math.max(0, c.y - CAP_C); W.spd = 0; W.vy = 0; }
     F.blood = 1;
   }
   const cands = skewCands();
   if (cands.length) for (const F of forklifts){
-    if (!F.ch || !F.fk || !humanDriven(F) || loadOnFork(F) || SKEW.filter(e => e.F === F.id).length >= SKEW_MAX) continue;
-    const r = F.fk.rotation(); _sq.set(r.x, r.y, r.z, r.w); const fw = V3(1, 0, 0).applyQuaternion(_sq), lv = F.fk.linvel();
-    if (lv.x*fw.x + lv.y*fw.y + lv.z*fw.z < SKEW_V) continue;
-    const ty = F.fk.translation().y + .03;
+    if (!F.ch || !F.fk || !humanDriven(F) || loadOnFork(F)) continue;
+    const t = F.fk.translation(), lv = F.fk.linvel(), av = F.fk.angvel(), r = F.fk.rotation(); _sq.set(r.x, r.y, r.z, r.w);
+    const fw = V3(1, 0, 0).applyQuaternion(_sq), sd = V3(0, 0, 1).applyQuaternion(_sq), ty = t.y + .03;
     for (const c of cands){
       if (c.done || (c.k === 'p' && c.id === F.driver)) continue;
-      if (ty < c.y - .12 || ty > c.y + 1.75) continue;            // vork onder zijn voeten of boven zijn hoofd
+      const dy = ty - c.y;
+      if (dy < -.12 || dy > 1.92) continue;                       // vork onder zijn voeten of boven zijn hoofd
       if (c.y > .03 && c.y > ty - .1 && c.y < ty + .3) continue;  // hij staat zelf op de vork
-      const l = forkLocal(F, c.x, ty, c.z); if (l.x < .25 || l.x > 1.45 || Math.abs(l.z) > .55) continue;
-      c.done = 1; skewerAdd(c, F); break;
+      const l = forkLocal(F, c.x, ty, c.z); if (l.x < .2 || l.x > 1.45 || Math.abs(l.z) > .56) continue;
+      // snelheid van de vork op het raakpunt: in een bocht zwiept de vork opzij (draaien telt mee)
+      const rx = c.x - t.x, ry = ty - t.y, rz = c.z - t.z;
+      const vx = lv.x + av.y*rz - av.z*ry, vy = lv.y + av.z*rx - av.x*rz, vz = lv.z + av.x*ry - av.y*rx;
+      const vf = vx*fw.x + vy*fw.y + vz*fw.z, vs = vx*sd.x + vy*sd.y + vz*sd.z, hs = Math.hypot(vx, vz);
+      if (hs < SKEW_V || vf < -.2) continue;
+      // schuin opzij (bocht): de vork zwiept met de zijkant tegen hem aan → dubbelgevouwen
+      let m = dy < .4 ? 'sweep' : dy > 1.42 ? 'head' : Math.abs(vs) > .6 && Math.abs(vs) >= .5*Math.max(0, vf) ? 'fold' : 'skew', s = 0, zt = 0, yaw = c.yaw;
+      if (m === 'skew' || m === 'fold'){
+        s = skewFree(F, clamp(l.x, .3, 1.05));
+        if (s === null) m = 'sweep';
+        else if (m === 'skew'){ zt = Math.abs(l.z) < .13 ? 0 : Math.sign(l.z)*.25; yaw = yawOf(-fw.x, -fw.z); }   // met de buik naar de heftruck, de tand er dwars doorheen
+        else { zt = vs > 0 ? (l.z > .25 ? .25 : -.25) : (l.z < -.25 ? -.25 : .25); yaw = yawOf(-vx, -vz); }      // de tand die hem raakt; buik naar de tand
+      }
+      c.done = 1; skewerAdd(c, F, {m, s, zt, yaw, vx, vz, py:clamp(dy, .84, 1.32), fw}); break;
     }
   }
   washStep(h);
 }
-function skewerAdd(c, F){
-  const e = {k:c.k, id:c.id, F:F.id, t0:elapsed, by:F.driver}; SKEW.push(e);
-  const fresh = !(F.blood > .02); F.blood = 1;
+const SKEW_TXT = {
+  skew:  (d, v) => `🍢 ${d} skewered ${v}!`,
+  fold:  (d, v) => `🥨 ${d} folded ${v} over the fork!`,
+  sweep: (d, v) => `💫 ${d} swept ${v} off their feet!`,
+  head:  (d, v) => `💀 ${d} took ${v}'s head off!`};
+function skewerAdd(c, F, o){
+  const r3_ = v => Math.round(v*1000)/1000;
+  const e = {k:c.k, id:c.id, F:F.id, t0:elapsed, by:F.driver, m:o.m, s:r3_(o.s), zt:o.zt, x:r3_(c.x), y:r3_(c.y), z:r3_(c.z), yaw:r3_(o.yaw), vx:r3_(o.vx), vz:r3_(o.vz), py:r3_(o.py)};
+  SKEW.push(e);
+  const bloody = e.m !== 'sweep', fresh = bloody && !(F.blood > .02);
+  if (bloody) F.blood = 1;
   if (c.P){ c.P.skew = e; c.P.walk.spd = 0; c.P.walk.vy = 0; } else c.T.drvDead = true;
-  company.stats.skewers = (company.stats.skewers || 0) + 1;
+  if (bloody) company.stats.skewers = (company.stats.skewers || 0) + 1;
   const vic = skewName(e), drv = whoName(F.driver);
-  notify(null, 'toast', c.P ? `🍢 ${drv} skewered ${vic}!` : `🍢 ${drv} skewered ${vic}! Back in a moment...`, '#ff7b7b');
-  notify(null, 'sfx', 'splat');
-  if (c.P) notify(c.id, 'shake', .8);
+  notify(null, 'toast', SKEW_TXT[e.m](drv, vic) + (c.P || e.m === 'sweep' ? '' : ' Back in a moment...'), e.m === 'sweep' ? '#ffd27b' : '#ff7b7b');
+  notify(null, 'sfx', e.m === 'sweep' ? 'thud' : e.m === 'head' ? 'chop' : 'splat');
+  if (c.P) notify(c.id, 'shake', e.m === 'sweep' ? .5 : .8);
   if (fresh) notify(F.driver, 'toast', '🩸 Your fork is covered in blood — rinse it off at the FORKLIFT WASH, just north of the hall', '#ff9b9b');
-  const p = forkPt(F, skewSlot(e), .12, 0), r = F.fk.rotation(); _sq.set(r.x, r.y, r.z, r.w);
-  bloodBurstAll(p, V3(1, 0, 0).applyQuaternion(_sq), 70);
+  if (e.m === 'head') bloodBurstAll(V3(c.x, c.y + 1.55, c.z), V3(o.vx, 0, o.vz), 90);
+  else if (bloody) bloodBurstAll(forkPt(F, e.s, .12, e.zt), o.m === 'fold' ? V3(o.vx, 0, o.vz) : o.fw, 70);
 }
 function skewerEnd(e, how){
   const i = SKEW.indexOf(e); if (i < 0) return; SKEW.splice(i, 1);
   if (e.k === 'p'){
     const P = players.find(p => p.id === e.id); if (!P) return;
-    P.skew = null; const W = P.walk, a = Math.random()*Math.PI*2;
-    W.x = PLAYER_SPAWN.x + Math.cos(a)*.5; W.z = PLAYER_SPAWN.z + Math.sin(a)*.5; W.y = 0; W.vy = 0; W.spd = 0; P.spawnT = elapsed;
-    if (P === ME){ W.yaw = W.face = Math.PI; camYaw = 0; }
+    P.skew = null; const W = P.walk;
+    if (how === 'getup'){ const q = rdGetUp(e); W.x = q.x; W.z = q.z; W.y = e.y; }
+    else { const a = Math.random()*Math.PI*2; W.x = PLAYER_SPAWN.x + Math.cos(a)*.5; W.z = PLAYER_SPAWN.z + Math.sin(a)*.5; W.y = 0; if (P === ME){ W.yaw = W.face = Math.PI; camYaw = 0; } }
+    W.vy = 0; W.spd = 0; P.spawnT = elapsed;
     teleportBody(P);
-    notify(P.id, 'toast', how === 'wash' ? '🚿 You got hosed off the fork — back at the office' : '😵 You respawned at the office. Watch out for forks!', '#9dd7ff');
+    notify(P.id, 'toast', how === 'getup' ? '😵 You got back up. Watch out for forks!' : how === 'wash' ? '🚿 You got hosed off the fork — back at the office' : '😵 You respawned at the office. Watch out for forks!', '#9dd7ff');
   } else {
     const T = trucks.find(t => t.id === e.id);
-    if (T){ T.drvDead = false; T.drvBack = elapsed; if (T.state === 'parked' && T.pose && T.drv){ const s = truckerSpot(T); ftextAll(V3(s.x, s.y + 1.2, s.z), '😵 The driver is back (a bit pale)', '#ffd0d0'); } }
+    if (T){ T.drvDead = false; T.drvBack = elapsed; if (T.state === 'parked' && T.pose && T.drv){ const s = truckerSpot(T); ftextAll(V3(s.x, s.y + 1.2, s.z), how === 'getup' ? '😵 Ouch! The driver gets back up' : '😵 The driver is back (a bit pale)', '#ffd0d0'); } }
   }
 }
-// zelf terugkomen (E of spatie): pas na een tel, anders mis je het hele spektakel
+// zelf terugkomen (E of spatie): pas na een tel, anders mis je het hele spektakel. Weggemaaid = vanzelf weer opstaan.
 function requestRespawn(){
-  const e = ME && ME.skew; if (!e || elapsed - e.t0 < 1.5) return;
+  const e = ME && ME.skew; if (!e || e.m === 'sweep' || elapsed - e.t0 < 1.5) return;
   if (NET.mode === 'client') netSend({t:'cmd', c:'respawn'}); else skewerEnd(e, 'respawn');
 }
 // ---------- wasplaats: met de vork op de plaat stilstaan = afspoelen ----------
@@ -5284,25 +5322,27 @@ const onWash = F => { const t = F.fk.translation(); return t.x > WASH.x0 - .3 &&
 function washStep(h){
   for (const F of forklifts){
     if (!F.ch || !F.fk) continue;
-    const dirty = F.blood > .01 || SKEW.some(e => e.F === F.id);
+    const dirty = F.blood > .01 || SKEW.some(e => e.F === F.id && ATT(e));
     if (dirty && onWash(F) && Math.abs(fwdSpeed(F)) < .6){
       if (!(F.washP > 0) && humanDriven(F)) notify(F.driver, 'sfx', 'wash');
       F.washP = (F.washP || 0) + h/2.6;
       if (F.washP >= 1){
         F.washP = 0; F.blood = 0;
-        for (const e of SKEW.filter(e => e.F === F.id)) skewerEnd(e, 'wash');
+        for (const e of SKEW.filter(e => e.F === F.id && ATT(e))) skewerEnd(e, 'wash');
         if (humanDriven(F)){ notify(F.driver, 'toast', '🧽 Squeaky clean — the blood is gone!', '#9dff7a'); notify(F.driver, 'sfx', 'ding'); }
       }
     } else F.washP = 0;
   }
 }
 // ---------- netwerk: de host stuurt de lijst mee in elke snapshot ----------
-const skewNet = () => SKEW.map(e => [e.k, e.id, e.F, Math.round(e.t0*10)/10, e.by ?? -1]);
+const SKF = ['k', 'id', 'F', 't0', 'by', 'm', 's', 'zt', 'x', 'y', 'z', 'yaw', 'vx', 'vz', 'py'];
+const skewNet = () => SKEW.map(e => SKF.map(f => f === 't0' ? Math.round(e.t0*10)/10 : f === 'by' ? e.by ?? -1 : e[f]));
 function applySkew(list){
   const keep = new Set();
-  for (const [k, id, F, t0, by] of list || []){
-    let e = SKEW.find(s => s.k === k && s.id === id);
-    if (!e){ e = {k, id, F, t0, by}; SKEW.push(e); } else { e.F = F; e.t0 = t0; e.by = by; }
+  for (const a of list || []){
+    let e = SKEW.find(s => s.k === a[0] && s.id === a[1]);
+    if (!e){ e = {}; SKEW.push(e); }
+    SKF.forEach((f, i) => { e[f] = a[i]; }); e.m = e.m || 'skew'; e.s = e.s ?? .6; e.zt = e.zt ?? 0;
     keep.add(e);
   }
   for (let i = SKEW.length - 1; i >= 0; i--) if (!keep.has(SKEW[i])) SKEW.splice(i, 1);
@@ -5374,29 +5414,276 @@ function addStain(p){
   for (const [x, y, sx] of [[.2, .26, 1], [-.21, .3, .8], [.17, .05, .7]]){ const b = new THREE.Mesh(new THREE.SphereGeometry(.13, 8, 6), stainMat); b.scale.set(.25, 1.1*sx, 1.2*sx); b.position.set(x, y, (Math.random() - .5)*.1); g.add(b); }
   p.torso.add(g); p.stain = g; return g;
 }
-function poseSkew(p, F, e){
-  const G = F.vis.fkG, age = elapsed - e.t0, tw = age < 2.6 ? (2.6 - age)/2.6 : 0, s = Math.sin(age*23), c = Math.cos(age*17);
-  p.g.visible = true;
-  _sv.set(skewSlot(e), .04, -1.0).applyQuaternion(G.quaternion).add(G.position);
-  p.g.position.copy(_sv); p.g.quaternion.copy(G.quaternion).multiply(SKEW_ROT);
-  p.hips.position.y = p.hipY || .84; p.torso.rotation.z = .12*tw*s; p.head.rotation.z = .8 + .35*tw*c;
-  p.legs[0].hip.rotation.z = -.95 + .6*tw*s; p.legs[1].hip.rotation.z = -.75 - .6*tw*c;
-  for (const L of p.legs) L.knee.rotation.z = -.75 + .3*tw*c;
-  p.arms[0].sh.rotation.z = -1.35 + .7*tw*c; p.arms[1].sh.rotation.z = -1.15 - .7*tw*s;
-  for (const A of p.arms) A.el.rotation.z = .4 + .3*tw*s;
-  addStain(p).visible = true;
+// nekstompje (hoofd eraf)
+function neckStump(p){
+  if (p.stump) return p.stump;
+  const g = new THREE.Group(), red = M(0x8a0010, {roughness:.35}), bone = M(0xeee6d2, {roughness:.6});
+  const c = new THREE.Mesh(new THREE.CylinderGeometry(.1, .1, .03, 10), red); c.position.y = .7; g.add(c);
+  const b = new THREE.Mesh(new THREE.CylinderGeometry(.025, .025, .05, 6), bone); b.position.y = .72; g.add(b);
+  p.torso.add(g); p.stump = g; return g;
 }
-// elk beeld (ook bij een client): poppetjes op de vork, druppels, vlekken, bloed op de vork, waswater
+
+// =====================================================================
+//  LAPPENPOP (alleen beeld, elke machine rekent zelf): 18 punten met staafjes (Verlet), zwaartekracht, de vloer en de heftruck.
+//  Bekken en borst zijn twee blokken met een slappe taille ertussen.
+//  Gespiesd: het doorboorde blok zit om de tand en kan er alleen omheen draaien, de rest bungelt. Dubbelgevouwen: met de taille over de tand.
+//  Weggemaaid / hoofd eraf: los, valt op de grond (of op je vork). Armen, benen en hoofd bungelen en zwaaien mee.
+// =====================================================================
+const RDP = [   // rustpose in het poppetje: x voor, y omhoog, z opzij (voeten op 0), straal
+  [0, .76, -.12, .1], [0, .76, .12, .1], [0, 1.45, -.3, .1], [0, 1.45, .3, .1], [0, 1.58, 0, .08], [.2, 1.15, 0, .1],   // 0-5 heupgewrichten, schouders, nek, borst/buik
+  [0, 1.76, 0, .19],                                                                                                    // 6 hoofd
+  [.02, .38, -.12, .07], [.02, .38, .12, .07], [0, .06, -.12, .06], [0, .06, .12, .06],                                  // 7-10 knieën, voeten
+  [0, 1.15, -.3, .06], [0, 1.15, .3, .06], [.02, .84, -.3, .06], [.02, .84, .3, .06],                                    // 11-14 ellebogen, handen
+  [.16, .76, 0, .09], [0, .92, 0, .11], [-.16, .76, 0, .09]];                                                            // 15 bekken voor, 16 taille, 17 bekken achter
+const RD_LOW = [0, 1, 15, 16, 17], RD_UPP = [2, 3, 4, 5, 16], RD_TOR = new Set([...RD_LOW, ...RD_UPP]);
+const RDC = [];   // [a, b, lengte, 0 = staaf | 1 = niet dichterbij | 2 = niet verder]
+{
+  const d = (a, b) => Math.hypot(RDP[a][0] - RDP[b][0], RDP[a][1] - RDP[b][1], RDP[a][2] - RDP[b][2]);
+  for (const S of [RD_LOW, RD_UPP]) for (let i = 0; i < S.length; i++) for (let j = i + 1; j < S.length; j++) RDC.push([S[i], S[j], d(S[i], S[j]), 0]);
+  for (const [a, b] of [[4, 6], [0, 7], [1, 8], [7, 9], [8, 10], [2, 11], [3, 12], [11, 13], [12, 14]]) RDC.push([a, b, d(a, b), 0]);
+  // grenzen: taille (voorover ~95°, achterover ~45°, opzij, draaien), hoofd niet in de schouders, niet dubbelklappen, knieën niet in de buik, ledematen niet door elkaar
+  for (const [a, b, f] of [[4, 15, .6], [4, 17, .8], [2, 0, .85], [3, 1, .85], [2, 15, .9], [3, 15, .9], [5, 15, .25],
+    [6, 2, .85], [6, 3, .85], [6, 5, .6], [7, 4, .5], [8, 4, .5], [7, 5, .35], [8, 5, .35], [7, 15, .45], [8, 15, .45], [7, 17, .65], [8, 17, .65], [9, 0, .45], [10, 1, .45], [9, 4, .4], [10, 4, .4],
+    [7, 8, .55], [9, 10, .5], [13, 2, .4], [14, 3, .4], [11, 3, .6], [12, 2, .6], [13, 3, .5], [14, 2, .5], [13, 5, .3], [14, 5, .3]]) RDC.push([a, b, d(a, b)*f, 1]);
+  for (const [a, b, f] of [[2, 15, 1.1], [3, 15, 1.1]]) RDC.push([a, b, d(a, b)*f, 2]);
+}
+// de vork als blokken (vorkstelsel): twee tanden, hun opstaande deel en het vorkbord
+const FBOX = [[.025, 1.2, 0, .045, .19, .31], [.025, 1.2, 0, .045, -.31, -.19], [.025, .09, 0, .5, .19, .31], [.025, .09, 0, .5, -.31, -.19], [-.07, .045, 0, 1.2, -.53, .53]];
+const RAG = new Map(), RAG_H = 1/100, RAG_LS = RDP.map(() => V3());
+const RFa = {p:V3(), q:new THREE.Quaternion(), qi:new THREE.Quaternion()}, RFb = {p:V3(), q:new THREE.Quaternion(), qi:new THREE.Quaternion()};
+const _r1 = V3(), _r2 = V3(), _r3 = V3(), _up = V3(), _sd = V3(), _fw = V3(), _rm = new THREE.Matrix4(), _rq = new THREE.Quaternion(), _rqi = new THREE.Quaternion(), _rq2 = new THREE.Quaternion(), _rq3 = new THREE.Quaternion();
+const V_UP = V3(0, 1, 0), V_DOWN = V3(0, -1, 0);
+function rdFrame(T, F){ const G = F.vis.fkG; T.p.copy(G.position); T.q.copy(G.quaternion); T.qi.copy(T.q).invert(); return T; }
+const rdHip = (pt, o) => o.set((pt[0].x + pt[1].x)/2, (pt[0].y + pt[1].y)/2, (pt[0].z + pt[1].z)/2);
+// de draaiing van het bekken en van de borst uit de punten (x voor, y omhoog, z opzij)
+function rdLowQ(pt, out){
+  const sd = _sd.set(pt[1].x - pt[0].x, pt[1].y - pt[0].y, pt[1].z - pt[0].z).normalize(), fw = _fw.set(pt[15].x - pt[17].x, pt[15].y - pt[17].y, pt[15].z - pt[17].z);
+  fw.addScaledVector(sd, -fw.dot(sd)).normalize(); const up = _up.crossVectors(sd, fw);
+  return out.setFromRotationMatrix(_rm.makeBasis(fw, up, sd));
+}
+function rdUppQ(pt, out){
+  const sd = _sd.set(pt[3].x - pt[2].x, pt[3].y - pt[2].y, pt[3].z - pt[2].z).normalize(), up = _up.set((pt[2].x + pt[3].x)/2 - pt[16].x, (pt[2].y + pt[3].y)/2 - pt[16].y, (pt[2].z + pt[3].z)/2 - pt[16].z);
+  up.addScaledVector(sd, -up.dot(sd)).normalize(); const fw = _fw.crossVectors(up, sd);
+  return out.setFromRotationMatrix(_rm.makeBasis(fw, up, sd));
+}
+function rdMake(e, p, F){
+  const c = Math.cos(e.yaw), s = Math.sin(e.yaw), pt = [];
+  for (const [x, y, z, r] of RDP){ const wx = e.x + x*c + z*s, wz = e.z - x*s + z*c, wy = e.y + y; pt.push({x:wx, y:wy, z:wz, ox:wx, oy:wy, oz:wz, r, c:0, lx:0, ly:0, lz:0}); }
+  const R = {e, t0:e.t0, p, pt, acc:0, fp:null, fq:null, hq:new THREE.Quaternion(), hw:V3(), head:null, pool:0, pinL:e.py < .95 ? RD_LOW : RD_UPP};
+  R.pin = new Set(e.m === 'skew' ? R.pinL : []);
+  const h = RAG_H, kick = (i, vx, vy, vz) => { pt[i].ox -= vx*h; pt[i].oy -= vy*h; pt[i].oz -= vz*h; };
+  if (ATT(e) && F && F.vis){
+    // meteen op de vork: het hele poppetje schuift zo dat het geraakte punt op de tand zit
+    const B = rdFrame(RFb, F), hp = _r1.set(e.x, e.y + (e.m === 'skew' ? e.py : .92), e.z);
+    const tgt = e.m === 'skew' ? _r2.set(e.s, .022, e.zt) : _r2.set(e.s, .045 + .13, e.zt);
+    tgt.applyQuaternion(B.q).add(B.p);
+    const dx = tgt.x - hp.x, dy = tgt.y - hp.y, dz = tgt.z - hp.z;
+    for (const q of pt){ q.x += dx; q.y += dy; q.z += dz; q.ox += dx; q.oy += dy; q.oz += dz; }
+    if (e.m === 'fold'){
+      // hij klapt meteen om de tand: bovenlijf voorover over de tand, benen naar achteren, hoofd en voeten blijven achter
+      const W = pt[16], ax = V3(s, 0, c), bend = (ids, ang) => { for (const i of ids){ const q = pt[i], o = _r3.set(q.x - W.x, q.y - W.y, q.z - W.z).applyAxisAngle(ax, ang); q.x = q.ox = W.x + o.x; q.y = q.oy = W.y + o.y; q.z = q.oz = W.z + o.z; } };
+      bend([2, 3, 4, 5, 6, 11, 12, 13, 14], -1.0); bend([0, 1, 7, 8, 9, 10, 15, 17], .35);
+      for (const i of [2, 3, 4, 5, 6, 11, 12, 13, 14]) kick(i, -e.vx*.3, -.5, -e.vz*.3); for (const i of [7, 8, 9, 10]) kick(i, -e.vx*.3, 0, -e.vz*.3);
+    }
+  }
+  if (e.m === 'sweep'){   // benen weg: voeten en knieën gaan mee met de vork, het bovenlijf valt achterover
+    for (const i of [9, 10]) kick(i, e.vx*1.1, 1.4, e.vz*1.1);
+    for (const i of [7, 8]) kick(i, e.vx*.8, .7, e.vz*.8);
+    for (const i of [2, 3, 4, 6]) kick(i, -e.vx*.15, 0, -e.vz*.15);
+  }
+  if (e.m === 'head'){    // hoofd vliegt eraf, het lijf zakt door de knieën en valt om
+    kick(6, e.vx*.9 + (Math.random() - .5), 2.2 + Math.random(), e.vz*.9 + (Math.random() - .5));
+    R.hw.set(Math.random() - .5, Math.random() - .5, Math.random() - .5).normalize().multiplyScalar(6 + Math.random()*6);
+    for (const i of [7, 8]) kick(i, c*.9, 0, -s*.9);
+    for (const i of [2, 3, 4]) kick(i, e.vx*.25, 0, e.vz*.25);
+    p.head.visible = false;
+    R.head = p.head.clone(); R.head.visible = true; scene.add(R.head);
+    rdUppQ(pt, R.hq);
+    neckStump(p).visible = true;
+  }
+  return R;
+}
+function rdStep(R, dt){
+  const F = forklifts.find(f => f.id === R.e.F && f.ch && f.vis), G = F ? F.vis.fkG : null;
+  R.acc = Math.min(R.acc + dt, .05);
+  const n = Math.floor(R.acc/RAG_H); R.acc -= n*RAG_H;
+  if (G && !R.fp){ R.fp = G.position.clone(); R.fq = G.quaternion.clone(); }
+  // de heftruck zelf als blok (zonder vork): zo valt niemand door de mast of de cabine
+  if (F){ const C = F.vis.flG, f = _r1.set(1, 0, 0).applyQuaternion(C.quaternion), l = Math.hypot(f.x, f.z) || 1, S = F.model.s, gm = F.G || {PIVOT:{x:.72*S}, LIFT:{x:.1}, SIDE:{x:.04}};
+    R.cb = {x:C.position.x, z:C.position.z, c:f.x/l, s:f.z/l, x0:-1.95*S - .05, x1:gm.PIVOT.x + gm.LIFT.x + gm.SIDE.x - .14, hz:.62*S, y1:2.1*S}; } else R.cb = null;
+  for (let k = 1; k <= n; k++){
+    let A = null, B = null;
+    if (G){
+      A = RFa; A.p.copy(R.fp).lerp(G.position, (k - 1)/n); A.q.copy(R.fq).slerp(G.quaternion, (k - 1)/n); A.qi.copy(A.q).invert();
+      B = RFb; B.p.copy(R.fp).lerp(G.position, k/n); B.q.copy(R.fq).slerp(G.quaternion, k/n); B.qi.copy(B.q).invert();
+    }
+    rdSub(R, RAG_H, A, B);
+  }
+  if (G){ R.fp.copy(G.position); R.fq.copy(G.quaternion); }
+  const w = R.pt[16]; if (!(Math.abs(w.x - R.e.x) < 80 && Math.abs(w.z - R.e.z) < 80 && w.y > -1 && w.y < 30)) R.bad = 1;   // ontploft (NaN of weggeschoten): opnieuw
+}
+function rdSub(R, h, A, B){
+  const pt = R.pt, e = R.e, g = 9.8*h*h, off = e.m === 'head';
+  for (const q of pt){ const vx = (q.x - q.ox)*.998, vy = (q.y - q.oy)*.998, vz = (q.z - q.oz)*.998; q.ox = q.x; q.oy = q.y; q.oz = q.z; q.x += vx; q.y += vy - g; q.z += vz; q.c = 0; }
+  for (let it = 0; it < 6; it++){
+    for (const [a, b, L, k] of RDC){
+      if (off && (a === 6 || b === 6)) continue;
+      const P = pt[a], Q = pt[b], dx = Q.x - P.x, dy = Q.y - P.y, dz = Q.z - P.z, d = Math.hypot(dx, dy, dz) || 1e-6;
+      if (k === 1 ? d >= L : k === 2 && d <= L) continue;
+      const f = (d - L)/d*.5; P.x += dx*f; P.y += dy*f; P.z += dz*f; Q.x -= dx*f; Q.y -= dy*f; Q.z -= dz*f;
+    }
+    for (let i = 0; i < pt.length; i++) rdCollide(R, pt[i], i, B);
+    if (B) rdPin(R, B);
+  }
+  // wrijving: de vloer remt, de vork neemt mee
+  for (let i = 0; i < pt.length; i++){
+    const q = pt[i];
+    if (q.c === 1){ const f = off && i === 6 ? .012 : .3; q.ox += (q.x - q.ox)*f; q.oz += (q.z - q.oz)*f; q.oy = q.y; }
+    else if (q.c === 2 && A){
+      _r1.set(q.lx, q.ly, q.lz); const bx = _r2.copy(_r1).applyQuaternion(B.q).add(B.p), ax = _r1.applyQuaternion(A.q).add(A.p);
+      const fx = bx.x - ax.x, fy = bx.y - ax.y, fz = bx.z - ax.z;
+      q.ox = q.x - (fx + (q.x - q.ox - fx)*.55); q.oy = q.y - (fy + (q.y - q.oy - fy)*.55); q.oz = q.z - (fz + (q.z - q.oz - fz)*.55);
+    }
+  }
+  if (off){   // los hoofd: tolt in de lucht, rolt over de vloer
+    const q = pt[6];
+    if (q.c){ const vx = q.x - q.ox, vz = q.z - q.oz, sp = Math.hypot(vx, vz); R.hw.set(vz, 0, -vx).multiplyScalar(sp > 1e-5 ? 1/(q.r*h) : 0); }
+    const w = R.hw.length(); if (w > 1e-3){ _rq.setFromAxisAngle(_r1.copy(R.hw).divideScalar(w), w*h); R.hq.premultiply(_rq); }
+  }
+}
+function rdCollide(R, q, i, B){
+  if (q.y < q.r){ q.y = q.r; q.c = 1; }
+  const K = R.cb;
+  if (K){
+    const dx = q.x - K.x, dz = q.z - K.z, lx = dx*K.c + dz*K.s, lz = -dx*K.s + dz*K.c, r = q.r;
+    if (lx > K.x0 - r && lx < K.x1 + r && Math.abs(lz) < K.hz + r && q.y < K.y1 + r){
+      const pen = [lx - K.x0 + r, K.x1 + r - lx, lz + K.hz + r, K.hz + r - lz, K.y1 + r - q.y];
+      let m = 0; for (let j = 1; j < 5; j++) if (pen[j] < pen[m]) m = j;
+      let nx = lx, nz = lz;
+      if (m === 0) nx = K.x0 - r; else if (m === 1) nx = K.x1 + r; else if (m === 2) nz = -K.hz - r; else if (m === 3) nz = K.hz + r; else q.y = K.y1 + r;
+      q.x = K.x + nx*K.c - nz*K.s; q.z = K.z + nx*K.s + nz*K.c;
+    }
+  }
+  if (!B) return;
+  const L = _r1.set(q.x - B.p.x, q.y - B.p.y, q.z - B.p.z).applyQuaternion(B.qi), r = q.r;
+  if (L.x > 1.6 || L.x < -.7 || L.y > 1.5 || L.y < -.4 || Math.abs(L.z) > .9) return;
+  let hit = false;
+  for (let b = R.e.m === 'skew' && R.pin.has(i) ? 4 : 0; b < 5; b++){   // de tand zit door het doorboorde blok heen: dat botst alleen met het vorkbord
+    const X = FBOX[b];
+    if (L.x < X[0] - r || L.x > X[1] + r || L.y < X[2] - r || L.y > X[3] + r || L.z < X[4] - r || L.z > X[5] + r) continue;
+    const pen = [L.x - X[0] + r, X[1] + r - L.x, L.y - X[2] + r, X[3] + r - L.y, L.z - X[4] + r, X[5] + r - L.z];
+    let m = 0; for (let j = 1; j < 6; j++) if (pen[j] < pen[m]) m = j;
+    if (m === 0) L.x = X[0] - r; else if (m === 1) L.x = X[1] + r; else if (m === 2) L.y = X[2] - r; else if (m === 3) L.y = X[3] + r; else if (m === 4) L.z = X[4] - r; else L.z = X[5] + r;
+    hit = true;
+  }
+  if (!hit) return;
+  q.c = 2; q.lx = L.x; q.ly = L.y; q.lz = L.z;
+  L.applyQuaternion(B.q).add(B.p); q.x = L.x; q.y = Math.max(q.r, L.y); q.z = L.z;
+}
+function rdPin(R, B){
+  const e = R.e, pt = R.pt;
+  if (e.m === 'skew'){
+    // het doorboorde blok (bekken of borst) staat loodrecht op de tand, buik naar de heftruck; het geraakte punt zit precies op de tand
+    const S = R.pinL, Ls = RAG_LS, low = S === RD_LOW;
+    for (const i of S){ const L = Ls[i].set(pt[i].x - B.p.x, pt[i].y - B.p.y, pt[i].z - B.p.z).applyQuaternion(B.qi); L.x = e.s - RDP[i][0]; if (e.zt === 0) L.z = -RDP[i][2]; }
+    // het geraakte punt: op de middellijn van het blok, op hoogte py
+    const a = Ls[16], bY = low ? (Ls[0].y + Ls[1].y)/2 : (Ls[2].y + Ls[3].y)/2, bZ = low ? (Ls[0].z + Ls[1].z)/2 : (Ls[2].z + Ls[3].z)/2;
+    const y0 = low ? .76 : .92, y1 = low ? .92 : 1.45, f = (e.py - y0)/(y1 - y0);
+    const cy = low ? bY + (a.y - bY)*f : a.y + (bY - a.y)*f, cz = low ? bZ + (a.z - bZ)*f : a.z + (bZ - a.z)*f;
+    const dy = .022 - cy, dz = e.zt - cz;
+    for (const i of S){ const L = Ls[i]; L.y += dy; L.z += dz; L.applyQuaternion(B.q).add(B.p); pt[i].x = L.x; pt[i].y = L.y; pt[i].z = L.z; }
+  } else if (e.m === 'fold'){
+    // met de taille over de tand: een kogelgewricht net boven de tand, de rest hangt eraan
+    const t = _r2.set(e.s, .045 + .13, e.zt).applyQuaternion(B.q).add(B.p), q = pt[16];
+    q.x = t.x; q.y = t.y; q.z = t.z;
+  }
+}
+// de punten → het poppetje (heupen/romp als één blok, dijen/bovenarmen draaien vrij, knieën/ellebogen scharnieren)
+function rdLimb(j1, j2, a, b, c, Qp, Qpi, knee){
+  const d = _r1.set(b.x - a.x, b.y - a.y, b.z - a.z).normalize().applyQuaternion(Qpi);
+  _rq2.setFromUnitVectors(V_DOWN, d);
+  _rq3.copy(Qp).multiply(_rq2).invert();
+  const s = _r2.set(c.x - b.x, c.y - b.y, c.z - b.z).normalize().applyQuaternion(_rq3);
+  if (Math.hypot(s.x, s.z) > .2){   // draai het been/de arm zo dat de knie naar achter / de elleboog naar voor knikt
+    let ph = (knee ? Math.PI : 0) - Math.atan2(s.z, s.x); ph = Math.atan2(Math.sin(ph), Math.cos(ph)); ph = clamp(ph, -.9, .9);
+    _rq2.multiply(_rq.setFromAxisAngle(V_UP, ph)); s.applyAxisAngle(V_UP, -ph);
+  }
+  j1.quaternion.copy(_rq2);
+  const th = Math.atan2(s.x, -s.y);
+  j2.rotation.set(0, 0, knee ? clamp(th, -2.5, .05) : clamp(th, -.05, 2.6));
+}
+function rdApply(R){
+  const p = R.p, pt = R.pt;
+  p.g.visible = true; p.g.position.set(0, 0, 0); p.g.quaternion.identity(); p.root.position.set(0, 0, 0); p.root.quaternion.identity();
+  const Ql = rdLowQ(pt, new THREE.Quaternion()), Qli = Ql.clone().invert(), Qt = rdUppQ(pt, new THREE.Quaternion()), Qti = Qt.clone().invert();
+  const upl = _r3.set(0, 1, 0).applyQuaternion(Ql);
+  p.hips.position.set(pt[16].x - upl.x*.08, pt[16].y - upl.y*.08, pt[16].z - upl.z*.08); p.hips.quaternion.copy(Ql);
+  p.torso.quaternion.copy(Qli).multiply(Qt);
+  for (let i = 0; i < 2; i++){
+    rdLimb(p.legs[i].hip, p.legs[i].knee, pt[i], pt[7 + i], pt[9 + i], Ql, Qli, true);
+    rdLimb(p.arms[i].sh, p.arms[i].el, pt[2 + i], pt[11 + i], pt[13 + i], Qt, Qti, false);
+  }
+  if (R.head){ R.head.position.set(pt[6].x, pt[6].y, pt[6].z); R.head.quaternion.copy(R.hq); }
+  else {
+    const d = _r1.set(pt[6].x - pt[4].x, pt[6].y - pt[4].y, pt[6].z - pt[4].z).normalize().applyQuaternion(Qti);
+    p.head.quaternion.setFromUnitVectors(V_UP, d); p.head.position.set(d.x*.18, .66 + d.y*.18, d.z*.18);
+  }
+}
+// terug naar een gewoon poppetje (rustpose; animPerson doet de rest)
+function rdRelease(R){
+  const p = R.p;
+  if (R.head){ scene.remove(R.head); R.head = null; }
+  p.head.visible = true; if (p.stump) p.stump.visible = false;
+  p.root.position.set(0, 0, 0); p.root.quaternion.identity();
+  p.hips.position.set(0, p.hipY || .84, 0); p.hips.quaternion.identity(); p.torso.quaternion.identity();
+  p.head.position.set(0, .84, 0); p.head.quaternion.identity();
+  for (const L of p.legs){ L.hip.quaternion.identity(); L.knee.quaternion.identity(); }
+  p.arms[0].sh.rotation.set(-.12, 0, 0); p.arms[1].sh.rotation.set(.12, 0, 0); for (const A of p.arms) A.el.rotation.set(0, 0, .15);
+  const P = R.e.k === 'p' ? players.find(q => q.id === R.e.id) : null;
+  if (P && P.person === p){ p.g.position.set(P.walk.x, P.walk.y || 0, P.walk.z); p.g.rotation.set(0, P.walk.face || 0, 0); }
+}
+// waar staat een weggemaaid slachtoffer op (host): bij zijn heupen, maar niet midden op een vork
+function rdGetUp(e){
+  const R = RAG.get(e); let x = e.x, z = e.z;
+  if (R){ const hp = rdHip(R.pt, _r1); x = hp.x; z = hp.z; }
+  for (const F of forklifts){
+    if (!F.ch || !F.fk) continue;
+    const l = forkLocal(F, x, F.fk.translation().y, z);
+    if (l.x > -1.2 && l.x < 1.5 && Math.abs(l.z) < .8){ const q = forkPt(F, Math.max(.3, l.x), 0, (l.z < 0 ? -1 : 1)*1.05); x = q.x; z = q.z; }
+  }
+  return {x, z};
+}
+function rdOf(e){ return e ? RAG.get(e) || null : null; }
+
+// elk beeld (ook bij een client): lappenpoppen, bloed eruit, druppels, vlekken, bloed op de vork, waswater
 let washFxT = 0;
 function fxStep(dt){
+  for (const [e, R] of RAG) if (!SKEW.includes(e) || R.t0 !== e.t0 || R.bad){ rdRelease(R); RAG.delete(e); }
   const live = new Set();
   for (const e of SKEW){
-    const F = forklifts.find(f => f.id === e.F); if (!F || !F.vis || !F.ch) continue;
-    const p = skewModel(e); if (!p) continue; live.add(p);
-    poseSkew(p, F, e);
-    const age = elapsed - e.t0, rate = age < 10 ? 14 : age < 25 ? 3 : 1;
-    if (Math.random() < rate*dt){ const c = forkPt(F, skewSlot(e) + (Math.random() - .5)*.4, -.05, (Math.random() - .5)*1.1, true); fxAdd(c.x, c.y, c.z, (Math.random() - .5)*.3, -.3, (Math.random() - .5)*.3, .7 + Math.random()*.6); }
-    if (e.k === 'p' && players.find(q => q.id === e.id) === ME){ const c = forkPt(F, skewSlot(e), .04, 0, true), W = ME.walk; W.x = c.x; W.z = c.z; W.y = Math.max(0, c.y - CAP_C); }
+    const p = skewModel(e); if (!p) continue;
+    const F = forklifts.find(f => f.id === e.F && f.ch && f.vis);
+    let R = RAG.get(e);
+    if (!R){ if (ATT(e) && !F) continue; R = rdMake(e, p, F); RAG.set(e, R); }
+    live.add(p);
+    try { rdStep(R, dt); rdApply(R); } catch(err){ R.bad = 1; if (!fxStep.err){ fxStep.err = 1; console.error('ragdoll', err); } }
+    const pt = R.pt, age = elapsed - e.t0;
+    if (e.m !== 'sweep') addStain(p).visible = true;
+    if (ATT(e)){   // druppelt van het lijf
+      const rate = age < 10 ? 14 : age < 25 ? 3 : 1;
+      if (Math.random() < rate*dt){ const q = pt[[0, 1, 5, 5, 2, 3][Math.random()*6|0]]; fxAdd(q.x + (Math.random() - .5)*.15, q.y - .05, q.z + (Math.random() - .5)*.15, (Math.random() - .5)*.3, -.3, (Math.random() - .5)*.3, .7 + Math.random()*.6); }
+      if (e.k === 'p' && F && players.find(q => q.id === e.id) === ME){ const c = forkPt(F, e.s, .04, e.zt, true), W = ME.walk; W.x = c.x; W.z = c.z; W.y = Math.max(0, c.y - CAP_C); }
+    }
+    if (e.m === 'head'){   // fontein uit de nek (op het ritme van het hart), druppels uit het hoofd, een plas eronder
+      const n = pt[4], hp = rdHip(pt, _r1), d = _r2.set(n.x - hp.x, n.y - hp.y, n.z - hp.z).normalize();
+      if (age < 7){
+        const pulse = .5 + .5*Math.sin(age*9), sp = Math.max(.6, 3.4 - age*.4)*(.55 + .45*pulse), k = Math.round(dt*90*(.4 + pulse));
+        for (let i = 0; i < k; i++) fxAdd(n.x + d.x*.06, n.y + d.y*.06, n.z + d.z*.06, (d.x + (Math.random() - .5)*.35)*sp, (d.y + (Math.random() - .5)*.35)*sp + .6, (d.z + (Math.random() - .5)*.35)*sp, .6 + Math.random()*.9);
+      }
+      if (age < 4 && Math.random() < 8*dt){ const q = pt[6]; fxAdd(q.x, q.y - .1, q.z, (Math.random() - .5)*.4, -.2, (Math.random() - .5)*.4, .6); }
+      R.pool -= dt;
+      if (age < 9 && R.pool <= 0 && n.y < .55){ R.pool = .7; splatAdd(n.x + d.x*.25 + (Math.random() - .5)*.2, n.z + d.z*.25 + (Math.random() - .5)*.2, .25 + Math.min(age, 8)*.07); }
+    }
   }
   for (const [id, m] of SKM) if (!live.has(m)){ m.g.visible = false; if (!trucks.some(t => t.id === id)){ scene.remove(m.g); SKM.delete(id); } }
   for (const P of players) if (P.person.stain && !P.skew) P.person.stain.visible = false;
@@ -5430,20 +5717,26 @@ function fxStep(dt){
   splatUpdate(dt);
 }
 function skewCam(dt){
-  const F = forklifts.find(f => f.id === ME.skew.F); if (!F || !F.vis || !F.ch) return false;
-  const c = forkPt(F, skewSlot(ME.skew), .1, 0, true), a = performance.now()/7000 + camYaw;
-  const want = camCollide(c, V3(c.x + Math.cos(a)*4.6, c.y + 2.3, c.z - Math.sin(a)*4.6));
+  const R = rdOf(ME.skew); if (!R) return false;
+  const hd = R.e.m === 'head', q = hd ? R.pt[6] : rdHip(R.pt, _r1), c = V3(q.x, q.y + (hd ? .1 : .25), q.z), a = performance.now()/7000 + camYaw;
+  const want = camCollide(c, V3(c.x + Math.cos(a)*(hd ? 3.2 : 4.6), c.y + (hd ? 1.5 : 2.3), c.z - Math.sin(a)*(hd ? 3.2 : 4.6)));
   camPos.lerp(want, 1 - Math.exp(-dt*3)); camLook.lerp(c, 1 - Math.exp(-dt*6)); return true;
 }
 // ---------- HUD: 'je bent gespiesd' en een wijzer naar de wasplaats als je vork bebloed is ----------
+const DEAD_TXT = {
+  skew:  ['🍢 SKEWERED!', d => `${d} put you on the fork like a BBQ skewer`],
+  fold:  ['🥨 FOLDED!', d => `${d} folded you over the fork like a wet towel`],
+  sweep: ['💫 SWEPT OFF YOUR FEET!', d => `${d} took your legs out`],
+  head:  ['💀 HEAD OFF!', d => `${d} took your head off with the forks`]};
 function skewHud(){
   const e = ME && ME.skew, el = $('dead');
   if (!e || state !== 'play'){ if (el.style.display !== 'none') el.style.display = 'none'; }
   else {
     el.style.display = 'flex';
-    $('deadBy').textContent = `${whoName(e.by)} put you on the fork like a BBQ skewer`;
-    const age = elapsed - e.t0, left = Math.max(0, Math.ceil(SKEW_AUTO.p - age));
-    $('deadHint').textContent = age < 1.5 ? '' : `Press ${keyName(SET.keys.gebruik[0])} to respawn at the office (automatic in ${left} s)`;
+    const T = DEAD_TXT[e.m] || DEAD_TXT.skew, age = elapsed - e.t0;
+    el.firstElementChild.textContent = T[0]; $('deadBy').textContent = T[1](whoName(e.by));
+    $('deadHint').textContent = e.m === 'sweep' ? `Getting back up in ${Math.max(0, Math.ceil(SWEEP_T - age))} s...`
+      : age < 1.5 ? '' : `Press ${keyName(SET.keys.gebruik[0])} to respawn at the office (automatic in ${Math.max(0, Math.ceil(SKEW_AUTO.p - age))} s)`;
   }
   const tg = $('washTag'), show = state === 'play' && MF && (MF.blood || 0) > .01;
   if (!show){ if (tg.style.display !== 'none') tg.style.display = 'none'; return; }
@@ -5627,7 +5920,7 @@ function onHostData(conn, d){
 function hostCmd(P, d){
   if (d.c === 'enter'){ const F = forklifts.find(f => f.id === d.id); if (!enterForklift(P, F)) notify(P.id,'toast','That forklift is not free','#ffcf5a'); }
   else if (d.c === 'exit') exitForklift(P);
-  else if (d.c === 'respawn'){ const e = P.skew; if (e && elapsed - e.t0 >= 1.5) skewerEnd(e, 'respawn'); }
+  else if (d.c === 'respawn'){ const e = P.skew; if (e && e.m !== 'sweep' && elapsed - e.t0 >= 1.5) skewerEnd(e, 'respawn'); }
   else if (d.c === 'door'){ const dk = docks[d.d]; if (dk) toggleDoor(dk); }
   else if (d.c === 'clean'){ const Q = pallets.find(p => p.id === d.id); if (Q) doClean(Q, d.bi); }
   else if (d.c === 'enterTruck'){ const T = trucks.find(t => t.id === d.id); const e = enterTruck(P, T); if (e) notify(P.id, 'toast', e, '#ffcf5a'); }
@@ -6076,6 +6369,9 @@ function sfx(type){
   if (type === 'pickup'){ tone('sine',520,780,.12,.18); }
   // spiesen: natte klap, een kreet die wegzakt en een plons
   if (type === 'splat'){ noiseHit(900,.7); tone('sine',95,38,.35,.25); tone('sawtooth',560,150,.7,.07,.05); tone('square',420,120,.55,.04,.08); noiseHit(2200,.25); }
+  // benen weggemaaid: doffe dreun en een 'oef'; hoofd eraf: metalen 'sjing' en dan de natte klap
+  if (type === 'thud'){ noiseHit(350,.6); tone('sine',85,40,.3,.3); tone('triangle',320,180,.25,.06,.04); }
+  if (type === 'chop'){ tone('sawtooth',2600,700,.18,.06); tone('sine',3400,2900,.35,.05); noiseHit(1400,.55); tone('sine',90,40,.3,.2,.05); tone('sawtooth',600,140,.8,.06,.12); }
   // hogedrukspuit: ruisen (2,5 s)
   if (type === 'wash'){ const s = actx.createBufferSource(); s.buffer = noiseBuf; s.loop = true; const hp = actx.createBiquadFilter(); hp.type = 'bandpass'; hp.frequency.value = 3200; hp.Q.value = .6; const g = actx.createGain(), t = actx.currentTime; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.22, t + .15); g.gain.setValueAtTime(.22, t + 2.3); g.gain.exponentialRampToValueAtTime(.0001, t + 2.7); s.connect(hp).connect(g).connect(master); s.start(t); s.stop(t + 2.8); }
 }
@@ -7465,7 +7761,7 @@ window.__g = {get OBST(){return OBST;}, world, unitPrice, orderCost, expressCost
   pcAction, doPC, openComputer, closePC, renderPC, setPcTab(t){ pcTab = t; renderPC(); }, toggleWalk, enterForklift, exitForklift, interactTarget, useTarget, toggleDoor, resetForklift, placeOrder, acceptOffer, genOffer, economyStep,
   get elapsed(){return elapsed;}, set elapsed(v){ elapsed = v; }, truckPose, truckWorld, TTYPES, ownVehicle, acceptOwn, staff, hireStaff, findTask, resetPallet, palletAim, STATIONS, stations, buildGround, bedSlotWorld, get TRACK(){return TRACK;}, truckLocal, bedPallets, makePlayer, teleportBody, buildForkliftPhysics, newCompanyNow, hostGame, joinGame,
   enterTruck, exitTruck, parkAssistOk, navRoute, navTarget, truckNear, SHOPS, truckSide, RCN, renderer, scene, camera, physicsStep, syncVisuals, updateHUD,
-  SKEW, WASH, FXP, SPL, requestRespawn, skewerEnd, PLAYER_SPAWN, placeClear, get camMode(){return camMode;}, snapshot, onClientData, hostCmd,
+  SKEW, WASH, FXP, SPL, requestRespawn, skewerEnd, skewerStep, RAG, THREE, updateCamera, PLAYER_SPAWN, placeClear, get camMode(){return camMode;}, snapshot, onClientData, hostCmd,
   setCam(n){ camMode = n; camYaw = 0; camPitchFP = -.24; }, liftRect, rectDepth, strapTime, upgCost, UPGRADES, runIn, approachFor, forkReach, slotDir,
   step(n){ ALPHA = 1; for (let i=0;i<n;i++){ physicsStep(PHYS_DT); NET.tick++; } syncVisuals(1/60); updateCamera(1/60); updateHUD(1/60); updateGhosts(); updateMarkers(); renderer.shadowMap.needsUpdate = true; renderer.render(scene,camera); }};
 let last = performance.now(), ghostT = 0, coT = 0, frameN = 0;
