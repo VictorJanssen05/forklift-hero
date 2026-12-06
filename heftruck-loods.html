@@ -1180,6 +1180,8 @@ const fbm = (x, z) => vnoise(x/46, z/46)*.55 + vnoise(x/19, z/19)*.3 + vnoise(x/
 const POND = {x:96, z:34, r:15};
 // het dorp: dwarsstraten, twee zijstraten, winkels van je klanten op vaste kavels
 const TOWN_Z = [230, 290, 350, 410], TOWN_W = -72, TOWN_E = 6;
+// de dwarsstraten aan de twee uiteinden: de zijstraten lopen niet meer dood, het dorp is rondom bereikbaar
+const TOWN_END = [190, 470], TOWN_XS = [TOWN_END[0], ...TOWN_Z, TOWN_END[1]];
 // de geheime achterkamer (het casino, src/16f): een gewoon huis tussen de andere, met een stalen zijdeur aan de zuidkant
 const BACKROOM = {x:-3, z:380, ry:Math.PI/2, w:8.6, d:7.2};
 const SHOP_SLOTS = []; for (const zs of TOWN_Z){ for (const x of [-21, -9, 15]) SHOP_SLOTS.push({x, zs, east:true}); for (const x of [-51, -62, -84]) SHOP_SLOTS.push({x, zs, east:false}); }
@@ -1218,27 +1220,47 @@ function terrainH(x, z){
   const N = 230, SIZE = 760, geo = new THREE.PlaneGeometry(SIZE, 1, N, ZR.length - 1); geo.rotateX(-Math.PI/2);
   const pos = geo.attributes.position;
   for (let k=0; k<pos.count; k++){ const row = Math.floor(k/(N + 1)), x = pos.getX(k) + 10, z = ZR[row]; pos.setZ(k, z); pos.setY(k, terrainH(x, z)); }
-  const g2 = geo.toNonIndexed(); g2.computeVertexNormals();
-  const P = g2.attributes.position, cols = new Float32Array(P.count*3), c = new THREE.Color();
-  const palette = [0x3d6a22, 0x386320, 0x437026, 0x4a772b].map(h => new THREE.Color(h));
-  const HIGH = new THREE.Color(0x56723a), ROCK = new THREE.Color(0x7a6f5e), DIRT = new THREE.Color(0x9c7a4c), SHORE = new THREE.Color(0xb8a676);
-  for (let k=0; k<P.count; k+=3){
-    const x = (P.getX(k)+P.getX(k+1)+P.getX(k+2))/3 + 10, z = (P.getZ(k)+P.getZ(k+1)+P.getZ(k+2))/3, y = (P.getY(k)+P.getY(k+1)+P.getY(k+2))/3;
-    const n = vnoise(x/9, z/9), steep = Math.abs(P.getY(k) - P.getY(k+1)) + Math.abs(P.getY(k) - P.getY(k+2));
-    const base = palette[Math.floor(vnoise(x/5.3, z/5.7)*palette.length*.999)];
-    c.copy(base);
+  // kleur per hoekpunt (vloeiend verloop, geen losse driehoeken) en een grastextuur erover; uv in meters
+  const P = geo.attributes.position, cols = new Float32Array(P.count*3), uvs = new Float32Array(P.count*2), c = new THREE.Color();
+  const palette = [0x4a7a2a, 0x447326, 0x4f7f2e, 0x568632].map(h => new THREE.Color(h));
+  const HIGH = new THREE.Color(0x62783f), ROCK = new THREE.Color(0x857a66), DIRT = new THREE.Color(0xa58457), SHORE = new THREE.Color(0xbfae7e);
+  const inR = (x, z, r, m = 0) => x > r.x0 - m && x < r.x1 + m && z > r.z0 - m && z < r.z1 + m;
+  const sm = (e0, e1, v) => { const t = Math.min(1, Math.max(0, (v - e0)/(e1 - e0))); return t*t*(3 - 2*t); };
+  for (let k=0; k<P.count; k++){
+    const x = P.getX(k) + 10, z = P.getZ(k), y = P.getY(k);
+    uvs[k*2] = x/4.5; uvs[k*2 + 1] = z/4.5;
+    const steep = Math.abs(terrainH(x + 1.65, z) - terrainH(x - 1.65, z)) + Math.abs(terrainH(x, z + 1.65) - terrainH(x, z - 1.65));
+    // zachte mengeling van de groentinten (geen harde vlakken)
+    const f = vnoise(x/11, z/13)*(palette.length - 1), i0 = Math.floor(f);
+    c.copy(palette[i0]).lerp(palette[Math.min(palette.length - 1, i0 + 1)], f - i0);
     if (y > 22) c.lerp(HIGH, Math.min(.8, (y-22)/16));
-    if (steep > 3) c.lerp(ROCK, .5);
-    if (n > .78 && y > .5) c.lerp(DIRT, .55);     // zandpaadjes en kale plekken
-    const inR = (r, m = 0) => x > r.x0 - m && x < r.x1 + m && z > r.z0 - m && z < r.z1 + m;
-    if (inR(SITE_DIRT, -1)) c.lerp(DIRT, .5);   // onder de bouwgrond (die ligt er als vlak overheen)
-    else if (Math.abs(Math.abs(x + 33) - 8.5) < 1.6 && (z > 64 || z < -90) && z < 185) c.lerp(DIRT, .45);   // zandberm langs de grote weg
-    if (y < -1.2) c.lerp(SHORE, .6);               // oever van de vijver
-    c.offsetHSL(0, 0, (vnoise(x*1.3, z*1.3) - .5)*.025);
-    for (let q=0;q<3;q++){ cols[(k+q)*3] = c.r; cols[(k+q)*3+1] = c.g; cols[(k+q)*3+2] = c.b; }
+    c.lerp(ROCK, .55*sm(2.4, 4.2, steep));
+    c.lerp(DIRT, .5*sm(.74, .86, vnoise(x/9, z/9))*(y > .5 ? 1 : 0));     // zandpaadjes en kale plekken
+    if (inR(x, z, SITE_DIRT, -1)) c.lerp(DIRT, .5);   // onder de bouwgrond (die ligt er als vlak overheen)
+    else if (Math.abs(Math.abs(x + 33) - 8.5) < 1.6 && (z > 64 || z < -90) && z < 185) c.lerp(DIRT, .4);   // zandberm langs de grote weg
+    if (inR(x, z, TOWN_FLAT, -2)) c.lerp(palette[3], .35).offsetHSL(0, .04, .02);   // gemaaide gazons in het dorp: iets frisser
+    c.lerp(SHORE, .6*sm(-.9, -1.5, y));               // oever van de vijver
+    c.offsetHSL(0, 0, (vnoise(x*.7, z*.7) - .5)*.05);
+    cols[k*3] = c.r; cols[k*3+1] = c.g; cols[k*3+2] = c.b;
   }
-  g2.setAttribute('color', new THREE.BufferAttribute(cols, 3));
-  const land = new THREE.Mesh(g2, new THREE.MeshStandardMaterial({vertexColors:true, flatShading:true, roughness:1, envMapIntensity:.25}));
+  geo.setAttribute('color', new THREE.BufferAttribute(cols, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2)); geo.computeVertexNormals();
+  // gras: lichte textuur (wordt vermenigvuldigd met de kleur hierboven): sprietjes, plukjes en wat klaver
+  const grassTex = ctex(512, 512, (g, w, h) => {
+    g.fillStyle = '#c9d2bd'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 70; i++){ const x = Math.random()*w, y = Math.random()*h, r = 20 + Math.random()*60, gr = g.createRadialGradient(x, y, 0, x, y, r), l = Math.random() < .5;
+      gr.addColorStop(0, l ? 'rgba(236,240,214,.35)' : 'rgba(150,166,130,.3)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr;
+      for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) g.fillRect(x - r + ox, y - r + oy, 2*r, 2*r); }
+    const blade = ['#a9b897', '#b8c6a2', '#dfe6cc', '#eef2dc', '#97a985', '#c4d0ac', '#f4f0d0'];
+    g.lineCap = 'round';
+    for (let i = 0; i < 9000; i++){
+      const x = Math.random()*w, y = Math.random()*h, L = 4 + Math.random()*9, a = -Math.PI/2 + (Math.random() - .5)*1.1;
+      g.strokeStyle = blade[(Math.random()*blade.length)|0]; g.globalAlpha = .55 + Math.random()*.4; g.lineWidth = .8 + Math.random()*1.3;
+      for (const ox of [0, x + L > w ? -w : 0]) for (const oy of [0, y - L < 0 ? h : 0]){ g.beginPath(); g.moveTo(x + ox, y + oy); g.quadraticCurveTo(x + ox + Math.cos(a)*L*.5 + 1.5, y + oy + Math.sin(a)*L*.5, x + ox + Math.cos(a)*L, y + oy + Math.sin(a)*L); g.stroke(); }
+    }
+    g.globalAlpha = 1;
+    for (let i = 0; i < 60; i++){ const x = Math.random()*w, y = Math.random()*h; g.fillStyle = Math.random() < .3 ? '#f6f3e4' : '#b3c79a'; for (let q = 0; q < 3; q++){ g.beginPath(); g.arc(x + Math.cos(q*2.1)*2.2, y + Math.sin(q*2.1)*2.2, 2.1, 0, 7); g.fill(); } }
+  }, [1, 1]);
+  const land = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({vertexColors:true, map:grassTex, roughness:1, envMapIntensity:.25}));
   land.position.set(10, 0, 0); land.receiveShadow = true; scene.add(land);
   const water = new THREE.Mesh(new THREE.CircleGeometry(POND.r, 28), new THREE.MeshStandardMaterial({color:0x3fa7d6, roughness:.15, metalness:.1, transparent:true, opacity:.85}));
   water.rotation.x = -Math.PI/2; water.position.set(POND.x, -1.0, POND.z); scene.add(water);
@@ -1351,27 +1373,54 @@ fence(-.6,-4,49,-4); fence(-.6,62,49,62); fence(49,-4,49,62); fence(-44,-4,-44,3
   }
   const streetM = new THREE.MeshStandardMaterial({map:asphaltTex, roughness:.92}), walkM = hm(0xbdbab2, {roughness:.95}), kerbM = hm(0x8e8c86, {roughness:.9}), sLampM = hm(0x3a3f47, {metalness:.6, roughness:.4}), sBulbM = new THREE.MeshStandardMaterial({color:0xfff3c4, emissive:0xffe29a, emissiveIntensity:1.2});
   // straat met stoepen, lantaarns en bomen; ax = 'x' of 'z'
-  function street(P, ax, c, a0, a1, wide=6){
-    const L = a1 - a0, m = (a0 + a1)/2;
-    const pl = new THREE.Mesh(new THREE.PlaneGeometry(ax === 'z' ? wide : L, ax === 'z' ? L : wide), streetM); pl.rotation.x = -Math.PI/2; pl.position.set(ax === 'z' ? c : m, terrainH(ax === 'z' ? c : m, ax === 'z' ? m : c) + .045, ax === 'z' ? m : c); pl.receiveShadow = true; scene.add(pl);
+  // cross = de rijbanen van straten die deze kruisen ({x0,x1,z0,z1}): daar loopt geen stoep of stoeprand dwars door de kruising,
+  // staan geen lantaarns of bomen, en een 'x'-straat legt daar geen eigen asfalt (geen z-fighting op het kruispunt).
+  // Stoep 3.0..4.4 m uit het midden; lantaarn op 4.0 m met een arm boven de rijbaan.
+  const cutSeg = (a0, a1, gaps) => { let seg = [[a0, a1]]; for (const [g0, g1] of gaps) seg = seg.flatMap(([u, v]) => g1 <= u || g0 >= v ? [[u, v]] : [[u, g0], [g1, v]]); return seg.filter(([u, v]) => v - u > .3); };
+  function street(P, ax, c, a0, a1, wide=6, cross=[]){
+    const Z = ax === 'z', hw = wide/2, SW0 = 3.0, SW1 = 4.4;
+    // het stuk van een kruisende rijbaan langs deze straat, als die de strook [s0,s1] (dwars) echt raakt
+    const gapsFor = (s0, s1, ext = 0) => cross.filter(r => Math.min(s1, Z ? r.x1 : r.z1) - Math.max(s0, Z ? r.x0 : r.z0) > .3).map(r => [(Z ? r.z0 : r.x0) - ext, (Z ? r.z1 : r.x1) + ext]);
+    const at = (along, across, y, P2, w, h, d, mat) => Z ? mbox(d, h, w, mat, across, y, along, P2) : mbox(w, h, d, mat, along, y, across, P2);
+    for (const [u, v] of (Z ? [[a0, a1]] : cutSeg(a0, a1, gapsFor(c - hw, c + hw)))){
+      const L = v - u, m = (u + v)/2;
+      const pl = new THREE.Mesh(new THREE.PlaneGeometry(Z ? wide : L, Z ? L : wide), streetM); pl.rotation.x = -Math.PI/2; pl.position.set(Z ? c : m, terrainH(Z ? c : m, Z ? m : c) + .045, Z ? m : c); pl.receiveShadow = true; scene.add(pl);
+    }
+    const lampT = [];
     for (const sd of [-1, 1]){
-      const o = c + sd*(wide/2 + .8);
-      if (ax === 'z'){ mbox(1.2, .12, L, walkM, c + sd*(wide/2 + .6), .02, m, P); mbox(.15, .16, L, kerbM, c + sd*wide/2, .04, m, P); }
-      else { mbox(L, .12, 1.6, walkM, m, .02, o, P); mbox(L, .16, .15, kerbM, m, .04, c + sd*wide/2, P); }
+      const k0 = c + sd*hw, w0 = Math.min(c + sd*SW0, c + sd*SW1), w1 = Math.max(c + sd*SW0, c + sd*SW1);
+      // stoeprand: onderbroken waar een kruisende rijbaan hem raakt
+      for (const [u, v] of cutSeg(a0, a1, gapsFor(k0 - .08, k0 + .08))) at((u + v)/2, k0, .04, P, v - u, .16, .15, kerbM);
+      // stoep: z-straten iets langer (dekken de buitenhoeken) en met ruimere gaten (daar ligt de stoep van de dwarsstraat al)
+      const sg = gapsFor(w0, w1, Z ? SW1 - SW0 : 0), e = Z ? SW1 - SW0 : 0;
+      for (const [u, v] of cutSeg(a0 - e, a1 + e, sg)) at((u + v)/2, (w0 + w1)/2, .02, P, v - u, .12, w1 - w0, walkM);
+      const keep = gapsFor(c - 6, c + 6, 3.5);
       for (let t = a0 + 8; t < a1 - 4; t += 26){
-        const lx = ax === 'z' ? o : t + (sd > 0 ? 13 : 0), lz = ax === 'z' ? t + (sd > 0 ? 13 : 0) : o;
+        const tt = t + (sd > 0 ? 13 : 0); if (tt > a1 - 3 || keep.some(([g0, g1]) => tt > g0 && tt < g1)) continue;
+        const ac = c + sd*4.0, lx = Z ? ac : tt, lz = Z ? tt : ac;
         if (Math.abs(lx - SITE_EDGE.x0) < 1.5 && lz > SITE_EDGE.z0 && lz < SITE_EDGE.z1) continue;   // niet midden in de slagboom bij het hek
-        mcyl(.08, 4.6, 8, sLampM, P).position.set(lx, 2.3, lz); mbox(.36, .16, .36, sBulbM, lx, 4.65, lz, P, false); fixedCyl(.12, 2.3, lx, 2.3, lz);
-        TOWN_TREES.push(ax === 'z' ? [lx, lz + 6.5] : [lx + 6.5, lz]);
+        lampT.push([lx, lz, sd]);
+        const tr = tt + 6.5; if (tr < a1 - 2 && !keep.some(([g0, g1]) => tr > g0 - 2 && tr < g1 + 2)) TOWN_TREES.push(Z ? [ac, tr] : [tr, ac]);
       }
     }
-    HOUSES.push([ax === 'z' ? c : m, ax === 'z' ? m : c, 4]);
+    // lantaarnpaal met een arm boven de rijbaan en een platte kap (licht naar beneden)
+    for (const [lx, lz, sd] of lampT){
+      const dx = Z ? -sd : 0, dz = Z ? 0 : -sd;
+      mcyl(.11, .5, 8, sLampM, P).position.set(lx, .25, lz); mcyl(.07, 4.6, 8, sLampM, P).position.set(lx, 2.55, lz);
+      const arm = mbox(Z ? 1.0 : .07, .07, Z ? .07 : 1.0, sLampM, lx + dx*.5, 4.82, lz + dz*.5, P); arm.castShadow = false;
+      mbox(Z ? .62 : .3, .12, Z ? .3 : .62, sLampM, lx + dx*1.05, 4.84, lz + dz*1.05, P);
+      mbox(Z ? .5 : .22, .04, Z ? .22 : .5, sBulbM, lx + dx*1.05, 4.77, lz + dz*1.05, P, false);
+      fixedCyl(.12, 2.3, lx, 2.3, lz);
+    }
+    HOUSES.push([Z ? c : (a0 + a1)/2, Z ? (a0 + a1)/2 : c, 4]);
   }
   // het dorp ten zuiden van de loods: dwarsstraten over de grote weg, zijstraten, huizen en de winkels van je klanten
   {
     const TOWN = new THREE.Group();
-    for (const zs of TOWN_Z) for (const [a0, a1] of [[-75, -43.4], [-27.2, 9]]) street(TOWN, 'x', zs, a0, a1);
-    street(TOWN, 'z', TOWN_W, 196, 470); street(TOWN, 'z', TOWN_E, 196, 470);
+    const zR = x => ({x0:x - 3, x1:x + 3, z0:TOWN_END[0] - 3, z1:TOWN_END[1] + 3}), MAINR = {x0:-40, x1:-26, z0:-900, z1:1010};
+    const xR = (zs, a0, a1) => ({x0:a0, x1:a1, z0:zs - 3, z1:zs + 3}), XS = [[-75, -43.4], [-27.2, 9]];
+    for (const zs of TOWN_XS) for (const [a0, a1] of XS) street(TOWN, 'x', zs, a0, a1, 6, [zR(TOWN_W), zR(TOWN_E), MAINR]);
+    for (const x of [TOWN_W, TOWN_E]) street(TOWN, 'z', x, TOWN_END[0] - 3, TOWN_END[1] + 3, 6, TOWN_XS.flatMap(zs => XS.map(([a0, a1]) => xR(zs, a0, a1))));
     const shopAt = new Set(); for (const c of CUSTOMERS){ const s = SHOPS[c.id]; shopAt.add(s.x + ',' + s.lotZ); }
     for (const zs of TOWN_Z) for (const x of [-84, -62, -51, -21, -9, 15]) for (const side of [-1, 1]){
       const z = zs + side*9.5; if (shopAt.has(x + ',' + z)) continue;
@@ -1519,7 +1568,7 @@ fence(-.6,-4,49,-4); fence(-.6,62,49,62); fence(49,-4,49,62); fence(-44,-4,-44,3
       for (const [wx, wz] of [[1.3, .8], [1.3, -.8], [-1.3, .8], [-1.3, -.8]]){ const w = mcyl(.33, .25, 10, hm(0x151515), g); w.rotation.x = Math.PI/2; w.position.set(wx, .33, wz); }
       fixedBox(2.05, .75, .95, x, y + .8, z, .6, ry); };
     for (const xc of [TOWN_W, TOWN_E]) for (const sd of [-1, 1]) for (let z = 204; z < 466; z += rand(9, 16)){
-      if (TOWN_Z.some(zs => Math.abs(z - zs) < 11) || rand(0, 1) < .45) continue;
+      if (TOWN_XS.some(zs => Math.abs(z - zs) < 11) || rand(0, 1) < .45) continue;
       car(xc + sd*2.0, z, sd > 0 ? Math.PI/2 : -Math.PI/2);
     }
     scene.add(bakeGroup(G));
@@ -1553,7 +1602,7 @@ fence(-.6,-4,49,-4); fence(-.6,62,49,62); fence(49,-4,49,62); fence(-44,-4,-44,3
     HOUSES.push([x, z, 6]); }
   // ---- straatlantaarns langs de weg buiten het terrein ----
   const lampMat = M(0x3a3f47,{metalness:.6, roughness:.4}), bulbMat = new THREE.MeshStandardMaterial({color:0xfff3c4, emissive:0xffe29a, emissiveIntensity:1.2});
-  for (let z = -300; z <= 300; z += 22){ if (z > -88 && z < 62) continue; if (TOWN_Z.some(zs => Math.abs(z - zs) < 7)) continue;   // niet in de afslagen naar de dwarsstraten
+  for (let z = -300; z <= 300; z += 22){ if (z > -88 && z < 62) continue; if (TOWN_XS.some(zs => Math.abs(z - zs) < 7)) continue;   // niet in de afslagen naar de dwarsstraten
     for (const x0 of [-40.5, -25.5]){ const x = x0 < -33 && z > 62 ? -44.6 : x0; if (x0 > -33 && z > FUEL.z0 - 2 && z < FUEL.z1 + 2) continue; if (x0 > -33 && z === 96) continue;   /* recht voor de parkeerplek van de gezinsauto (16g) */ mcyl(.09, 5.5, 8, lampMat, scene).position.set(x, 2.75, z); fixedCyl(.12, 2.75, x, 2.75, z); mbox(.9, .1, .1, lampMat, x + (x < -33 ? .45 : -.45), 5.45, z, scene); mbox(.35, .14, .25, bulbMat, x + (x < -33 ? .9 : -.9), 5.35, z, scene, false); } }
   { const rr = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 420), new THREE.MeshStandardMaterial({map:asphaltTex, roughness:.92})); rr.rotation.x = -Math.PI/2; rr.position.set(-41.5, -.015, 270); rr.receiveShadow = true; scene.add(rr); }
   // ---- parkeerplaatsje met auto's ten noorden van de loods, bloembakken langs het hek, bankje en borden ----
@@ -2924,11 +2973,11 @@ function navGraph(){
   const N = [], E = [];
   const node = (x, z) => { let i = N.findIndex(n => Math.abs(n.x - x) < .6 && Math.abs(n.z - z) < .6); if (i < 0){ N.push({x, z}); i = N.length - 1; } return i; };
   const link = (a, b) => E.push([a, b, Math.hypot(N[a].x - N[b].x, N[a].z - N[b].z)]);
-  const zs = [...new Set([-80, -30, 74, 91, 150, 196, 470, ...TOWN_Z, ...STATIONS.filter(s => s.at).map(s => s.at.z)])].sort((a, b) => a - b);
+  const zs = [...new Set([-80, -30, 74, 91, 150, ...TOWN_XS, ...STATIONS.filter(s => s.at).map(s => s.at.z)])].sort((a, b) => a - b);
   for (let i = 0; i < zs.length; i++){ node(-33, zs[i]); if (i) link(node(-33, zs[i-1]), node(-33, zs[i])); }
   for (const st of STATIONS) if (st.at) link(node(-33, st.at.z), node(st.at.x - 10, st.at.z));
-  for (const z of TOWN_Z){ link(node(-33, z), node(TOWN_W, z)); link(node(-33, z), node(TOWN_E, z)); }
-  for (const x of [TOWN_W, TOWN_E]){ const list = [196, ...TOWN_Z, 470]; for (let i = 1; i < list.length; i++) link(node(x, list[i-1]), node(x, list[i])); }
+  for (const z of TOWN_XS){ link(node(-33, z), node(TOWN_W, z)); link(node(-33, z), node(TOWN_E, z)); }
+  for (const x of [TOWN_W, TOWN_E]){ const list = TOWN_XS; for (let i = 1; i < list.length; i++) link(node(x, list[i-1]), node(x, list[i])); }
   return NAVG = {N, E};
 }
 // kortste route van punt a naar punt b over de wegen
@@ -7160,11 +7209,50 @@ const CAS3D = {lampM:null, glow:null, door:null, hatch:null, neon:null, bouncer:
     map:ctex(64, 64, g => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, 64, 64); })});
   const neon = new THREE.Mesh(new THREE.BoxGeometry(.06, .62, .62), [neonM, neonM, M(0x222222), M(0x222222), M(0x222222), M(0x222222)]);
   neon.position.set(corner, 2.6, .62); G.add(neon); CAS3D.neon = neonM;
-  const bou = KIT.person('bouncer', {skin:0x6b4630}); bou.g.position.set(-.95, .04, 1.15); bou.g.rotation.y = -Math.PI/2 - .35; bou.g.scale.setScalar(1.08); G.add(bou.g);
+  // duidelijker vanaf de straat: rode loper van de stoep naar de deur, koperen paaltjes met rood koord,
+  // een lichtsnoer boven de steeg en op de hoek een paal met een neon-pijl naar de deur
+  { const sw = -(Math.abs(CASINO.door.x - (TOWN_E - 4.4))), z0 = .95, z1 = 2.15;   // lokaal x van de stoeprand van de zijstraat
+    const carpet = M(0x8e1420, {roughness:1}), gold = M(0xc9a13b, {metalness:.85, roughness:.3}), rope = M(0xa0101c, {roughness:.8});
+    mbox(sw*-1 + .55, .025, z1 - z0, carpet, (sw + .55)/2, .022, (z0 + z1)/2, S, false);
+    for (const zz of [z0 + .06, z1 - .06]) mbox(sw*-1 + .55, .03, .05, gold, (sw + .55)/2, .03, zz, S, false);
+    for (const zz of [z0 - .3, z1 + .3]){
+      const xs = []; for (let x = -1.9; x > sw + .5; x -= 1.55) xs.push(x); xs.push(sw + .45);
+      for (const x of xs){ mcyl(.17, .04, 12, gold, S).position.set(x, .02, zz); mcyl(.035, .95, 8, gold, S).position.set(x, .5, zz); const b = new THREE.Mesh(new THREE.SphereGeometry(.06, 10, 8), gold); b.position.set(x, 1.0, zz); S.add(b); }
+      for (let i = 1; i < xs.length; i++){ const a = xs[i-1], b = xs[i], n = 6;
+        for (let q = 0; q < n; q++){ const u0 = q/n, u1 = (q + 1)/n, y0 = .9 - .14*4*u0*(1 - u0), y1 = .9 - .14*4*u1*(1 - u1), xa = a + (b - a)*u0, xb = a + (b - a)*u1;
+          const r = mcyl(.022, Math.hypot(xb - xa, y1 - y0), 6, rope, S); r.position.set((xa + xb)/2, (y0 + y1)/2, zz); r.rotation.z = Math.PI/2 + Math.atan2(y1 - y0, xb - xa); } }
+      G.updateMatrixWorld(true);
+      const pa = new THREE.Vector3((xs[0] + xs[xs.length - 1])/2, 0, zz).applyMatrix4(G.matrixWorld);
+      fixedBox(Math.abs(xs[0] - xs[xs.length - 1])/2, .5, .05, pa.x, y0 + .5, pa.z, .6, G.rotation.y);
+    }
+    // paal op de hoek van de stoep met de neon-pijl (twee kanten: de pijl wijst altijd naar de deur)
+    const px = sw + .2, pz = z1 + .75;
+    mcyl(.07, 3.6, 8, frameM, S).position.set(px, 1.8, pz); mcyl(.16, .1, 10, frameM, S).position.set(px, .05, pz);
+    G.updateMatrixWorld(true); { const p = new THREE.Vector3(px, 0, pz).applyMatrix4(G.matrixWorld); fixedCyl(.1, 1.8, p.x, y0 + 1.8, p.z); }
+    const arrowTex = right => ctex(512, 200, (g, w, h) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.strokeStyle = '#ff3020'; g.lineWidth = 7; g.shadowColor = '#ff2a1a'; g.shadowBlur = 20;
+      g.beginPath(); g.roundRect(12, 12, w - 24, h - 24, 26); g.stroke();
+      const ax = right ? w - 92 : 92, d = right ? 1 : -1; g.fillStyle = '#ffcf6a'; g.shadowColor = '#ffb040';
+      g.beginPath(); g.moveTo(ax + d*56, h/2); g.lineTo(ax - d*18, h/2 - 50); g.lineTo(ax - d*18, h/2 - 20); g.lineTo(ax - d*62, h/2 - 20); g.lineTo(ax - d*62, h/2 + 20); g.lineTo(ax - d*18, h/2 + 20); g.lineTo(ax - d*18, h/2 + 50); g.closePath(); g.fill();
+      g.shadowColor = '#ff2a1a'; const tx = right ? w*.4 : w*.6; textOn(g, '♠', tx - 112, h/2 + 4, 96, '#ff4030', 900); textOn(g, 'BACK', tx + 32, h/2 - 24, 52, '#ffb0a0', 900); textOn(g, 'ROOM', tx + 32, h/2 + 34, 52, '#ffb0a0', 900); });
+    const nm = right => new THREE.MeshStandardMaterial({color:0x1a0808, emissive:0xffffff, emissiveIntensity:1, roughness:.6, emissiveMap:arrowTex(right), map:ctex(16, 16, g => { g.fillStyle = '#fff'; g.fillRect(0, 0, 16, 16); })});
+    const nR = nm(true), nL = nm(false), dk = M(0x222222);
+    const box = new THREE.Mesh(new THREE.BoxGeometry(1.5, .6, .08), [dk, dk, dk, dk, nR, nL]); box.position.set(px - .55, 3.25, pz); G.add(box);
+    mbox(.6, .05, .05, frameM, px - .3, 3.58, pz, S, false);
+    CAS3D.neon2 = [nR, nL];
+    // lichtsnoer: van de gevel boven de deur naar de paal, met een lichte doorhang
+    CAS3D.strM = new THREE.MeshStandardMaterial({color:0xffe2a0, emissive:0xffc860, emissiveIntensity:.4});
+    const wa = new THREE.Vector3(.3, 3.05, .08), wb = new THREE.Vector3(px, 3.55, pz), n = 26, bg = new THREE.SphereGeometry(.05, 8, 6), wm = M(0x1a1a1a);
+    let prev = wa.clone();
+    for (let q = 1; q <= n; q++){ const u = q/n, p = wa.clone().lerp(wb, u); p.y -= .45*4*u*(1 - u);
+      const sg = mcyl(.008, prev.distanceTo(p), 4, wm, S); sg.position.copy(prev).add(p).multiplyScalar(.5); sg.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), p.clone().sub(prev).normalize());
+      if (q < n && q % 2 === 0){ const b = new THREE.Mesh(bg, CAS3D.strM); b.position.copy(p); b.position.y -= .07; G.add(b); }
+      prev = p; }
+  }
+  const bou = KIT.person('bouncer', {skin:0x6b4630}); bou.g.position.set(-1.0, .04, 2.75); bou.g.rotation.y = -Math.PI/2 - .35; bou.g.scale.setScalar(1.08); G.add(bou.g);
   for (const a of bou.arms){ a.sh.rotation.z = .35; a.el.rotation.z = 1.6; } CAS3D.bouncer = bou;
   mergeMeshes(S, [...S.children], true);
   G.updateMatrixWorld(true);
-  { const p = new THREE.Vector3(-.95, 0, 1.15).applyMatrix4(G.matrixWorld); fixedBox(.28, .95, .28, p.x, y0 + .95, p.z, .6, G.rotation.y); }
+  { const p = new THREE.Vector3(-1.0, 0, 2.75).applyMatrix4(G.matrixWorld); fixedBox(.28, .95, .28, p.x, y0 + .95, p.z, .6, G.rotation.y); }
   for (const [bx, hx] of [[1.875, .9]]){ const p = new THREE.Vector3(bx, 0, .55).applyMatrix4(G.matrixWorld); fixedBox(hx, .55, .42, p.x, y0 + .55, p.z, .6, G.rotation.y); }
   { const p = new THREE.Vector3(-1.25, 0, .55).applyMatrix4(G.matrixWorld); fixedBox(.28, .15, .2, p.x, y0 + .15, p.z, .6, G.rotation.y); }
 }
@@ -7329,6 +7417,8 @@ function casinoFx(dt){
   if (CAS3D.lampM) CAS3D.lampM.emissiveIntensity = 1.4 + 2.4*nt*fl;
   if (CAS3D.glow) CAS3D.glow.material.opacity = .15 + .6*nt*fl;
   if (CAS3D.neon) CAS3D.neon.emissiveIntensity = (.9 + 1.4*nt)*(Math.sin(CAS3D.t*.9) > -.97 ? fl : .25);   // knippert af en toe
+  if (CAS3D.neon2) for (const m of CAS3D.neon2) m.emissiveIntensity = (1.0 + 1.3*nt)*(Math.sin(CAS3D.t*.7 + 2) > -.98 ? 1 : .3);
+  if (CAS3D.strM) CAS3D.strM.emissiveIntensity = .5 + 2.2*nt*(.92 + .08*Math.sin(CAS3D.t*3));
   if (CAS3D.bouncer){ const b = CAS3D.bouncer; b.head.rotation.y = Math.sin(CAS3D.t*.35)*.5; b.torso.rotation.z = Math.sin(CAS3D.t*1.2)*.012; }
   casinoAmbience(dt);
   crStep(dt);   // de zaal binnen (src/16h): roulette, camera, fiches
@@ -8002,7 +8092,7 @@ function polBlock(c, lat){
   return null;
 }
 // in de zijstraten van het dorp staan auto's geparkeerd op ±2 m: daar rijdt de politie over het midden
-const polSide = c => (Math.abs(c.x - TOWN_W) < 3.5 || Math.abs(c.x - TOWN_E) < 3.5) && c.z > 196 && c.z < 470 && Math.abs(c.fz) > .7;
+const polSide = c => (Math.abs(c.x - TOWN_W) < 3.5 || Math.abs(c.x - TOWN_E) < 3.5) && c.z > TOWN_END[0] - 3 && c.z < TOWN_END[1] + 3 && Math.abs(c.fz) > .7;
 function polDrive(c, h){
   const P = c.path, chase = c.mode === 'chase', resp = c.mode === 'resp' || chase;
   if (!resp){ const b = polSide(c) ? 0 : POL_LANE; if (b !== c.base0){ if (c.lt === c.base0) c.lt = b; c.base0 = b; } }
@@ -10134,8 +10224,8 @@ function drawNavMini(T, ctx = mctx, W0 = mini.width, H0 = mini.height){
   ctx.setTransform(1,0,0,1,0,0); ctx.fillStyle = '#2e4a2c'; ctx.fillRect(0, 0, W, H);
   ctx.translate(W/2, H*.66); ctx.rotate(p.yaw - Math.PI/2); ctx.scale(sc, sc); ctx.translate(-cx, -cz);
   ctx.fillStyle = '#5b5f66'; ctx.fillRect(-39.4, -200, 13, 700); ctx.fillRect(-43.3, 60, 3.6, 420);
-  for (const z of TOWN_Z) ctx.fillRect(-75, z - 3, 84, 6);
-  for (const x of [TOWN_W, TOWN_E]) ctx.fillRect(x - 3, 196, 6, 274);
+  for (const z of TOWN_XS) ctx.fillRect(-75, z - 3, 84, 6);
+  for (const x of [TOWN_W, TOWN_E]) ctx.fillRect(x - 3, TOWN_END[0] - 3, 6, TOWN_END[1] - TOWN_END[0] + 6);
   for (const pl of PLOTS){ ctx.fillStyle = OWNED.includes(pl) ? '#777c84' : '#3b5a37'; ctx.fillRect(pl.x0, pl.z0, pl.x1 - pl.x0, pl.z1 - pl.z0); }
   for (const st of stations()) if (st.at){ const D = stationGeom(st).D; ctx.fillStyle = st.col; ctx.globalAlpha = .6; ctx.fillRect(D.x - 19.5, D.z - 1.3, 19.5, 2.6); ctx.globalAlpha = 1; }
   for (const c of CUSTOMERS){ const s = SHOPS[c.id]; ctx.fillStyle = c.col; ctx.fillRect(s.x - 5.5, s.lotZ - 4, 11, 8); }
