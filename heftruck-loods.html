@@ -3230,6 +3230,9 @@ function buildForkliftPhysics(F, x, z, yaw){
   const ch = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x,G.Y0,z).setRotation(q).setCanSleep(false).setAngularDamping(.15).setLinearDamping(.02));
   world.createCollider(fl(RAPIER.ColliderDesc.cuboid(1.0*S,.42*S,.54*S).setTranslation(-.68*S,.25*S,0).setMassProperties(md.mass,{x:.08*S,y:md.comY*S,z:0},{x:540*k*S*S,y:1750*k*S*S,z:1650*k*S*S},{x:0,y:0,z:0,w:1}).setFriction(.4)), ch);
   world.createCollider(fl(RAPIER.ColliderDesc.cuboid(.2*S,.45*S,.56*S).setTranslation(-1.68*S,.4*S,0).setDensity(0).setFriction(.4)), ch);
+  // lage "schort" tot 3,5 cm boven de grond (de wielen zijn alleen stralen): zonder dit schoof een vork van een ander er gewoon onderdoor
+  // (door de heftruck heen rijden, of hem optillen en samen de lucht in). Wrijving 0: raakt hij de grond even, dan glijdt hij
+  { const yb = -G.Y0 + .035, yt = -.17*S + .02; world.createCollider(fl(RAPIER.ColliderDesc.cuboid(1.06*S, (yt - yb)/2, .5*S).setTranslation(-.78*S, (yt + yb)/2, 0).setDensity(0).setFriction(0)), ch); }
   const RY = roofLocal(md);
   world.createCollider(fl(RAPIER.ColliderDesc.cuboid(.78*S,.03,.55*S).setTranslation(-.52*S,(RY-.02)*S,0).setDensity(0)), ch);
   for (const px of [.2,-1.24]) for (const pz of [-.5,.5]) world.createCollider(fl(RAPIER.ColliderDesc.cuboid(.04,(RY-.7)/2*S,.04).setTranslation(px*S,(RY+.7)/2*S,pz*S).setDensity(0)), ch);
@@ -3260,7 +3263,7 @@ function buildForkliftPhysics(F, x, z, yaw){
     vc.setWheelMaxSuspensionForce(i,1e6); vc.setWheelMaxSuspensionTravel(i,.04); vc.setWheelFrictionSlip(i,1.8); vc.setWheelSideFrictionStiffness(i,1);
   });
   const own = new Set([ch.handle, mast.handle, car.handle, fk.handle]);
-  Object.assign(F, {G, ch, mast, car, fk, jTilt, jLift, jSide, vc, own, _freeW:false, gMode:'normal', nWheels:wheelDefs(md).length, pred:(c => { const p = c.parent(); return !p || !own.has(p.handle); }),
+  Object.assign(F, {G, ch, mast, car, fk, jTilt, jLift, jSide, vc, own, _freeW:false, gMode:'normal', gBits:null, nWheels:wheelDefs(md).length, pred:(c => { const p = c.parent(); return !p || !own.has(p.handle); }),
     lift:0, tilt:0, side:0, steer:0, pedal:0, aLat:0, prevVel:null, tippedT:0, tipped:false, crashCD:0, strapT:0, backT:0, lookBack:0, charging:false, liftRel:0});
 }
 function destroyForkliftPhysics(F){
@@ -4644,11 +4647,18 @@ function dynObst(npc, F){
     // rijdt hij? dan ook de plek waar hij zo meteen is (een halve seconde vooruit, in zijn rijrichting)
     const lv = G.ch.linvel(), vf = lv.x*ci.fwd.x + lv.z*ci.fwd.z, ex = clamp(Math.abs(vf)*.5, 0, 1.5);
     if (ex > .05){ const sg = Math.sign(vf); R.cx += R.ux*sg*ex/2; R.cz += R.uz*sg*ex/2; R.hx += ex/2; }
-    R.tag = st ? 'staff' : 'lift'; R.G = G; list.push(R); }
+    R.tag = st ? 'staff' : humanDriven(G) ? 'person-lift' : 'lift'; R.G = G; list.push(R); }
   for (const P of players){ if (P.drive !== null || P.truck || P.car || Math.hypot(P.walk.x - t.x, P.walk.z - t.z) > 9) continue; list.push(rectOf(P.walk.x, P.walk.z, 0, .4, .4, 'person')); }
   return list;
 }
-const isDyn = o => o.tag === 'staff' || o.tag === 'lift' || o.tag === 'person';
+const isDyn = o => o.tag === 'staff' || o.tag === 'lift' || o.tag === 'person' || o.tag === 'person-lift';
+// staat er een speler-heftruck tegen (of vlak naast) deze heftruck? Dan wachten, nooit "los wurmen" door hem heen
+function humanNear(F, m = .8){
+  if (!F.ch) return null; const a = chassisInfo(F), A = liftRect(F, a.t.x, a.t.z, a.yaw, m);
+  for (const G of forklifts){ if (G === F || !G.ch || !humanDriven(G)) continue; const b = chassisInfo(G);
+    if (Math.hypot(b.t.x - a.t.x, b.t.z - a.t.z) < 9 && rectDepth(A, liftRect(G, b.t.x, b.t.z, b.yaw, 0)) > 0) return G; }
+  return null;
+}
 // mag deze beweging (snelheid v, draaien w) de komende ~0,6 s? Zo niet: de beste veilige andere beweging
 // hoe ver kan hij hier op de plek draaien (die kant op) zonder ergens tegenaan te komen?
 // waar staat de heftruck na s seconden met snelheid v en draaien w? (hij draait om zijn zwaartepunt, ~0,6 m achter de oorsprong)
@@ -5014,24 +5024,41 @@ function pinGroups(P, F){
   for (const b of [P.body, ...P.boxes.filter(x => !F || !x.fallen).map(x => x.body)]) for (let i = 0; i < b.numColliders(); i++) b.collider(i).setCollisionGroups(g);
   P.pinnedTo = F ? F.id : null;
 }
-function setLiftGroups(F, mode){
-  if (!F.ch || F.gMode === mode) return; F.gMode = mode;
+function liftGroups(F, mode, hum){
   // medewerkers: alleen lid van de NPC-groep (met het eigen bit erbij botsten ze toch nog met elkaar)
+  // spook (los wurmen): alleen de grond, maar nooit door een speler-heftruck of iemand te voet heen
   const bit = 1 << (F.slot + 1), NPCB = 0x4000, mem = mode === 'normal' ? bit : NPCB;
-  let filt = 0xFFFF & ~bit; if (mode === 'npc') filt &= ~NPCB; if (mode === 'ghost') filt = 0x0001;
-  const groups = (mem << 16) | filt;
+  let filt = 0xFFFF & ~bit; if (mode === 'npc') filt &= ~NPCB; if (mode === 'ghost') filt = (0x0001 | hum | PLAYER_GROUP) & ~bit;
+  return (mem << 16) | filt;
+}
+function setLiftGroups(F, mode, hum = 0){
+  if (!F.ch) return; const groups = liftGroups(F, mode, hum);
+  if (F.gMode === mode && F.gBits === groups) return; F.gMode = mode; F.gBits = groups;
   for (const b of [F.ch, F.mast, F.car, F.fk]) if (b) for (let i = 0; i < b.numColliders(); i++) b.collider(i).setCollisionGroups(groups);
+}
+// zou heftruck F met deze groepen nieuw gaan botsen met een heftruck waar hij nu al in staat?
+function liftsOverlapNew(F, ng){
+  if (ng === F.gBits) return false;
+  const nf = ng & 0xFFFF, nm = ng >>> 16, of = F.gBits & 0xFFFF, om = F.gBits >>> 16, a = chassisInfo(F), A = liftRect(F, a.t.x, a.t.z, a.yaw, 0);
+  for (const G of forklifts){ if (G === F || !G.ch || G.gBits == null) continue; const gm = G.gBits >>> 16, gf = G.gBits & 0xFFFF;
+    if (!((nf & gm) && (nm & gf)) || ((of & gm) && (om & gf))) continue;
+    const b = chassisInfo(G); if (Math.hypot(b.t.x - a.t.x, b.t.z - a.t.z) < 7 && rectDepth(A, liftRect(G, b.t.x, b.t.z, b.yaw, 0)) > 0) return true; }
+  return false;
 }
 function staffStep(h){
   staffSync();
+  let pt = PROF.on ? performance.now() : 0;
   if (staff.length){ if (!RCN.key) RCN.ok = true; try { rcStep(h); } catch(e){ console.warn('nav', e); RCN.ok = false; } }
+  pt = profT('st.recast', pt);
+  let hum = 0; for (const F of forklifts) if (F.ch && humanDriven(F)) hum |= 1 << (F.slot + 1);
   for (const F of forklifts){ const n = F.driver !== null ? staffById(F.driver) : null; if (n && n.ghostT > 0) n.ghostT -= h;
     if (PASS.has(F)){ const left = PASS.get(F) - h; if (left <= 0 || F.driver !== null || !F.ch) PASS.delete(F); else PASS.set(F, left); }
     let mode = n ? (n.ghostT > 0 ? 'ghost' : 'npc') : PASS.has(F) ? 'npc' : 'normal';
-    // overgenomen/losgelaten terwijl hij nog in een andere heftruck staat: pas hard botsen als ze los van elkaar zijn (anders duwen ze elkaar om)
-    if (mode === 'normal' && F.ch && F.gMode && F.gMode !== 'normal'){ const a = chassisInfo(F), A = liftRect(F, a.t.x, a.t.z, a.yaw, 0);
-      for (const G of forklifts) if (G !== F && G.ch){ const b = chassisInfo(G); if (Math.hypot(b.t.x - a.t.x, b.t.z - a.t.z) < 7 && rectDepth(A, liftRect(G, b.t.x, b.t.z, b.yaw, 0)) > 0){ mode = F.gMode; break; } } }
-    setLiftGroups(F, mode); }
+    // gaat hij met meer dingen botsen terwijl hij nog in zo'n ding staat (overgenomen, losgelaten, spook voorbij)? Pas als ze los van elkaar zijn,
+    // anders duwt Rapier ze met een klap uit elkaar en vliegen ze samen de lucht in
+    if (F.ch && F.gBits != null && !liftsOverlapNew(F, liftGroups(F, mode, hum))) setLiftGroups(F, mode, hum);
+    else if (F.ch && F.gBits == null) setLiftGroups(F, mode, hum); }
+  pt = profT('st.groups', pt);
   if (!staff.length) return;
   // loon
   spend(staff.length*STAFF_WAGE*h/60);
@@ -5057,6 +5084,8 @@ function staffStep(h){
       F.driver = npc.id; npc.F = F; npc.input = {}; npc.task = null;
     }
     const F = npc.F;
+    // van de bok gespiesd/geschept: heftruck staat stil tot hij terug is
+    if (npc.skewed){ railSet(F, chassisInfo(F), 0, 0, 'W'); npc.input = {rem:true}; npc.blockedT = 0; npc.status = npc.skewed.m === 'sweep' ? '💫 knocked off the forklift — getting back up' : '🍢 skewered — back in a moment'; continue; }
     // omgevallen (of zwaar scheef blijven hangen)? heftruck terug naar zijn plek en opnieuw beginnen
     { const up = chassisInfo(F).up.y; npc.tipT = up < .7 ? (npc.tipT || 0) + h : 0;
       if (F.tipped || npc.tipT > 1.5){ npc.tipT = 0; if (npc.task && npc.task.P && carrying(npc)){ npc.task.P.onFork = null; npcResetPallet(npc.task.P); } npc.task = null; npc.parked = false; npc.park = null; resetForklift(F); endTask(npc, 'forklift tipped over — towed back to its spot'); continue; } }
@@ -5066,7 +5095,7 @@ function staffStep(h){
     { const c = F.ch.translation(), G = npc.prog || (npc.prog = {x:c.x, z:c.z, t:0, n:0}), T0 = npc.task;
       const far = Math.hypot(c.x - G.x, c.z - G.z) > 5;
       if (far || (T0 && (T0.phase === 'lift' || T0.phase === 'lower'))){ G.x = c.x; G.z = c.z; G.t = 0; if (far || T0.phase === 'lower') G.n = 0; }
-      else if (!personBlock(npc) && !(npc.parked && !T0)) G.t += h;
+      else if (!personBlock(npc) && !(npc.parked && !T0) && !humanNear(F)) G.t += h;
       // muurvast (geen enkele beweging mag, en het is geen collega of persoon die in de weg staat)? dan niet 45 s wachten
       if (npc.blockedT > 12 && !npc.blockG && elapsed - (npc.blkAt ?? -9) < .3 && !personBlock(npc) && G.t > 12) G.t = 45.01;
       if (G.t > 45){ G.t = 0; G.n++;
@@ -5259,6 +5288,8 @@ function passParked(F, r = 5.5){
   return n;
 }
 function stuckEscalate(npc, F, T, P, u){
+  // een speler rijdt ertegenaan: niet als vast tellen en zeker niet spoken, gewoon even terug en wachten
+  if (humanNear(F)){ T.pg = null; T.path = null; T.backT = .6; npc.status = (T.label || npc.status).split(' · ')[0] + ' · waiting — someone is in the way 📯'; return 'back'; }
   if (!T.passed && passParked(F)){ T.passed = 1; T.pg = null; T.path = null; T.backT = .6; npc.status = (T.label || npc.status).split(' · ')[0] + ' · squeezing past a parked forklift'; return 'back'; }
   T.wdn = (T.wdn || 0) + 1; T.pg = null; npc.ghostT = 3;
   if (T.wdn >= 5 || F.tipped){ if (carrying(npc)){ P.onFork = null; npcResetPallet(P); } npc.task = null; resetForklift(F); endTask(npc, 'got stuck — starting over'); return 'end'; }
@@ -5474,7 +5505,7 @@ function rcFollow(npc, F, h, maxV){
 //  De host beslist (SKEW gaat mee in de snapshot); de lappenpoppen, bloed en waswater zijn alleen beeld, per machine.
 // =====================================================================
 const SKEW = [];   // {k:'p' speler | 't' chauffeur, id, F (heftruck-id), t0, by, m (skew|fold|sweep|head), s/zt (plek op de vork), x,y,z, yaw, vx,vz, py}
-const SKEW_V = 1.1, SKEW_AUTO = {p:25, t:14}, SKEW_MAX = 3, SWEEP_T = 4.5;
+const SKEW_V = 1.1, SKEW_AUTO = {p:25, t:14, s:14}, SKEW_MAX = 3, SWEEP_T = 4.5;
 const WASH = {x0:.2, x1:4.6, z0:-9.9, z1:-5.9, sx:5.0, sz:-7.9};   // wasplaats: betonplaat + spoelbak aan de oostkant
 const _sq = new THREE.Quaternion(), _sv = new THREE.Vector3();
 const ATT = e => e.m === 'skew' || e.m === 'fold';   // hangt aan de vork
@@ -5492,8 +5523,15 @@ function skewFree(F, s){
   return null;
 }
 const whoName = id => { const P = players.find(p => p.id === id); return P ? P.name : 'Someone'; };
-function skewName(e){ if (e.k === 'p') return whoName(e.id); const T = trucks.find(t => t.id === e.id); return T ? `the driver of ${T.label}` : 'a truck driver'; }
+function skewName(e){ if (e.k === 'p') return whoName(e.id); if (e.k === 's'){ const n = staffById(e.id); return n ? n.name : 'a colleague'; } const T = trucks.find(t => t.id === e.id); return T ? `the driver of ${T.label}` : 'a truck driver'; }
 function truckerSpot(T){ const p = T.drv.g.position; return truckWorld(T, p.x, 0, p.z); }
+// medewerker op de bok: waar zitten zijn heupen (wereld), en welke kant kijkt hij op
+function staffSeat(F){
+  const d = F.vis && F.vis.driver; if (!d) return null; const S = F.model.s, t = F.ch.translation(), r = F.ch.rotation(); _sq.set(r.x, r.y, r.z, r.w);
+  const v = V3(d.g.position.x*S, (d.g.position.y + (d.hipY || .93) - .31)*S, 0).applyQuaternion(_sq), f = V3(1, 0, 0).applyQuaternion(_sq);
+  return {x:t.x + v.x, y:t.y + v.y, z:t.z + v.z, fx:f.x, fz:f.z};
+}
+const staffSkewed = F => F.driver !== null && SKEW.some(e => e.k === 's' && e.id === F.driver);
 const yawOf = (dx, dz) => Math.atan2(-dz, dx);   // kijkrichting (dx, dz) → draaiing van een poppetje
 // wie staat er te voet in de buurt (en kan dus aan de vork)
 function skewCands(){
@@ -5504,13 +5542,19 @@ function skewCands(){
     const s = truckerSpot(T), f = V3(1, 0, 0).applyQuaternion(T.drv.g.getWorldQuaternion(new THREE.Quaternion()));
     c.push({k:'t', id:T.id, x:s.x, y:s.y, z:s.z, yaw:yawOf(f.x, f.z), T});
   }
+  // medewerkers op hun heftruck: de vork kan ze van de bok af spiesen (heupen op de stoel, "voeten" denkbeeldig .84 m lager)
+  for (const n of staff){
+    const F = n.F; if (!F || !F.ch || F.driver !== n.id || n.skewed || elapsed - (n.skBack ?? -99) < 3) continue;
+    const q = staffSeat(F); if (!q) continue;
+    c.push({k:'s', id:n.id, x:q.x, y:q.y - .84, z:q.z, yaw:yawOf(q.fx, q.fz), n, own:F, seat:1});
+  }
   return c;
 }
 // host: elke natuurkundestap
 function skewerStep(h){
   for (const e of SKEW.slice()){
     const F = forklifts.find(f => f.id === e.F && f.ch);
-    if ((e.k === 'p' && !players.some(p => p.id === e.id)) || (e.k === 't' && !trucks.some(t => t.id === e.id))){ skewerEnd(e, 'time'); continue; }
+    if ((e.k === 'p' && !players.some(p => p.id === e.id)) || (e.k === 't' && !trucks.some(t => t.id === e.id)) || (e.k === 's' && !staffById(e.id))){ skewerEnd(e, 'time'); continue; }
     if (e.m === 'sweep'){ if (elapsed - e.t0 > SWEEP_T) skewerEnd(e, 'getup'); continue; }
     if ((ATT(e) && !F) || elapsed - e.t0 > SKEW_AUTO[e.k]){ skewerEnd(e, 'time'); continue; }
     if (!ATT(e)) continue;
@@ -5523,11 +5567,12 @@ function skewerStep(h){
     const t = F.fk.translation(), lv = F.fk.linvel(), av = F.fk.angvel(), r = F.fk.rotation(); _sq.set(r.x, r.y, r.z, r.w);
     const fw = V3(1, 0, 0).applyQuaternion(_sq), sd = V3(0, 0, 1).applyQuaternion(_sq), ty = t.y + .03;
     for (const c of cands){
-      if (c.done || (c.k === 'p' && c.id === F.driver)) continue;
+      if (c.done || (c.k === 'p' && c.id === F.driver) || c.own === F) continue;
       const dy = ty - c.y;
-      if (dy < -.12 || dy > 1.92) continue;                       // vork onder zijn voeten of boven zijn hoofd
-      if (c.y > .03 && c.y > ty - .1 && c.y < ty + .3) continue;  // hij staat zelf op de vork
-      const l = forkLocal(F, c.x, ty, c.z); if (l.x < .2 || l.x > 1.45 || Math.abs(l.z) > .56) continue;
+      if (dy < (c.seat ? .25 : -.12) || dy > 1.92) continue;      // vork onder zijn voeten (of onder de stoel) of boven zijn hoofd
+      if (!c.seat && c.y > .03 && c.y > ty - .1 && c.y < ty + .3) continue;  // hij staat zelf op de vork
+      // op de bok: de vork stopt tegen de heftruck, de bestuurder zit daar nog een stukje achter (vandaar wat verder reiken)
+      const l = forkLocal(F, c.x, ty, c.z); if (l.x < .2 || l.x > (c.seat ? 2.15 : 1.45) || Math.abs(l.z) > .56) continue;
       // snelheid van de vork op het raakpunt: in een bocht zwiept de vork opzij (draaien telt mee)
       const rx = c.x - t.x, ry = ty - t.y, rz = c.z - t.z;
       const vx = lv.x + av.y*rz - av.z*ry, vy = lv.y + av.z*rx - av.x*rz, vz = lv.z + av.x*ry - av.y*rx;
@@ -5557,10 +5602,10 @@ function skewerAdd(c, F, o){
   SKEW.push(e);
   const bloody = e.m !== 'sweep', fresh = bloody && !(F.blood > .02);
   if (bloody) F.blood = 1;
-  if (c.P){ c.P.skew = e; c.P.walk.spd = 0; c.P.walk.vy = 0; } else c.T.drvDead = true;
+  if (c.P){ c.P.skew = e; c.P.walk.spd = 0; c.P.walk.vy = 0; } else if (c.n) staffSkewHit(c.n, e); else c.T.drvDead = true;
   if (bloody) company.stats.skewers = (company.stats.skewers || 0) + 1;
   const vic = skewName(e), drv = whoName(F.driver);
-  notify(null, 'toast', SKEW_TXT[e.m](drv, vic) + (c.P || e.m === 'sweep' ? '' : ' Back in a moment...'), e.m === 'sweep' ? '#ffd27b' : '#ff7b7b');
+  notify(null, 'toast', SKEW_TXT[e.m](drv, vic) + (c.n && e.m === 'sweep' ? ' (knocked off the forklift)' : c.P || e.m === 'sweep' ? '' : ' Back in a moment...'), e.m === 'sweep' ? '#ffd27b' : '#ff7b7b');
   notify(null, 'sfx', e.m === 'sweep' ? 'thud' : e.m === 'head' ? 'chop' : 'splat');
   if (c.P) notify(c.id, 'shake', e.m === 'sweep' ? .5 : .8);
   if (fresh) notify(F.driver, 'toast', '🩸 Your fork is covered in blood — rinse it off at the FORKLIFT WASH, just north of the hall', '#ff9b9b');
@@ -5577,6 +5622,10 @@ function skewerEnd(e, how){
     W.vy = 0; W.spd = 0; P.spawnT = elapsed;
     teleportBody(P);
     notify(P.id, 'toast', how === 'getup' ? '😵 You got back up. Watch out for forks!' : how === 'wash' ? '🚿 You got hosed off the fork — back at the office' : '😵 You respawned at the office. Watch out for forks!', '#9dd7ff');
+  } else if (e.k === 's'){
+    const n = staffById(e.id); if (!n) return; n.skewed = null; n.skBack = elapsed;
+    if (n.F && n.F.ch && n.F.driver === n.id){ const q = staffSeat(n.F); if (q) ftextAll(V3(q.x, q.y + 1.1, q.z), how === 'getup' ? `😵 ${n.name} climbs back on` : `😵 ${n.name} is back at work (a bit pale)`, '#ffd0d0'); }
+    n.status = 'looking for work';
   } else {
     const T = trucks.find(t => t.id === e.id);
     if (T){ T.drvDead = false; T.drvBack = elapsed; if (T.state === 'parked' && T.pose && T.drv){ const s = truckerSpot(T); ftextAll(V3(s.x, s.y + 1.2, s.z), how === 'getup' ? '😵 Ouch! The driver gets back up' : '😵 The driver is back (a bit pale)', '#ffd0d0'); } }
@@ -5618,8 +5667,16 @@ function applySkew(list){
   for (let i = SKEW.length - 1; i >= 0; i--) if (!keep.has(SKEW[i])) SKEW.splice(i, 1);
   for (const P of players) P.skew = SKEW.find(e => e.k === 'p' && e.id === P.id) || null;
   for (const T of trucks) T.drvDead = SKEW.some(e => e.k === 't' && e.id === T.id);
+  for (const n of staff) n.skewed = SKEW.find(e => e.k === 's' && e.id === n.id) || null;
 }
-function skewReset(){ SKEW.length = 0; for (const P of players) P.skew = null; for (const T of trucks) T.drvDead = false; }
+function skewReset(){ SKEW.length = 0; for (const P of players) P.skew = null; for (const T of trucks) T.drvDead = false; for (const n of staff) n.skewed = null; }
+// host: medewerker van de bok geschept → heftruck staat stil, klus vervalt (een pallet op de vork blijft gewoon staan)
+function staffSkewHit(n, e){
+  n.skewed = e; const T = n.task;
+  if (T && T.P && n.F && T.P.onFork === n.F.id) T.P.onFork = null;
+  n.task = null; n.giveWay = null; n.hold = null; n.unpark = null; n.kturn = null; n.turnPg = null; n.park = null; n.pp = null; n.parked = false; n.free = 0; n.ghostT = 0;
+  if (n.prog) n.prog.t = 0;
+}
 function bloodBurstAll(p, dir, n){ bloodBurst(p, dir, n); if (NET.mode === 'host') netSend({t:'bl', p:[r3(p.x), r3(p.y), r3(p.z)], d:[r3(dir.x), r3(dir.z)], n}); }
 
 // =====================================================================
@@ -5676,7 +5733,9 @@ function forkBloodMesh(F){
 const SKM = new Map(), stainMat = M(0x6e0006, {roughness:.22});
 function skewModel(e){
   if (e.k === 'p'){ const P = players.find(p => p.id === e.id); return P ? P.person : null; }
-  let m = SKM.get(e.id); if (!m){ m = truckerModel(scene); SKM.set(e.id, m); } return m;
+  const key = e.k + e.id; let m = SKM.get(key);
+  if (!m){ if (e.k === 's'){ const n = staffById(e.id); m = personModel(n ? n.col : 0xd8f02a, 0xffffff, skinMats[0]); } else m = truckerModel(scene); SKM.set(key, m); }
+  return m;
 }
 function addStain(p){
   if (p.stain) return p.stain;
@@ -5955,7 +6014,7 @@ function fxStep(dt){
       if (age < 9 && R.pool <= 0 && n.y < .55){ R.pool = .7; splatAdd(n.x + d.x*.25 + (Math.random() - .5)*.2, n.z + d.z*.25 + (Math.random() - .5)*.2, .25 + Math.min(age, 8)*.07); }
     }
   }
-  for (const [id, m] of SKM) if (!live.has(m)){ m.g.visible = false; if (!trucks.some(t => t.id === id)){ scene.remove(m.g); SKM.delete(id); } }
+  for (const [key, m] of SKM) if (!live.has(m)){ m.g.visible = false; const k = key[0], id = +key.slice(1); if (k === 's' ? !staffById(id) : !trucks.some(t => t.id === id)){ scene.remove(m.g); SKM.delete(key); } }
   for (const P of players) if (P.person.stain && !P.skew) P.person.stain.visible = false;
   for (const T of trucks) if (T.drv && T.drvDead) T.drv.g.visible = false;
   // bloed op de vork (vervaagt tijdens het afspoelen), en een vers bebloede vork druppelt nog een tijdje na
@@ -8514,8 +8573,11 @@ function polMini(ctx){
 let acc = 0, shake = 0;
 const isLive = () => state === 'play' || (state === 'pause' && NET.mode === 'host');
 function driverOf(F){ return F.driver === null ? null : players.find(p => p.id === F.driver) || staff.find(s => s.id === F.driver) || null; }
+// meten waar de tijd heen gaat (alleen als PROF.on, voor tests): PROF[naam] = totaal ms
+const PROF = {on:false};
+const profT = (k, t0) => { if (PROF.on){ const t = performance.now(); PROF[k] = (PROF[k] || 0) + t - t0; return t; } return 0; };
 function physicsStep(h){
-  const live = isLive();
+  const live = isLive(); let pt = PROF.on ? performance.now() : 0;
   if (live){
     for (const F of forklifts){
       if (!F.ch) continue;
@@ -8524,20 +8586,26 @@ function physicsStep(h){
     }
     if (ME) walkStep(ME, h);
     for (const P of players) if (P !== ME) placeBody(P);
-    applyDev(); economyStep(h); trucksStep(h); doorsStep(h);
+    pt = profT('ctrl', pt);
+    applyDev(); economyStep(h); pt = profT('eco', pt); trucksStep(h); pt = profT('trucks', pt); doorsStep(h); pt = profT('doors', pt);
     // een fout in de medewerkers mag de natuurkunde niet stilzetten (dan bevriest alles)
     try { staffStep(h); } catch(e){ if (!physicsStep.err){ physicsStep.err = 1; console.error('staff', e); } }
+    pt = profT('staff', pt);
     try { skewerStep(h); } catch(e){ if (!physicsStep.err2){ physicsStep.err2 = 1; console.error('skewer', e); } }
     try { garageStep(h); casinoStep(h); ocarStep(h); polStep(h); } catch(e){ if (!physicsStep.err3){ physicsStep.err3 = 1; console.error('garage', e); } }
+    pt = profT('misc', pt);
     elapsed += h;
     autosaveT -= h; if (autosaveT <= 0){ autosaveT = 20; saveCompany(); }
   }
   // wielen 'zien' alleen wat de heftruck zelf ook raakt (anders landt een medewerker die door een collega heen rijdt met zijn wielen óp die collega)
   // (kantelkracht in de bocht alleen voor zelf rijden: een medewerker op de automaat rijdt al voorzichtig en zou er anders van omgaan)
+  pt = profT('save', pt);
   for (const F of forklifts) if (F.ch){ F.vc.updateVehicle(h, undefined, F.ch.collider(0).collisionGroups(), F.pred); if (!F._freeW) applyRollTorque(F, h); else F.aLat = 0; }
-  world.step();
+  pt = profT('wheels', pt);
+  world.step(); pt = profT('world', pt);
   if (live){ gameChecks(h); rackSettle(h); }
   for (const F of forklifts) if (F.ch) updateNet(F);
+  profT('checks', pt);
 }
 function updateNet(F){
   const n = F.net, vc = F.vc;
@@ -8868,7 +8936,7 @@ function syncForklift(F, dt){
   const mine = ME && F.driver === ME.id;
   V.rearMat.emissiveIntensity = (n.speed < -.05 || (mine && down('rem'))) ? 3 : .25;
   V.beaconMat.emissiveIntensity = F.driver !== null && Math.sin(performance.now()/110 + F.slot) > 0 ? 3 : .2;
-  V.driver.g.visible = F.driver !== null && !(mine && camMode === 0);
+  V.driver.g.visible = F.driver !== null && !(mine && camMode === 0) && !staffSkewed(F);
   if (V.driver.g.visible){ const D = driverOf(F); if (D && V.drvCol !== D.col){ V.drvCol = D.col; if (V.driver.vestMat) V.driver.vestMat.color.set(D.col); } }
 }
 function syncVisuals(dt){
@@ -10185,7 +10253,7 @@ function updateHUD(dt){
     $('camP').innerHTML = `🎥 <b>${CAMS[camMode]}</b> (${k('camWissel')})${MF ? ` · 🚜 ${MF.model.name}` : ''}<br>` +
       (walking ? `🚶 ${k('rennen')} run · ${k('bukken')} crouch · ${k('uitstappen')} get in a forklift · ${k('deur')} roller door` : `${k('uitstappen')} get out · ${k('deur')} roller door · ${k('terugzetten')} reset`) + (muted ? '<br>🔇 sound off' : '') +
       (SET.mouseLock && !document.pointerLockElement && state === 'play' && !panelOpen() ? '<br><span style="color:#ffe14d">Click in the game to look around with the mouse</span>' : '') +
-      (SET.showFps ? `<br><span style="color:${FPS.fps < 30 ? '#ff6b6b' : FPS.fps < 50 ? '#ffcf5a' : '#9dff7a'}">${Math.round(FPS.fps)} FPS${SET.renderScale === 'auto' ? ` · ${Math.round(DYN_SCALE*100)}% res` : ''}</span>` : '');
+      (SET.showFps ? `<br><span style="color:${FPS.fps < 30 ? '#ff6b6b' : FPS.fps < 50 ? '#ffcf5a' : '#9dff7a'}">${Math.round(FPS.fps)} FPS${SET.renderScale === 'auto' ? ` · ${Math.round(DYN_SCALE*100)}% res` : ''}</span>${typeof PERF !== 'undefined' && PERF.txt ? `<br><span style="font-size:11px;opacity:.85">${PERF.txt}</span>` : ''}` : '');
   }
   $('dash').style.display = MF ? 'flex' : 'none';
   const trk = trucks.find(t => t.id === TRACK);
@@ -10665,7 +10733,7 @@ window.__g = {makeTruck, placeTruck, truckPoseAt, setTruckPath, truckPoints, sta
   setState, play, buildHall, MODELS, PRODUCTS, CUSTOMERS, get SET(){return SET;}, hostSpawn, chassisInfo, strapPallet, saveCompany, get SLOTS(){return SLOTS;}, get BAYS(){return BAYS;},
   pcAction, doPC, openComputer, closePC, renderPC, setPcTab(t){ pcTab = t; renderPC(); }, toggleWalk, enterForklift, exitForklift, interactTarget, useTarget, toggleDoor, resetForklift, placeOrder, acceptOffer, genOffer, economyStep,
   get elapsed(){return elapsed;}, set elapsed(v){ elapsed = v; }, truckPose, truckWorld, TTYPES, ownVehicle, acceptOwn, staff, hireStaff, findTask, resetPallet, palletAim, STATIONS, stations, buildGround, bedSlotWorld, get TRACK(){return TRACK;}, truckLocal, bedPallets, makePlayer, teleportBody, buildForkliftPhysics, newCompanyNow, hostGame, joinGame,
-  enterTruck, exitTruck, parkAssistOk, navRoute, navTarget, truckNear, SHOPS, truckSide, RCN, renderer, scene, camera, physicsStep, syncVisuals, updateHUD,
+  enterTruck, exitTruck, parkAssistOk, navRoute, navTarget, truckNear, SHOPS, truckSide, RCN, renderer, scene, camera, physicsStep, PROF, syncVisuals, updateHUD,
   get OC(){return OC;}, OCAR, policeSpot, BUST, ocarIn, ocarOut, ocarStep, ocarMake, spawnOcar, ocarToggle, ocarTarget, inWalkArea, openCasino, closeCasino, CASINO, CAS3D, BACKROOM, CR, CRS, CR_CELLS, crPick, casAddBet, casTakeBet, casSpin, casBarAct, crBallPose, renderWorld, casinoKnocked, ocarNavTarget, casinoEventIn, renderCasino, get CUI(){return CUI;}, casinoTarget,
   SKEW, WASH, FXP, SPL, TOUCH, touchInit, touchStep, requestRespawn, skewerEnd, skewerStep, RAG, THREE, updateCamera, PLAYER_SPAWN, dayNightStep, gameMin, isNight, get CARS(){return CARS;}, LIFTS, CL, CAR_T, PARTS, makeCar, removeCar, spawnCars, liftToggle, garageStep, garageTarget, garageUse, hostSteal, hostHood, bust, payBail, jailEnd, carOnLift, carOnFork, clW, clBox, bmAction, carsNet, applyCars, casinoAction, get CASINO(){return CASINO;}, relPos, buildForkliftPhysics, humanDriven, placeClear, get camMode(){return camMode;}, snapshot, onClientData, hostCmd,
   POL, bribe, bribeOdds, polHudLine, mkPath, polPose, polCall, polApproach, polWant, polBust, polNet, applyPol, polView, heatAdd, LOOSE, JERRY, stealPose, stealNote, get STEAL(){return STEAL;}, set STEAL(v){ STEAL = v; }, docksAll(o){ for (const d of docks) d.open = d.target = o; },
@@ -10682,12 +10750,16 @@ function loop(now){
   if (NET.mode === 'client'){
     clientTick(dt);
   } else if (state === 'play' || state === 'menu' || state === 'online' || (state === 'pause' && NET.mode === 'host')){
-    acc += dt; let n = 0;
-    while (acc >= PHYS_DT && n < 4){ snapAll(); physicsStep(PHYS_DT); acc -= PHYS_DT; n++; NET.tick++; if (NET.mode === 'host' && NET.tick % 3 === 0 && NET.conns.size) netSend(snapshot(NET.tick % 120 === 0)); }
-    if (n === 4) acc = 0;   // te ver achter: liever even iets trager dan vastlopen
+    acc += dt; let n = 0; const s0 = performance.now();
+    // een natuurkundestap kost veel (trage processor, veel personeel)? Dan minder inhalen per beeld: liever iets slow-motion dan dat de FPS instort
+    const maxN = PERF.step > 7 ? 2 : PERF.step > 4.5 ? 3 : 4;
+    while (acc >= PHYS_DT && n < maxN){ snapAll(); physicsStep(PHYS_DT); acc -= PHYS_DT; n++; NET.tick++; if (NET.mode === 'host' && NET.tick % 3 === 0 && NET.conns.size) netSend(snapshot(NET.tick % 120 === 0)); }
+    if (n === maxN) acc = 0;   // te ver achter: liever even iets trager dan vastlopen
+    if (n){ const c = (performance.now() - s0)/n; PERF.step += (c - PERF.step)*.05; PERF.sim += performance.now() - s0; }
     ALPHA = clamp(acc/PHYS_DT, 0, 1);
     if (NET.mode === 'host'){ coT -= dt; if (coT <= 0){ coT = 1.5; if (NET.conns.size) sendCompany(); } }
   }
+  PROF.on = !!SET.showFps; const v0 = performance.now();
   syncVisuals(dt);
   updateCamera(dt);
   dayNightStep(dt);
@@ -10698,8 +10770,14 @@ function loop(now){
   pcTick(dt);
   ghostT -= dt; if (ghostT <= 0){ updateGhosts(); updateMarkers(); updateTracking(); ghostT = .25; }
   if ((frameN++ & 1) === 0) renderer.shadowMap.needsUpdate = true;
-  renderWorld();
+  const r0 = performance.now(); renderWorld(); const r1 = performance.now();
+  PERF.vis += r0 - v0; PERF.draw += r1 - r0; PERF.n++;
+  if (PERF.n >= 60){ const k = PERF.n;
+    const top = Object.entries(PROF).filter(e => e[0] !== 'on').sort((a, b) => b[1] - a[1]).slice(0, 3).map(([a, b]) => `${a} ${(b/k).toFixed(1)}`).join(', ');
+    PERF.txt = `sim ${(PERF.sim/k).toFixed(1)} ms (${top}) · scene ${(PERF.vis/k).toFixed(1)} · draw ${(PERF.draw/k).toFixed(1)} ms · ${renderer.info.render.calls} calls`;
+    PERF.sim = PERF.vis = PERF.draw = 0; PERF.n = 0; for (const x of Object.keys(PROF)) if (x !== 'on') delete PROF[x]; }
 }
+const PERF = {step:2, sim:0, vis:0, draw:0, n:0, txt:''};
 requestAnimationFrame(loop);
 </script>
 </body>
